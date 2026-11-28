@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1280, height=720">
+  <title>What changed after review? · Flow Atlas</title>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+  <style>
+    @font-face { font-family: Plex; src: url("assets/ibm-plex-mono.woff2") format("woff2"); }
+    :root { --ground: #101010; --panel: #191919; --ink: #f2f2f2; --muted: #b8b8b8; --line: #777777; }
+    * { box-sizing: border-box; }
+    body, h1, h2, p, figure { margin: 0; }
+    body { background: var(--ground); color: var(--ink); font: 24px/1.35 Plex, Consolas, monospace; }
+    #film { width: 1280px; height: 720px; overflow: hidden; }
+    .scene-content { display: flex; flex-direction: column; justify-content: center; gap: 28px; width: 100%; height: 100%; padding: 40px 60px; }
+    header { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+    header img { width: 36px; height: 36px; }
+    header span { margin-left: auto; color: var(--muted); font-size: 22px; }
+    h1 { font: inherit; font-size: 68px; line-height: 1.08; letter-spacing: -.065em; }
+    .comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .next-step { display: grid; }
+    .next-step > * { grid-area: 1 / 1; }
+    .checkpoint { background: var(--panel); border: 1px solid var(--line); }
+    .label { padding: 11px 22px; border-bottom: 1px solid var(--line); font-size: 23px; font-weight: 400; }
+    #edited .label { background: var(--ink); color: var(--ground); }
+    .capture { display: block; width: 100%; height: 126px; object-fit: cover; object-position: 50% 39.5%; }
+    figcaption { display: grid; gap: 6px; padding: 17px 22px 19px; }
+    .field { color: var(--muted); font-size: 19px; }
+    .value { font-size: 33px; line-height: 1.16; letter-spacing: -.035em; }
+    #up-next { display: grid; align-content: center; gap: 9px; padding: 30px; border: 1px dashed var(--line); }
+    footer { display: grid; gap: 15px; }
+    .rule { height: 2px; background: var(--line); }
+    #elapsed { height: 100%; background: var(--ink); transform-origin: left; }
+    .captions { display: grid; }
+    .captions p { grid-area: 1 / 1; }
+  </style>
+</head>
+<body>
+  <main id="film" data-composition-id="audience-review" data-start="0" data-duration="9" data-width="1280" data-height="720">
+    <div class="scene-content">
+      <header><img src="assets/mark.svg" alt="">flow-atlas <span>Promotion activation</span></header>
+      <h1>What changed after review?</h1>
+      <div class="comparison" data-hold>
+        <section id="review" class="checkpoint">
+          <h2 class="label">[-] Before / Review terms</h2>
+          <figure>
+            <img class="capture" src="assets/review.jpg" alt="App users selected in the captured audience control">
+            <figcaption><span class="field">Available action</span><span class="value">Confirm activation</span></figcaption>
+          </figure>
+        </section>
+        <div class="next-step">
+          <div id="up-next"><span class="field">Next recorded action</span><p class="value">[&gt;] Switch to Members</p></div>
+          <section id="edited" class="checkpoint">
+            <h2 class="label">[+] After / Edit audience</h2>
+            <figure>
+              <img class="capture" src="assets/members.jpg" alt="Members selected in the captured audience control">
+              <figcaption><span class="field">Available action</span><span class="value">Review &amp; go live</span></figcaption>
+            </figure>
+          </section>
+        </div>
+      </div>
+      <footer>
+        <div class="rule" aria-hidden="true"><div id="elapsed"></div></div>
+        <div class="captions">
+          <p id="before-caption">The promotion is ready to confirm for App users.</p>
+          <p id="after-caption">Changing the audience requires a fresh review.</p>
+        </div>
+      </footer>
+    </div>
+  </main>
+  <script>
+    const timeline = gsap.timeline({ paused: true });
+    window.__timelines = window.__timelines || {};
+    window.__timelines['audience-review'] = timeline;
+
+    const edit = 3.25;
+    timeline.from('#elapsed', { scaleX: 0, duration: 9, ease: 'none' }, 0)
+      .from('#review', { y: 7, duration: .32, ease: 'power2.out' }, .15)
+      .from('#up-next', { opacity: 0, duration: .3, ease: 'sine.out' }, .25)
+      .set(['#up-next', '#before-caption'], { opacity: 0 }, edit)
+      .from('#edited', { y: 6, opacity: 0, duration: .32, ease: 'power3.out' }, edit)
+      .from('#after-caption', { opacity: 0, duration: .25, ease: 'sine.out' }, edit);
+  </script>
+</body>
+</html>

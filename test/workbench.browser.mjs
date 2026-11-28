@@ -48,6 +48,20 @@ test('record, replay and detect a real behavior change in an isolated portfolio 
     const page = await browser.newPage({viewport:{width:1440,height:900}});
     const errors = []; page.on('pageerror', e=>errors.push(e.message));
     await page.goto(url);
+    await page.getByRole('link', {name:/Watch the 9s demo/}).click();
+    await page.waitForFunction(() => document.querySelector('video')?.readyState >= 1);
+    const film = page.locator('video');
+    assert.equal(await film.evaluate(v => v.duration), 9);
+    await film.evaluate(v => {
+      const seeked = new Promise(done => v.addEventListener('seeked', done, {once:true}));
+      v.currentTime = 6;
+      return seeked;
+    });
+    const segment = await fetch(url + '/walkthrough.mp4', {headers:{Range:'bytes=0-7'}});
+    assert.equal(segment.status, 206);
+    assert.equal(segment.headers.get('content-type'), 'video/mp4');
+    assert.equal((await segment.arrayBuffer()).byteLength, 8);
+    await page.getByRole('link', {name:'Open recorded step'}).click();
     await page.getByRole('heading', {name:'What if the audience changes after review?'}).waitFor();
     const picker = page.getByRole('combobox', {name:'Choose a walkthrough'});
     assert.equal(await picker.locator('option').count(), initialCases.length);

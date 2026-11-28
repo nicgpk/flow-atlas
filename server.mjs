@@ -65,6 +65,11 @@ const server = createServer(async (req, res) => {
     if (path === '/api/report') { json(res, 200, await readReport()); return; }
     if (path.startsWith('/portfolio/')) { await servePortfolio(req, res, path.slice(11)); return; }
     if (/^\/evidence\/images\/[a-f0-9]{24}\.jpg$/.test(path)) { await sendFile(req, res, evidence, path.slice(10)); return; }
+    if (['/walkthrough', '/walkthrough.jpg', '/walkthrough.mp4'].includes(path)) {
+      const file = path === '/walkthrough' ? 'watch.html' : path.slice(1);
+      await sendFile(req, res, join(project, 'demo'), file, path === '/walkthrough.mp4' ? 'video/mp4' : undefined);
+      return;
+    }
     await sendFile(req, res, join(project, 'public'), path === '/' ? 'index.html' : path.slice(1));
   } catch (e) {
     if (!res.headersSent) json(res, e instanceof URIError ? 400 : 500, { error: 'The requested resource could not be read.' });
