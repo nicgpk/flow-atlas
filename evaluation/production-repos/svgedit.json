@@ -1,0 +1,31 @@
+{
+  "name": "SVG-Edit evaluation",
+  "baseURL": "http://127.0.0.1:8000/",
+  "flows": [{
+    "id": "drawing", "title": "Edit a drawing layer", "path": "svg/index.html",
+    "root": "#container", "ready": "#storage_ok",
+    "observe": {"Layer": "#svgcontent g > title"},
+    "steps": {
+      "blank": {"title": "Open the blank drawing", "actions": [{"click": "#storage_ok"}], "expect": {"Layer": "Layer 1"}},
+      "draw": {"title": "Apply the drawing", "actions": [
+        {"click": "#tool_source"},
+        {"fill": "#svg_source_textarea", "value": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='160'><g><title>Draft</title><rect x='24' y='24' width='100' height='60' fill='#7188a4'/></g></svg>"},
+        {"click": "#tool_source_save"}
+      ], "expect": {"Layer": "Draft"}},
+      "cancel": {"title": "Discard a replacement", "actions": [
+        {"click": "#tool_source"},
+        {"fill": "#svg_source_textarea", "value": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='160'><g><title>Discard me</title><circle cx='80' cy='80' r='40'/></g></svg>"},
+        {"click": "#tool_source_cancel"}
+      ], "expect": {"Layer": "Draft"}},
+      "finish": {"title": "Apply the final layer", "actions": [
+        {"click": "#tool_source"},
+        {"fill": "#svg_source_textarea", "value": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='160'><g><title>Final</title><rect x='24' y='24' width='100' height='60' fill='#6f8c78'/></g></svg>"},
+        {"click": "#tool_source_save"}
+      ], "expect": {"Layer": "Final"}}
+    },
+    "paths": [
+      {"id": "main", "title": "Apply both edits", "steps": ["blank", "draw", "finish"]},
+      {"id": "cancel", "title": "Discard an edit", "steps": ["blank", "draw", "cancel", "finish"]}
+    ]
+  }]
+}

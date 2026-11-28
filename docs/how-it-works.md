@@ -6,6 +6,8 @@ The solid line is the main path. A dashed line shows the selected alternate, inc
 
 A slate ring marks the start, blue dots mark intermediate steps, an amber diamond marks the first distinct step of an alternate path and a sage square marks a verified finish. A failed check shows **Needs review** with an open rose diamond. A dashed ring means **Unverified**.
 
+The experimental Dagre preview highlights the selected route and lays out branches automatically. Choose **SVG-Edit · Wrong save action** to inspect what happened when a replacement was saved during the cancel path. [Open the local graph preview](http://127.0.0.1:4328/examples/graph-preview.html)
+
 ## Describe one flow
 
 Run `npx flow-atlas init` in your project to create an editable two-step flow. Point it at a page in your running app and choose a value to observe before and after one action. Here a click changes a draft’s status.

@@ -14,6 +14,8 @@ Download the example and open it in a browser. Choose **Play walkthrough** or se
 
 To explore the live demo, run `npm start` from this checkout with Node.js 22 or newer. [Open the local demo](http://127.0.0.1:4328/)
 
+Try the experimental graph on a real drawing or note-editing flow. Follow a branch, inspect its screenshot, or switch to a run with an incorrect save. [Download the graph preview](public/examples/graph-preview.html?raw=true) · [Production-repo evaluation](evaluation/production-repos/)
+
 ## Map your own project
 
 With Node.js 22 or newer, download the package into your project folder and run these commands there. [Download Flow Atlas](releases/flow-atlas-0.1.1.tgz?raw=true)

@@ -1,0 +1,27 @@
+{
+  "name": "TiddlyWiki evaluation",
+  "baseURL": "http://127.0.0.1:8000/",
+  "flows": [{
+    "id": "note", "title": "Save or cancel a note rename", "path": "wiki/index.html",
+    "ready": "button[title='Create a new tiddler']",
+    "observe": {"Open note": ".tc-tab-content .tc-tiddlylink"},
+    "steps": {
+      "home": {"title": "Open the wiki", "expect": {"Open note": "GettingStarted"}},
+      "draft": {"title": "Start a note", "actions": [{"click": "button[title='Create a new tiddler']"}], "expect": {"Open note": "Draft of 'New Tiddler'"}},
+      "save": {"title": "Save the note", "actions": [
+        {"fill": ".tc-tiddler-edit-frame input.tc-titlebar", "value": "Atlas note"},
+        {"click": ".tc-tiddler-edit-frame button[title='Confirm changes to this tiddler']"}
+      ], "expect": {"Open note": "Atlas note"}},
+      "inspect": {"title": "Reopen the editor", "actions": [{"click": "[data-tiddler-title='Atlas note'] button[title='Edit this tiddler']"}], "expect": {"Open note": "Draft of 'Atlas note'"}},
+      "discard": {"title": "Close the unchanged draft", "actions": [{"click": "[data-tiddler-title=\"Draft of 'Atlas note'\"] button[title='Discard changes to this tiddler']"}], "expect": {"Open note": "Atlas note"}},
+      "rename": {"title": "Save a new title", "actions": [
+        {"fill": "[data-tiddler-title=\"Draft of 'Atlas note'\"] input.tc-titlebar", "value": "Atlas release note"},
+        {"click": "[data-tiddler-title=\"Draft of 'Atlas note'\"] button[title='Confirm changes to this tiddler']"}
+      ], "expect": {"Open note": "Atlas release note"}}
+    },
+    "paths": [
+      {"id": "main", "title": "Save the new title", "steps": ["home", "draft", "save", "inspect", "rename"]},
+      {"id": "cancel", "title": "Cancel the rename", "steps": ["home", "draft", "save", "inspect", "discard"]}
+    ]
+  }]
+}
