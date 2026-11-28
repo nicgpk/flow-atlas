@@ -1,0 +1,196 @@
+{
+  "version": 1,
+  "id": "3fb8f599-5341-46bc-80ba-1d7b43717217",
+  "captured": "2026-11-28T12:34:53.753Z",
+  "previous": null,
+  "browser": "Chromium 158.0.8127.38",
+  "flows": [
+    {
+      "id": "review",
+      "title": "Review a change",
+      "path": "index.html",
+      "surface": {
+        "root": "main",
+        "ready": "output",
+        "observe": {
+          "Status": "output"
+        }
+      },
+      "captured": "2026-11-28T12:34:53.753Z",
+      "source": {
+        "fingerprint": "5634e491fa3c",
+        "rules": []
+      },
+      "scenarios": [
+        {
+          "id": "main",
+          "title": "Approve a change",
+          "question": "Approve a change",
+          "kind": "Main path",
+          "focus": "draft",
+          "frames": [
+            {
+              "id": "draft",
+              "title": "Draft",
+              "trigger": "Open draft",
+              "status": "verified",
+              "facts": {
+                "Status": "Draft"
+              },
+              "checks": [
+                {
+                  "label": "Status",
+                  "actual": "Draft",
+                  "expected": "Draft",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/deec9bd60a25e122c4457251.jpg"
+            },
+            {
+              "id": "review",
+              "title": "In review",
+              "trigger": "Submit for review",
+              "status": "verified",
+              "facts": {
+                "Status": "In review"
+              },
+              "checks": [
+                {
+                  "label": "Status",
+                  "actual": "In review",
+                  "expected": "In review",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/5a4c19de158ca8aeabbbec4c.jpg"
+            },
+            {
+              "id": "approved",
+              "title": "Approved",
+              "trigger": "Approve change",
+              "status": "verified",
+              "facts": {
+                "Status": "Approved"
+              },
+              "checks": [
+                {
+                  "label": "Status",
+                  "actual": "Approved",
+                  "expected": "Approved",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/71cd3e2c7f6fa926b7cf4dba.jpg"
+            }
+          ],
+          "status": "verified"
+        },
+        {
+          "id": "revisions",
+          "title": "Request changes",
+          "question": "Request changes",
+          "kind": "Alternate path",
+          "origin": "review",
+          "focus": "edits",
+          "frames": [
+            {
+              "id": "draft",
+              "title": "Draft",
+              "trigger": "Open draft",
+              "status": "verified",
+              "facts": {
+                "Status": "Draft"
+              },
+              "checks": [
+                {
+                  "label": "Status",
+                  "actual": "Draft",
+                  "expected": "Draft",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/deec9bd60a25e122c4457251.jpg"
+            },
+            {
+              "id": "review",
+              "title": "In review",
+              "trigger": "Submit for review",
+              "status": "verified",
+              "facts": {
+                "Status": "In review"
+              },
+              "checks": [
+                {
+                  "label": "Status",
+                  "actual": "In review",
+                  "expected": "In review",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/5a4c19de158ca8aeabbbec4c.jpg"
+            },
+            {
+              "id": "edits",
+              "title": "Changes requested",
+              "trigger": "Request changes",
+              "status": "verified",
+              "facts": {
+                "Status": "Changes requested"
+              },
+              "checks": [
+                {
+                  "label": "Status",
+                  "actual": "Changes requested",
+                  "expected": "Changes requested",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/5b3677915ba4a876b093aa66.jpg"
+            },
+            {
+              "id": "resubmitted",
+              "title": "Back in review",
+              "trigger": "Resubmit changes",
+              "status": "verified",
+              "facts": {
+                "Status": "In review"
+              },
+              "checks": [
+                {
+                  "label": "Status",
+                  "actual": "In review",
+                  "expected": "In review",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/5a4c19de158ca8aeabbbec4c.jpg"
+            },
+            {
+              "id": "approved",
+              "title": "Approved",
+              "trigger": "Approve change",
+              "status": "verified",
+              "facts": {
+                "Status": "Approved"
+              },
+              "checks": [
+                {
+                  "label": "Status",
+                  "actual": "Approved",
+                  "expected": "Approved",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/71cd3e2c7f6fa926b7cf4dba.jpg"
+            }
+          ],
+          "status": "verified"
+        }
+      ],
+      "previous": null,
+      "changes": []
+    }
+  ],
+  "changes": []
+}

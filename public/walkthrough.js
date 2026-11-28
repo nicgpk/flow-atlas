@@ -9,23 +9,13 @@ export function primaryPath(flow) {
 export function focusFrame(path) {
   return path.frames.find(frame => frame.id === path.focus) || path.frames[0];
 }
-export function questionFor(flow, path) {
-  if (flow.id === 'activation' && path.id === 'edit-review') return 'What if the audience changes after review?';
-  return path.question || path.title;
-}
 export function sharedPrefix(main, path) {
   let length = 0;
   while (length < path.frames.length && path.frames[length].id === main.frames[length]?.id) length++;
   return length;
 }
-export function branchLabel(main, path) {
-  const start = sharedPrefix(main, path);
-  const first = path.frames[start];
-  if (first?.id === path.focus && path.kind !== 'Recorded') return first.trigger || path.title;
-  return path.title;
-}
 export function mainOrigin(main, path) {
-  return main.frames.find(frame => frame.id === path.origin);
+  return main.frames[sharedPrefix(main, path) - 1] || main.frames.find(frame => frame.id === path.origin);
 }
 export function checkLabel(frame) {
   if (frame.status === 'unverified') return 'Unverified state';
@@ -35,7 +25,7 @@ export function checkLabel(frame) {
 export function keyChange(previous, current) {
   if (!previous || !current || current.status === 'unverified' || previous.status === 'unverified') return null;
   const facts = current.facts || {}, prior = previous.facts || {};
-  const keys = ['Action', 'Stage', 'Invalid rate', 'Invalid fields', 'Total', 'Audience', 'Environment', 'Strategy', ...Object.keys(facts)];
+  const keys = ['Action', ...(current.checks || []).map(check => check.label), ...Object.keys(facts)];
   const key = keys.find(name => name !== 'Feedback' && Object.hasOwn(facts, name) && Object.hasOwn(prior, name) && facts[name] !== prior[name]);
   return key ? { name: key === 'Action' ? 'Available action' : key, from: prior[key], to: facts[key] } : null;
 }
@@ -45,33 +35,53 @@ export function changeStrip(change) {
 }
 
 export function mapView(flow, path, frame) {
-  const main = primaryPath(flow), alternate = path !== main;
-  const overlap = alternate ? sharedPrefix(main, path) : 0;
-  const frameIndex = path.frames.indexOf(frame);
-  const selectedOnMain = !alternate || frameIndex < overlap;
+  const main = primaryPath(flow);
   const alternatives = flow.scenarios.filter(item => item !== main);
-  const node = (state, track, index, on) => `<li class="vertex"><button type="button" class="node" data-frame="${escape(state.id)}" data-track="${escape(track.id)}" aria-pressed="${on}" aria-label="Inspect state ${index + 1}, ${escape(state.title)}">
-    <span class="node-index">[${String(index + 1).padStart(2,'0')}]</span>${escape(state.title)}</button>
-    <span class="transition">${escape(state.trigger)}</span></li>`;
-  const forkGroup = (origin, items) => {
-    if (!items.length) return '';
-    const column = origin ? main.frames.indexOf(origin) + 1 : 1;
-    return `<div class="fork-group" style="grid-column:${column}/-1"><span class="fork-origin">${origin ? 'From ' + escape(origin.title) : 'Other paths'}</span><div class="fork-options">${items.map(item =>
-      `<button class="fork-choice" data-case="${escape(item.id)}" aria-pressed="${item === path}"><span aria-hidden="true">↳</span> ${escape(branchLabel(main, item))}</button>`).join('')}</div></div>`;
+  const branch = path === main ? alternatives[0] : path;
+  const prefix = branch ? sharedPrefix(main, branch) : 0;
+  const origin = branch && mainOrigin(main, branch);
+  const start = origin ? main.frames.indexOf(origin) + 1 : 0;
+  let suffix = 0;
+  while (branch && suffix < Math.min(main.frames.length, branch.frames.length) - prefix &&
+    main.frames.at(-1 - suffix).id === branch.frames.at(-1 - suffix).id &&
+    main.frames.at(-1 - suffix).status === 'verified' && branch.frames.at(-1 - suffix).status === 'verified') suffix++;
+
+  const divergence = branch ? branch.frames.slice(prefix, branch.frames.length - suffix) : [];
+  const join = Math.max(main.frames.length - suffix, start + divergence.length);
+  const hasBranchRail = divergence.length > 0 || Boolean(origin && suffix && join > start);
+  const column = i => suffix && i >= main.frames.length - suffix ? join + i - (main.frames.length - suffix) : i;
+  const mainWidth = column(main.frames.length - 1) + 1;
+  const count = Math.max(mainWidth, start + divergence.length);
+  const node = (state, track, index, col, lane) => {
+    const selected = track === path && state.id === frame.id;
+    const title = escape(state.title);
+    const status = track.frames[index].status;
+    const note = status === 'mismatch' ? 'Needs review' : status === 'unverified' ? 'Unverified' : '';
+    return `<li class="vertex" style="--col:${col + 1};--lane:${lane}"${index > 0 ? ' data-incoming' : ''}>
+      <button class="node" type="button" data-frame="${escape(state.id)}" data-track="${escape(track.id)}" aria-pressed="${selected}" aria-label="Inspect step ${index + 1}, ${title}${note ? ', ' + note : ''}">
+        ${title}${note ? `<small>${note}</small>` : ''}</button></li>`;
   };
-  const forks = main.frames.map(origin => forkGroup(origin, alternatives.filter(item => item.origin === origin.id))).join('') +
-    forkGroup(null, alternatives.filter(item => !mainOrigin(main, item)));
-  const last = path.frames.at(-1), rejoin = main.frames.find(item => item.id === last?.id);
-  const returnLabel = alternate && rejoin && frameIndex >= 0 && last.status === 'verified' ? `Rejoins at ${escape(rejoin.title)}` : '';
-  return `<section class="map" id="journey-map" tabindex="-1" aria-label="Journey map"><div class="path-head"><h3 class="map-title">Main path</h3>
-    <span class="minor">${main.frames.length} states</span></div>
-    <div class="plot"><div class="main-lane" style="--state-count:${main.frames.length}"><ol class="nodes" aria-label="Main path states">${main.frames.map((item, index) =>
-      node(item, alternate && index < overlap ? path : main, index, selectedOnMain && item.id === frame.id)).join('')}</ol>
-    ${forks ? `<div class="forks" aria-label="Alternate paths">${forks}</div>` : ''}</div></div>
-    ${alternate ? `<div class="branch-track"><div class="path-head"><h3 class="branch-title">${escape(path.title)}</h3>
-      <button class="text-button" data-case="${escape(main.id)}">Back to main path</button></div>
-      <div class="plot"><ol class="nodes" aria-label="${escape(path.title)} states">${path.frames.slice(overlap).map((item, i) =>
-        node(item, path, i + overlap, !selectedOnMain && item.id === frame.id)).join('')}</ol></div>
-      ${returnLabel ? `<p class="return-path"><span aria-hidden="true">↰</span> ${returnLabel}</p>` : ''}</div>` : ''}
-    </section>`;
+  const mainNodes = main.frames.map((state, i) => {
+    const inBranch = path !== main && (i < prefix || i >= main.frames.length - suffix);
+    const track = inBranch ? path : main;
+    return node(state, track, inBranch ? track.frames.findIndex(item => item.id === state.id) : i, column(i), 1);
+  }).join('');
+  const branchNodes = divergence.map((state, i) => node(state, branch, prefix + i, start + i, 2)).join('');
+  const edge = (kind, col) => `<span aria-hidden="true" class="bend ${kind}" style="--col:${col + 1}"></span>`;
+  const branchEnd = start + divergence.length;
+  return `<section class="map" id="journey-map" aria-label="Flow map">
+    <div class="path-head"><h2>Flow map</h2><span class="minor">Main path · ${main.frames.length} steps</span></div>
+    <div class="plot"><div class="diagram" style="--columns:${count};--lanes:${hasBranchRail ? 2 : 1}">
+      <span aria-hidden="true" class="rail main-rail" style="--start:1;--end:${mainWidth + 1}"></span>
+      <ol class="lane" role="list" aria-label="Main path steps">${mainNodes}</ol>
+      ${hasBranchRail ? `${origin ? edge('fork-bend', start - 1) : ''}
+        <span aria-hidden="true" class="rail branch-rail" style="--start:${start + 1};--end:${(suffix ? join : branchEnd) + 1}"></span>
+        ${suffix ? edge('join-bend', join) : ''}
+        <ol class="lane" role="list" aria-label="${escape(branch.title)} steps">${branchNodes}</ol>` : ''}
+    </div></div>
+    ${alternatives.length ? `<div class="fork-options"><span class="minor">${alternatives.length === 1 ? 'Alternate path' : 'Alternate paths'}</span>${alternatives.map(item =>
+      `<button class="fork-choice" type="button" data-case="${escape(item.id)}" aria-pressed="${item === path}"><span aria-hidden="true">↳</span> ${escape(item.title)}</button>`).join('')}
+      ${path !== main ? `<button type="button" class="text-button" data-case="${escape(main.id)}">Back to main path</button>` : ''}</div>` : ''}
+    ${branch && (origin || suffix) ? `<p class="route-note">${origin ? 'Branches at ' + escape(origin.title) : ''}${origin && suffix ? ' · ' : ''}${suffix ? 'Rejoins at ' + escape(main.frames[main.frames.length - suffix].title) : ''}</p>` : ''}
+  </section>`;
 }

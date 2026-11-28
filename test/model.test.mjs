@@ -4,6 +4,7 @@ import { compareCaptures } from '../lib/compare.mjs';
 import { isPortfolioAsset } from '../lib/local.mjs';
 import { validRecording } from '../lib/recordings.mjs';
 import { inputBoundaries } from '../lib/boundaries.mjs';
+import { mapView } from '../public/walkthrough.js';
 
 const frame = (id, facts) => ({ id, title:id, trigger:id, status:'verified', facts, image:'old.jpg' });
 const report = frames => ({ flows:[{ id:'deployment', scenarios:[{ id:'main', title:'Main path', frames }] }] });
@@ -32,4 +33,18 @@ test('recordings accept scoped actions and reject executable or page-wide select
 test('portfolio preview serves published assets within the local checkout', () => {
   for (const path of ['dev-portal.html','js/folio.mjs','images/icons/lucide/box.svg']) assert.equal(isPortfolioAsset(path),true);
   for (const path of ['.git/config','css/../package.json','.herdr/state.json','node_modules/test/index.js']) assert.equal(isPortfolioAsset(path),false);
+});
+test('the map draws a shortcut and only joins verified common endings', () => {
+  const steps = ['draft','review','done'].map(id => frame(id, {}));
+  const main = { id:'main', title:'Main path', frames:steps };
+  const direct = { id:'direct', title:'Skip review', frames:[steps[0],steps[2]] };
+  const flow = { scenarios:[main,direct] };
+  const shortcut = mapView(flow,direct,steps[0]);
+  assert.match(shortcut,/fork-bend/);
+  assert.match(shortcut,/join-bend/);
+  assert.match(shortcut,/Rejoins at done/);
+  direct.frames[1] = { ...steps[2], status:'unverified' };
+  const unfinished = mapView(flow,direct,direct.frames[1]);
+  assert.doesNotMatch(unfinished,/Rejoins at done/);
+  assert.match(unfinished,/done, Unverified/);
 });

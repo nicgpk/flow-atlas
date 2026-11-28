@@ -1,5 +1,4 @@
-import { describe } from './observations.js';
-import { escape, safeImage, primaryPath, focusFrame, questionFor, mainOrigin, branchLabel, checkLabel, keyChange } from './walkthrough.js';
+import { escape, safeImage, primaryPath, focusFrame, mainOrigin, mapView, checkLabel, keyChange } from './walkthrough.js';
 
 function includedPaths({ flow, scenario }) {
   const main = primaryPath(flow);
@@ -7,7 +6,7 @@ function includedPaths({ flow, scenario }) {
 }
 function scopeText(context) {
   const { flow, scenario, frame, view } = context;
-  if (view === 'example') return 'Includes the baseline and modified screenshots from the isolated portfolio test.';
+  if (view === 'example') return 'Includes the baseline and modified screenshots from the tested comparison.';
   if (view === 'changes') return 'Includes the captured differences for this journey and their available before-and-after screenshots.';
   const paths = includedPaths(context);
   const scope = scenario !== primaryPath(flow) ? 'this alternate path and the main path' :
@@ -40,7 +39,7 @@ function snapshotReader() {
   const sections = [...document.querySelectorAll('[data-step]')];
   if (!sections.length) return;
   const play = document.querySelector('#play');
-  const links = [...document.querySelectorAll('[data-jump]')];
+  const links = [...document.querySelectorAll('[data-jump].node, .moves [data-jump]')];
   let active, timer;
   function stop() {
     clearTimeout(timer); timer = undefined;
@@ -53,8 +52,7 @@ function snapshotReader() {
       if (link.hash === '#' + active.id) link.setAttribute('aria-current', 'step');
       else link.removeAttribute('aria-current');
     }
-    const path = document.getElementById('path-' + active.dataset.path);
-    if (path) path.open = true;
+    for (const map of document.querySelectorAll('[data-map]')) map.hidden = map.dataset.map !== active.dataset.path;
     if (focus) active.querySelector('h2').focus({preventScroll:true});
   }
   function go(id, focus) {
@@ -66,7 +64,7 @@ function snapshotReader() {
     const id = location.hash.slice(1);
     if (!id || sections.some(section => section.id === id)) show(id, true);
   });
-  for (const link of links) link.addEventListener('click', event => {
+  for (const link of document.querySelectorAll('[data-jump]')) link.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault(); stop(); go(link.hash.slice(1), true);
   });
@@ -85,16 +83,15 @@ function snapshotReader() {
   };
   show(location.hash.slice(1), false);
 }
-function framePage(flow, path, frame, pathIndex, index, start, images) {
+function framePage(path, frame, pathIndex, index, start, images) {
   const prior = path.frames[index - 1], change = keyChange(prior, frame);
-  const outcome = describe(flow.id, frame, prior);
+  const outcome = change ? '' : frame.facts?.Feedback;
   const facts = Object.entries(frame.facts || {}).filter(([, value]) => value !== '');
   const target = step => `step-${pathIndex}-${step}`;
   const move = (step, label) => `<a data-jump href="#${target(step)}">${label}</a>`;
   return `<section class="state" data-step data-path="${pathIndex}" id="${target(index)}"${start ? ' data-start' : ''}>
     <p class="kicker">${escape(path.title)} · State ${index + 1} of ${path.frames.length}</p>
-    <h2 tabindex="-1">${escape(frame.title)}</h2><p class="trigger">${escape(frame.trigger)}</p>
-    ${outcome ? `<p>${escape(outcome)}</p>` : ''}${change ? pair(change) : ''}
+    <h2 tabindex="-1">${escape(frame.title)}</h2><p class="trigger">${escape(frame.trigger)}</p>${outcome ? `<p>${escape(outcome)}</p>` : ''}${change ? pair(change) : ''}
     ${captureImage(images, frame.image, 'Captured screen for ' + frame.title)}
     <details class="evidence"><summary>${escape(checkLabel(frame))} · Inspect evidence</summary>
       ${frame.reason ? `<p>${escape(frame.reason)}</p>` : ''}<dl>${facts.map(([name,value]) =>
@@ -104,28 +101,39 @@ function framePage(flow, path, frame, pathIndex, index, start, images) {
       ${index > 0 ? move(index - 1, '← Previous state') : ''}${index + 1 < path.frames.length ? move(index + 1, 'Next state →') : ''}</nav></section>`;
 }
 function mapContent(context, paths, images) {
-  const { flow, scenario, frame } = context, main = primaryPath(flow);
-  const nav = paths.map((path, p) => {
-    const origin = mainOrigin(main, path);
-    const focus = path.frames.indexOf(focusFrame(path));
-    return `<details class="path" id="path-${p}"${path === scenario ? ' open' : ''}><summary>${path === main ? 'Main path' : escape(branchLabel(main, path))}</summary>
-      ${origin ? `<p>Branches from ${escape(origin.title)}</p>` : ''}<a class="open-path" data-jump href="#step-${p}-${focus}">Open this path →</a>
-      <ol>${path.frames.map((item, i) => `<li><a data-jump href="#step-${p}-${i}">${escape(item.title)}</a></li>`).join('')}</ol></details>`;
+  const { flow, scenario, frame } = context;
+  const maps = paths.map((path, index) => {
+    const template = document.createElement('template');
+    template.innerHTML = mapView({ ...flow, scenarios: paths }, path, focusFrame(path));
+    template.content.querySelector('.map').id = 'journey-map-' + index;
+    for (const button of template.content.querySelectorAll('button')) {
+      const track = paths.find(item => item.id === (button.dataset.track || button.dataset.case));
+      const step = button.dataset.frame || (track === paths[0] && mainOrigin(track, path)?.id) || focusFrame(track).id;
+      const anchor = document.createElement('a');
+      anchor.className = button.className;
+      anchor.dataset.jump = '';
+      anchor.href = '#step-' + paths.indexOf(track) + '-' + track.frames.findIndex(item => item.id === step);
+      if (button.hasAttribute('aria-label')) anchor.setAttribute('aria-label', button.getAttribute('aria-label'));
+      if (button.classList.contains('fork-choice') && track === path) anchor.setAttribute('aria-current', 'true');
+      anchor.append(...button.childNodes);
+      button.replaceWith(anchor);
+    }
+    return `<div class="path" data-map="${index}" id="path-${index}"${path === scenario ? '' : ' hidden'}>${template.innerHTML}</div>`;
   }).join('');
-  return `<div class="layout"><nav aria-label="Walkthrough paths" id="paths" class="navigator"><h2>Paths</h2>${nav}</nav>
-    <main id="walkthrough"><button id="play" type="button" hidden>Play walkthrough</button><a class="mobile-paths" href="#paths">See paths ↓</a>${paths.flatMap((path, p) =>
-    path.frames.map((item, i) => framePage(flow, path, item, p, i, path === scenario && item.id === frame.id, images))).join('')}</main></div>`;
+  return `<nav aria-label="Walkthrough paths" id="paths" class="navigator">${maps}</nav>
+    <main id="walkthrough"><button id="play" type="button" hidden>Play walkthrough</button>${paths.flatMap((path, p) =>
+    path.frames.map((item, i) => framePage(path, item, p, i, path === scenario && item.id === frame.id, images))).join('')}</main>`;
 }
 function comparisonContent(context, changes, images) {
   if (!changes.length) return `<main><h2>${context.previous ? 'No behavior changes' : 'First capture recorded'}</h2>
     <p>${context.previous ? 'The observed values and transitions match the previous capture.' : 'This is the first available capture for this journey.'}</p></main>`;
   return `<main>${changes.map(change => `<article><h2>${escape(change.title)}${change.state ? ' / ' + escape(change.state) : ''}</h2>
-    ${change.fields.map(pair).join('')}<div class="captures">${[[context.view === 'example' ? 'Portfolio baseline' : 'Before', change.beforeImage],
+    ${change.fields.map(pair).join('')}<div class="captures">${[[context.view === 'example' ? 'Baseline' : 'Before', change.beforeImage],
     [context.view === 'example' ? 'Modified copy' : 'After', change.afterImage]].filter(([, path]) => path).map(([label, path]) =>
     `<div><h3>${label}</h3>${captureImage(images, path, label + ' capture of ' + change.title)}</div>`).join('')}</div></article>`).join('')}</main>`;
 }
 const sheet = `
-:root{font:16px/1.55 system-ui,sans-serif;color:#eaeae6;background:#141515;color-scheme:dark}
+:root{--base:#101010;--panel:#181818;--raised:#242424;--line:#686868;--ink:#f1f1f1;--muted:#b7b7b7;font:15px/1.5 ui-monospace,monospace;color:var(--ink);background:var(--base);color-scheme:dark}
 .brand{display:flex;align-items:center;gap:9px}.brand img{margin:0}
 *{box-sizing:border-box}body{width:min(100% - 32px,1050px);margin:24px auto 64px}a{color:inherit;text-underline-offset:3px}
 button,summary{cursor:pointer;font:inherit}button{padding:7px 14px;color:#151515;background:#ededeb;border:0}
@@ -133,9 +141,7 @@ button,summary{cursor:pointer;font:inherit}button{padding:7px 14px;color:#151515
 .brand,.kicker,dt,.muted,.trigger,.path p{color:#bebeb8}.brand,.kicker,.pair>span,.navigator h2,h3{font:12px/1.5 ui-monospace,monospace}
 h1,h2,h3,p,figure,dl,dd{margin:0}h1{font-size:clamp(28px,4vw,48px);line-height:1.1;max-width:28ch;margin:12px 0}
 h2{font-size:21px;line-height:1.25;margin:6px 0}p+p{margin-top:8px}.brand{letter-spacing:.07em}.layout{display:grid;grid-template-columns:minmax(165px,1fr) minmax(0,3fr);gap:24px;align-items:start}
-.navigator,.evidence{border:1px solid #555;padding:12px}.navigator h2{margin:0 0 8px;text-transform:uppercase}
-.path{border-top:1px solid #414141;padding:8px 0}.path p,.path ol,.path a{font-size:14px}.path ol{margin:6px 0 0;padding-left:24px}
-.open-path{display:inline-block;margin:5px 0}.path a[aria-current]{color:#ffdda0;font-weight:bold}
+.navigator,.evidence{border:1px solid #555}.navigator{background:var(--panel);margin-bottom:16px}.evidence{padding:12px}
 .state,article{margin:12px 0 24px;scroll-margin-top:12px;overflow-wrap:anywhere}.state h2:focus{outline:0}.trigger{font-size:13px;margin-bottom:12px}
 .pair{background:#252626;border-left:3px solid #edce89;padding:10px 14px;margin:12px 0}.pair>span{color:#ccc}.pair s{color:#b6b6b1}.pair strong{color:#ffdda0}
 figure{background:#1d1e1e;border:1px solid #515151;text-align:center;margin:12px 0;padding:12px}img{display:block;max-width:100%;max-height:500px;margin:auto;object-fit:contain}
@@ -151,8 +157,12 @@ export async function createSnapshot(context) {
   const changes = isExample ? [example] : context.changes;
   const screenshots = isMap ? paths.flatMap(path => path.frames.map(frame => frame.image)) :
     changes.flatMap(change => [change.beforeImage, change.afterImage]);
-  const [images, mark] = await Promise.all([embedImages(screenshots), embedImage('/mark.svg', 'image/svg+xml').catch(() => null)]);
-  const title = isMap ? questionFor(flow, scenario) : isExample ? example.title : 'What changed in ' + flow.title + '?';
+  const [images, mark, mapStyles] = await Promise.all([embedImages(screenshots), embedImage('/mark.svg', 'image/svg+xml').catch(() => null),
+    isMap ? fetch('/flow-map.css').then(response => {
+      if (!response.ok) throw Error('The flow map stylesheet could not be included.');
+      return response.text();
+    }) : '']);
+  const title = isMap ? flow.title : isExample ? example.title : 'What changed in ' + flow.title + '?';
   const time = when(isExample ? example.captured : flow.captured);
   const body = isMap ? mapContent(context, paths, images) : comparisonContent(context, changes, images);
   const script = isMap ? `(${snapshotReader.toString()})();` : '';
@@ -161,9 +171,9 @@ export async function createSnapshot(context) {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src ${scriptPolicy}; base-uri 'none'; form-action 'none'">
   ${mark ? `<link rel="icon" type="image/svg+xml" href="${mark}">` : ''}
-  <title>${escape(title)} · Flow Atlas</title><style>${sheet}</style></head><body>
-  <header><div class="brand">${mark ? `<img src="${mark}" width="24" height="24" alt="">` : ''}Flow Atlas / ${escape(flow.title)}</div><h1>${escape(title)}</h1>
-  <p>${isExample ? 'Isolated portfolio test · ' : ''}Read-only walkthrough${time ? ' · Captured ' + escape(time) : ''}</p></header>
+  <title>${escape(title)} · Flow Atlas</title><style>${sheet}\n${mapStyles}</style></head><body>
+  <header><div class="brand">${mark ? `<img src="${mark}" width="24" height="24" alt="">` : ''}Flow Atlas</div><h1>${escape(title)}</h1>
+  <p>${isExample ? 'Tested comparison · ' : ''}Read-only walkthrough${time ? ' · Captured ' + escape(time) : ''}</p></header>
   ${body}${script ? `<script>${script}</script>` : ''}</body></html>`;
   return { blob: new Blob([html], {type:'text/html;charset=utf-8'}), name: `flow-atlas-${flow.id}-${isMap ? scenario.id : view}.html` };
 }

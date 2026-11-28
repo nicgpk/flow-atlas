@@ -5,6 +5,6 @@
   "scripts": {
     "dev": "npx --yes hyperframes@0.9.104 preview",
     "check": "npx --yes hyperframes@0.9.104 check",
-    "render": "npx --yes hyperframes@0.9.104 render --fps 30 --quality high --output ../walkthrough.mp4 && ffmpeg -hide_banner -loglevel error -y -ss 6 -i ../walkthrough.mp4 -frames:v 1 -q:v 2 -update 1 ../walkthrough.jpg"
+    "render": "npx --yes hyperframes@0.9.104 render --fps 30 --quality high --output ../walkthrough.mp4 && ffmpeg -hide_banner -loglevel error -y -ss 4 -i ../walkthrough.mp4 -frames:v 1 -q:v 2 -update 1 ../walkthrough.jpg"
   }
 }

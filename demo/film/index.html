@@ -3,67 +3,58 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=1280, height=720">
-  <title>What changed after review? · Flow Atlas</title>
+  <title>Review a change · Flow Atlas</title>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
   <style>
     @font-face { font-family: Plex; src: url("assets/ibm-plex-mono.woff2") format("woff2"); }
-    :root { --ground: #101010; --panel: #191919; --ink: #f2f2f2; --muted: #b8b8b8; --line: #777777; }
+    :root { --bg: #101010; --panel: #191919; --ink: #f2f2f2; --muted: #b8b8b8; --line: #777; }
     * { box-sizing: border-box; }
-    body, h1, h2, p, figure { margin: 0; }
-    body { background: var(--ground); color: var(--ink); font: 24px/1.35 Plex, Consolas, monospace; }
+    body, h1, p { margin: 0; }
+    body { color: var(--ink); background: var(--bg); font: 24px/1.3 Plex, Consolas, monospace; }
     #film { width: 1280px; height: 720px; overflow: hidden; }
-    .scene-content { display: flex; flex-direction: column; justify-content: center; gap: 28px; width: 100%; height: 100%; padding: 40px 60px; }
-    header { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+    .scene-content { width: 100%; height: 100%; padding: 42px 58px; display: flex; flex-direction: column; justify-content: center; gap: 24px; }
+    header { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 13px; }
     header img { width: 36px; height: 36px; }
-    header span { margin-left: auto; color: var(--muted); font-size: 22px; }
-    h1 { font: inherit; font-size: 68px; line-height: 1.08; letter-spacing: -.065em; }
-    .comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-    .next-step { display: grid; }
-    .next-step > * { grid-area: 1 / 1; }
-    .checkpoint { background: var(--panel); border: 1px solid var(--line); }
-    .label { padding: 11px 22px; border-bottom: 1px solid var(--line); font-size: 23px; font-weight: 400; }
-    #edited .label { background: var(--ink); color: var(--ground); }
-    .capture { display: block; width: 100%; height: 126px; object-fit: cover; object-position: 50% 39.5%; }
-    figcaption { display: grid; gap: 6px; padding: 17px 22px 19px; }
-    .field { color: var(--muted); font-size: 19px; }
-    .value { font-size: 33px; line-height: 1.16; letter-spacing: -.035em; }
-    #up-next { display: grid; align-content: center; gap: 9px; padding: 30px; border: 1px dashed var(--line); }
-    footer { display: grid; gap: 15px; }
-    .rule { height: 2px; background: var(--line); }
-    #elapsed { height: 100%; background: var(--ink); transform-origin: left; }
-    .captions { display: grid; }
-    .captions p { grid-area: 1 / 1; }
+    h1 { font-size: 62px; line-height: 1.05; font-weight: 400; letter-spacing: -.055em; }
+    .graph { padding: 20px 18px 22px; border: 1px solid var(--line); background: var(--panel); }
+    .legend { display: flex; align-items: center; justify-content: space-between; font-size: 20px; color: var(--muted); }
+    .legend b { color: var(--ink); font-weight: 400; }
+    .routes { display: grid; grid-template-columns: repeat(5,1fr); grid-template-rows: repeat(2,80px); row-gap: 30px; margin-top: 18px; }
+    .rail { align-self: center; border-top: 2px solid var(--muted); }
+    .direct { grid-area: 1 / 1 / 2 / 6; margin-inline: 20px; }
+    .alternate { grid-area: 2 / 3 / 3 / 5; border-top: 2px dashed var(--muted); }
+    .bend { grid-row: 1 / 3; align-self: center; width: 50%; height: 110px; border-bottom: 2px dashed var(--muted); }
+    .fork { grid-column: 2; justify-self: end; border-left: 2px dashed var(--muted); }
+    .join { grid-column: 5; justify-self: start; border-right: 2px dashed var(--muted); }
+    .step { z-index: 1; display: flex; align-items: center; padding: 12px 15px; margin: 0 8px; border: 1px solid var(--muted); background: var(--bg); font-size: 26px; letter-spacing: -.04em; line-height: 1.15; }
+    #draft { grid-area: 1 / 1; background: var(--ink); color: var(--bg); }
+    #review { grid-area: 1 / 2; } #approved { grid-area: 1 / 5; }
+    #edits { grid-area: 2 / 3; border-style: dashed; } #resubmitted { grid-area: 2 / 4; border-style: dashed; }
+    footer { display: grid; gap: 14px; }
+    .rule { height: 2px; background: var(--line); } #elapsed { height: 100%; background: var(--ink); transform-origin: left; }
+    .records { display: grid; } .records p { grid-area: 1 / 1; } .records span { color: var(--muted); margin-right: 16px; }
   </style>
 </head>
 <body>
-  <main id="film" data-composition-id="audience-review" data-start="0" data-duration="9" data-width="1280" data-height="720">
+  <main id="film" data-composition-id="review-flow" data-start="0" data-duration="9" data-width="1280" data-height="720">
     <div class="scene-content">
-      <header><img src="assets/mark.svg" alt="">flow-atlas <span>Promotion activation</span></header>
-      <h1>What changed after review?</h1>
-      <div class="comparison" data-hold>
-        <section id="review" class="checkpoint">
-          <h2 class="label">[-] Before / Review terms</h2>
-          <figure>
-            <img class="capture" src="assets/review.jpg" alt="App users selected in the captured audience control">
-            <figcaption><span class="field">Available action</span><span class="value">Confirm activation</span></figcaption>
-          </figure>
-        </section>
-        <div class="next-step">
-          <div id="up-next"><span class="field">Next recorded action</span><p class="value">[&gt;] Switch to Members</p></div>
-          <section id="edited" class="checkpoint">
-            <h2 class="label">[+] After / Edit audience</h2>
-            <figure>
-              <img class="capture" src="assets/members.jpg" alt="Members selected in the captured audience control">
-              <figcaption><span class="field">Available action</span><span class="value">Review &amp; go live</span></figcaption>
-            </figure>
-          </section>
+      <header><img src="assets/mark.svg" alt="">flow-atlas</header>
+      <h1>Review a change</h1>
+      <section class="graph" aria-label="Review flow with a revision branch">
+        <div class="legend"><b>Flow map</b><span>↳ Request changes</span></div>
+        <div class="routes">
+          <div class="rail direct"></div><div class="bend fork"></div><div class="rail alternate"></div><div class="bend join"></div>
+          <div class="step" id="draft">Draft</div><div class="step" id="review">In review</div><div class="step" id="approved">Approved</div>
+          <div class="step" id="edits">Changes requested</div><div class="step" id="resubmitted">Back in review</div>
         </div>
-      </div>
-      <footer>
-        <div class="rule" aria-hidden="true"><div id="elapsed"></div></div>
-        <div class="captions">
-          <p id="before-caption">The promotion is ready to confirm for App users.</p>
-          <p id="after-caption">Changing the audience requires a fresh review.</p>
+      </section>
+      <footer><div class="rule"><div id="elapsed"></div></div>
+        <div class="records">
+          <p id="open"><span>Action</span> Open draft</p>
+          <p id="submit"><span>Action</span> Submit for review</p>
+          <p id="request"><span>Action</span> Request changes</p>
+          <p id="resubmit"><span>Action</span> Resubmit changes</p>
+          <p id="approve"><span>Action</span> Approve change</p>
         </div>
       </footer>
     </div>
@@ -71,15 +62,20 @@
   <script>
     const timeline = gsap.timeline({ paused: true });
     window.__timelines = window.__timelines || {};
-    window.__timelines['audience-review'] = timeline;
-
-    const edit = 3.25;
+    window.__timelines['review-flow'] = timeline;
+    const active = { backgroundColor: '#f2f2f2', color: '#101010' };
+    const idle = { backgroundColor: '#101010', color: '#f2f2f2' };
     timeline.from('#elapsed', { scaleX: 0, duration: 9, ease: 'none' }, 0)
-      .from('#review', { y: 7, duration: .32, ease: 'power2.out' }, .15)
-      .from('#up-next', { opacity: 0, duration: .3, ease: 'sine.out' }, .25)
-      .set(['#up-next', '#before-caption'], { opacity: 0 }, edit)
-      .from('#edited', { y: 6, opacity: 0, duration: .32, ease: 'power3.out' }, edit)
-      .from('#after-caption', { opacity: 0, duration: .25, ease: 'sine.out' }, edit);
+      .from('.graph', { y: 5, duration: .28, ease: 'power2.out' }, .12);
+    function advance(previous, next, previousAction, nextAction, at) {
+      timeline.set(previous, idle, at).set(next, active, at)
+        .set(previousAction, { opacity: 0 }, at)
+        .from(nextAction, { opacity: 0, duration: .18, ease: 'sine.out' }, at);
+    }
+    advance('#draft', '#review', '#open', '#submit', 1.6);
+    advance('#review', '#edits', '#submit', '#request', 3.2);
+    advance('#edits', '#resubmitted', '#request', '#resubmit', 5.4);
+    advance('#resubmitted', '#approved', '#resubmit', '#approve', 6.8);
   </script>
 </body>
 </html>

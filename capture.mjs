@@ -1,8 +1,7 @@
 import { capture } from './lib/capture.mjs';
 import { openTarget } from './lib/local.mjs';
-import { flows } from './flows/portfolio.mjs';
-const ids = process.argv.slice(2);
-if (ids.some(id => !flows.some(flow => flow.id === id))) throw Error('Use deployment, discounts, or activation as flow IDs.');
+import { target as project, requestedFlows as ids } from './lib/config.mjs';
+if (ids.some(id => !project.flows.some(flow => flow.id === id))) throw Error('Available flow IDs: ' + project.flows.map(flow => flow.id).join(', '));
 const target = await openTarget();
 try {
   const report = await capture({ url: target.url, ids: ids.length ? ids : undefined, progress: console.log });

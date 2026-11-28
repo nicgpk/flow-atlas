@@ -1,0 +1,37 @@
+.map { padding: clamp(16px, 2.3vw, 30px); }
+.map .path-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.map h2 { margin: 0; font: inherit; font-size: 17px; font-weight: 500; line-height: 1.35; }
+.map .minor, .route-note { color: var(--muted); font-size: 12px; }
+.plot { overflow-x: auto; padding: 12px 2px; margin: 8px -2px; scrollbar-width: thin; }
+.diagram { --lane-gap: 24px; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-auto-rows: 1fr; row-gap: var(--lane-gap); min-width: calc(var(--columns) * 125px); }
+.lane { display: contents; list-style: none; }
+.vertex { position: relative; grid-column: var(--col); grid-row: var(--lane); z-index: 1; display: flex; min-width: 0; margin: 0; padding: 0 9px; }
+.vertex[data-incoming]::before { content: ""; position: absolute; left: 4px; top: calc(50% - 4px); border-block: 4px solid transparent; border-left: 5px solid var(--muted); }
+.node { display: flex; align-items: center; width: 100%; min-height: 66px; padding: 9px 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; font-size: 16px; line-height: 1.3; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
+.lane:last-child:not(:first-of-type) .node { border-style: dashed; }
+.node:has(small) { flex-direction: column; align-items: flex-start; justify-content: center; }
+.node small { font-size: 11px; }
+.node[aria-pressed="true"], .node[aria-current="step"] { color: var(--base); background: var(--ink); border-color: var(--ink); border-style: solid; }
+.rail { grid-column: var(--start) / var(--end); align-self: center; border-top: 2px solid var(--muted); }
+.main-rail { grid-row: 1; margin-inline: 12px; }
+.branch-rail { grid-row: 2; border-top: 1px dashed var(--muted); }
+.bend { grid-column: var(--col); grid-row: 1 / 3; align-self: center; width: 50%; height: calc(50% + var(--lane-gap) / 2); border-bottom: 1px dashed var(--muted); }
+.fork-bend { justify-self: end; border-left: 1px dashed var(--muted); }
+.join-bend { justify-self: start; border-right: 1px dashed var(--muted); }
+.fork-options { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.fork-choice { padding: 4px 9px; border: 1px solid var(--line); background: var(--base); color: var(--ink); font: inherit; font-size: 12px; text-align: left; text-decoration: none; }
+.fork-choice[aria-pressed="true"], .fork-choice[aria-current="true"] { border-color: var(--muted); background: var(--raised); }
+.map .text-button { color: var(--muted); font-size: 12px; }
+.route-note { margin: 8px 0 0; }
+@media (max-width: 640px) {
+  .plot { margin-block: 4px; padding-block: 8px; }
+  .diagram { min-width: 0; grid-template-columns: repeat(var(--lanes), minmax(0, 1fr)); grid-auto-rows: auto; gap: 0; }
+  .vertex { grid-column: var(--lane); grid-row: var(--col); padding: 5px; }
+  .vertex[data-incoming]::before { left: calc(50% - 4px); top: 0; border: 0; border-inline: 4px solid transparent; border-top: 5px solid var(--muted); }
+  .node { min-height: 46px; padding: 7px; font-size: 13px; }
+  .rail { grid-column: 1; grid-row: var(--start) / var(--end); justify-self: center; align-self: stretch; margin: 7px 0; border: 0; border-left: 2px solid var(--muted); }
+  .branch-rail { grid-column: 2; margin: 0; border-left: 1px dashed var(--muted); }
+  .bend { grid-column: 1 / 3; grid-row: var(--col); justify-self: center; width: 50%; height: 50%; border: 0; border-right: 1px dashed var(--muted); }
+  .fork-bend { align-self: end; border-top: 1px dashed var(--muted); }
+  .join-bend { align-self: start; border-bottom: 1px dashed var(--muted); }
+}

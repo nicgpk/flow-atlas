@@ -1,16 +1,19 @@
 import { createServer } from 'node:http';
-import { watch, existsSync } from 'node:fs';
+import { existsSync, watch } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, join, basename } from 'node:path';
 import { capture, inspectSources, readReport } from './lib/capture.mjs';
-import { evidence, portfolio, project, sendFile, servePortfolio } from './lib/local.mjs';
-import { flows } from './flows/portfolio.mjs';
+import { openTarget, sendFile, serveTarget, targetAvailable } from './lib/local.mjs';
+import { evidence, project, target } from './lib/config.mjs';
 import { saveRecording, validRecording } from './lib/recordings.mjs';
 
 const port = Number(process.env.PORT || 4328);
 const base = 'http://127.0.0.1:' + port;
-const connected = existsSync(join(portfolio, 'dev-portal.html'));
-const state = { running: false, progress: '', error: '', revision: '', watching: false, connected };
+const { flows } = target;
+const connected = targetAvailable();
+const targetBase = target.baseURL || '/target/';
+const state = { running: false, progress: '', error: '', revision: '', watching: false, connected,
+  project: target.name, targetBase, recordable: connected && !target.baseURL, demo: target.demo, featured: target.featured };
 const pending = new Set();
 let debounce;
 function queue(ids) {
@@ -20,15 +23,17 @@ function queue(ids) {
 async function runPending() {
   state.running = true;
   state.error = '';
+  let app;
   try {
+    app = await openTarget();
     while (pending.size) {
       const ids = [...pending];
       pending.clear();
-      const report = await capture({ url: base + '/portfolio/', ids, progress: message => { state.progress = message; } });
+      const report = await capture({ url: app.url, ids, progress: message => { state.progress = message; } });
       state.revision = report.id;
     }
   } catch (e) { state.error = e.message; }
-  finally { state.running = false; state.progress = ''; }
+  finally { app?.close(); state.running = false; state.progress = ''; }
 }
 const json = (res, status, body) => res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
 const server = createServer(async (req, res) => {
@@ -40,10 +45,11 @@ const server = createServer(async (req, res) => {
     if (['/api/capture', '/api/recordings'].includes(path) && req.method === 'POST') {
       const origin = req.headers.origin;
       if ((origin && origin !== 'http://' + req.headers.host) || req.headers['x-flow-atlas'] !== 'capture') { res.writeHead(403).end(); return; }
-      if (!connected) { json(res, 409, { error: 'Set PORTFOLIO_DIR and restart to connect the portfolio.' }); return; }
+      if (!connected) { json(res, 409, { error: 'Start Flow Atlas with a project configuration to capture this app.' }); return; }
       const id = url.searchParams.get('flow');
       if (id && !flows.some(f => f.id === id)) { json(res, 400, { error: 'Unknown journey.' }); return; }
       if (path === '/api/recordings') {
+        if (!state.recordable) { json(res, 409, { error: 'Interactive recording requires a publicDir target.' }); return; }
         if (!id) { json(res, 400, { error: 'Choose a journey.' }); return; }
         const chunks = []; let bytes = 0;
         for await (const chunk of req) {
@@ -63,8 +69,13 @@ const server = createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
     if (path === '/api/status') { json(res, 200, state); return; }
     if (path === '/api/report') { json(res, 200, await readReport()); return; }
-    if (path.startsWith('/portfolio/')) { await servePortfolio(req, res, path.slice(11)); return; }
-    if (/^\/evidence\/images\/[a-f0-9]{24}\.jpg$/.test(path)) { await sendFile(req, res, evidence, path.slice(10)); return; }
+    if (path.startsWith('/target/')) { await serveTarget(req, res, path.slice(8)); return; }
+    if (target.demo && path.startsWith('/portfolio/')) { await serveTarget(req, res, path.slice(11)); return; }
+    if (/^\/evidence\/images\/[a-f0-9]{24}\.jpg$/.test(path)) {
+      const image = path.slice(10);
+      await sendFile(req, res, target.seed && !existsSync(join(evidence, image)) ? target.seed : evidence, image);
+      return;
+    }
     if (['/walkthrough', '/walkthrough.jpg', '/walkthrough.mp4'].includes(path)) {
       const file = path === '/walkthrough' ? 'watch.html' : path.slice(1);
       await sendFile(req, res, join(project, 'demo'), file, path === '/walkthrough.mp4' ? 'video/mp4' : undefined);
@@ -91,7 +102,7 @@ server.listen(port, '127.0.0.1', async () => {
     const files = new Map();
     for (const flow of flows) {
       for (const file of flow.source) {
-        const directory = dirname(join(portfolio, file));
+        const directory = dirname(join(target.sourceRoot, file));
         if (!files.has(directory)) files.set(directory, new Map());
         const map = files.get(directory);
         map.set(basename(file), [...(map.get(basename(file)) || []), flow.id]);
@@ -99,6 +110,7 @@ server.listen(port, '127.0.0.1', async () => {
     }
     const changed = new Set();
     for (const [directory, targets] of files) {
+      if (!existsSync(directory)) continue;
       const watcher = watch(directory, (_event, name) => {
         const ids = name ? targets.get(String(name)) : [...targets.values()].flat();
         if (!ids) return;
@@ -106,9 +118,9 @@ server.listen(port, '127.0.0.1', async () => {
         clearTimeout(debounce);
         debounce = setTimeout(() => { queue([...changed]); changed.clear(); }, 750);
       });
+      state.watching = true;
       watcher.on('error', e => { state.watching = false; state.error = e.message; });
     }
-    state.watching = true;
   }
   try {
     const stale = [];

@@ -1,4 +1,5 @@
 import * as observers from './observations.js';
+import { readFields } from './read-fields.js';
 
 function selectorFor(control, root) {
   const parts = [];
@@ -23,24 +24,19 @@ function isolate(root) {
   root.ownerDocument.defaultView.scrollTo(0,0);
 }
 function suggestion(before, after, label) {
-  if ((after['Invalid rate'] === 'true' && before['Invalid rate'] !== 'true') ||
-      (after['Invalid fields'] && after['Invalid fields'] !== 'None' && after['Invalid fields'] !== before['Invalid fields'])) return 'Validation message appears';
-  if (before.Action !== after.Action && after.Action) return after.Action + ' becomes available';
-  if (before.Audience !== after.Audience && after.Audience) return 'Audience changed to ' + after.Audience;
-  if (before.Total !== after.Total && after.Total) return 'Total changes to ' + after.Total;
-  if (before.Stage !== after.Stage && after.Stage) return after.Stage;
-  return label;
+  const change = Object.keys(after).find(key => after[key] && before[key] !== after[key]);
+  return change ? change + ' changed to ' + after[change] : label;
 }
-export function openRecorder(flow, saved) {
+export function openRecorder(flow, url, saved) {
   const dialog = document.createElement('dialog');
   dialog.className = 'recorder'; dialog.setAttribute('aria-labelledby', 'record-heading');
   dialog.innerHTML = `<div class="dialog-head"><strong id="record-heading">Record a walkthrough</strong><button type="button" data-close aria-label="Close recorder">×</button></div>
-    <div class="record-layout"><iframe title="Interactive portfolio demo"></iframe><form class="record-controls">
-    <p>Use the demo as you normally would. A change to the screen suggests a checkpoint.</p>
+    <div class="record-layout"><iframe title="Target app"></iframe><form class="record-controls">
+    <p>Use the app as you normally would. A change to the screen suggests a checkpoint.</p>
     <strong>Walkthrough states</strong><small>Keep and rename the moments someone should see.</small>
     <ol class="record-steps" aria-label="Recorded states"></ol>
     <button class="text-button" type="button" data-mark disabled>Add checkpoint now</button>
-    <p class="record-status" role="status">Opening the portfolio demo…</p>
+    <p class="record-status" role="status">Opening the target page…</p>
     <label>Walkthrough name <small>(optional)</small><input name="scenario" maxlength="90"></label>
     <button class="button primary" type="submit" disabled>Save &amp; verify</button></form></div>`;
   document.body.append(dialog); dialog.showModal();
@@ -49,15 +45,15 @@ export function openRecorder(flow, saved) {
   const mark = dialog.querySelector('[data-mark]'), submit = form.querySelector('[type=submit]');
   const info = dialog.querySelector('.record-status'), list = dialog.querySelector('ol');
   const steps = [], pending = [];
-  let surface, busy = false, timer;
-  const read = observers[flow.id];
+  let surface, observer, busy = false, timer;
+  const read = flow.surface.observe ? root => readFields(root, flow.surface.observe) : observers[flow.id];
   const defaultName = flow.title + ' walkthrough';
   form.elements.scenario.placeholder = defaultName;
   function update() {
     const count = steps.filter(step => step.keep).length;
     mark.disabled = !pending.length || busy;
     submit.disabled = busy || !surface || (!pending.length && count < 2);
-    info.textContent = pending.length ? 'Recording your actions…' : count > 1 ? `${count} states selected for this walkthrough.` : 'Ready. Try an action in the demo.';
+    info.textContent = pending.length ? 'Recording your actions…' : count > 1 ? `${count} states selected for this walkthrough.` : 'Ready. Try an action in the app.';
   }
   function addStep(state) {
     state.keep = true; steps.push(state);
@@ -117,14 +113,18 @@ export function openRecorder(flow, saved) {
       }
       if (!dialog.open) return;
       surface = doc.querySelector(flow.surface.root);
-      if (!surface?.querySelector(flow.surface.ready)) throw Error('The portfolio demo could not be opened.');
+      if (!surface?.querySelector(flow.surface.ready)) throw Error('The target page did not reach its ready state.');
       isolate(surface);
-      addStep({ title:'Starting state', trigger:'Open demo', actions:[], expected:read(surface) });
+      addStep({ title:'Starting state', trigger:'Open page', actions:[], expected:read(surface) });
       for (const event of ['click','change','input','keydown','focusout']) surface.addEventListener(event, record, true);
+      observer = new MutationObserver(() => {
+        if (pending.length && !busy) { clearTimeout(timer); timer = setTimeout(captureStep, 100); }
+      });
+      observer.observe(surface, { subtree:true, childList:true, characterData:true, attributes:true });
       iframe.style.visibility = 'visible'; update();
     } catch (e) { surface = null; info.textContent = e.message; }
   }, { once:true });
-  iframe.src = '/portfolio/' + flow.path;
+  iframe.src = url;
   form.onsubmit = async event => {
     event.preventDefault();
     if (busy || !surface) return;
@@ -150,5 +150,5 @@ export function openRecorder(flow, saved) {
     } catch (e) { busy = false; update(); info.textContent = e.message; }
   };
   dialog.querySelector('[data-close]').onclick = () => dialog.close();
-  dialog.addEventListener('close', () => { clearTimeout(timer); dialog.remove(); }, { once:true });
+  dialog.addEventListener('close', () => { clearTimeout(timer); observer?.disconnect(); dialog.remove(); }, { once:true });
 }

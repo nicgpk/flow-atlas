@@ -1,0 +1,22 @@
+{
+  "name": "Review example",
+  "publicDir": "site",
+  "flows": [{
+    "id": "review",
+    "title": "Review a change",
+    "path": "index.html",
+    "root": "main",
+    "observe": { "Status": "output" },
+    "steps": {
+      "draft": { "title": "Draft", "trigger": "Open draft", "expect": { "Status": "Draft" } },
+      "review": { "title": "In review", "trigger": "Submit for review", "actions": [{ "click": "#submit" }], "expect": { "Status": "In review" } },
+      "approved": { "title": "Approved", "trigger": "Approve change", "actions": [{ "click": "#approve" }], "expect": { "Status": "Approved" } },
+      "edits": { "title": "Changes requested", "trigger": "Request changes", "actions": [{ "click": "#request" }], "expect": { "Status": "Changes requested" } },
+      "resubmitted": { "title": "Back in review", "trigger": "Resubmit changes", "actions": [{ "click": "#resubmit" }], "expect": { "Status": "In review" } }
+    },
+    "paths": [
+      { "id": "main", "title": "Approve a change", "steps": ["draft", "review", "approved"] },
+      { "id": "revisions", "title": "Request changes", "steps": ["draft", "review", "edits", "resubmitted", "approved"] }
+    ]
+  }]
+}
