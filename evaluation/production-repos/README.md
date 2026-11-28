@@ -22,7 +22,7 @@ One PDF.js attempt and two SVG-Edit attempts hit the 6.5-second readiness timeou
 
 Every configured observation must resolve at every checkpoint. Adding a draft-only title field made TiddlyWiki's home state unverified, even though that step only checked the open note. The rich-text body editor inside an iframe also blocked a configured fill. In SVG-Edit, Playwright clicked the consent control inside an open shadow root, but observing its text failed. For these releases, the passing configurations read the wiki sidebar and the drawing's layer title.
 
-These runs exercise declared browser journeys on local release builds. Authentication, hosted backends, pixel-level differences and live-service load were outside the evaluation.
+These runs exercise declared browser journeys on local release builds. A separate evaluation covers authenticated edits, persistence and branch order in Gitea and PocketBase. [Signed-in app tests](../fullstack/)
 
 ## Reproduce
 
