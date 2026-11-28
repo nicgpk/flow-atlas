@@ -1,0 +1,15 @@
+{
+  "name": "flow-atlas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Capture product journeys, exercise edge cases, and review behavior changes.",
+  "scripts": {
+    "start": "node server.mjs",
+    "capture": "node capture.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "node --test test/workbench.browser.mjs"
+  },
+  "engines": { "node": ">=22" },
+  "devDependencies": { "playwright": "1.62.1" }
+}

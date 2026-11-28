@@ -1,0 +1,1662 @@
+{
+  "version": 1,
+  "id": "50f05edc-0ef9-4593-9c69-33544a49d824",
+  "captured": "2026-11-28T06:39:19.350Z",
+  "previous": "2026-11-28T06:39:02.127Z",
+  "browser": "Chromium 158.0.8127.38",
+  "flows": [
+    {
+      "id": "deployment",
+      "title": "Deployment preview",
+      "product": "Developer Portal",
+      "icon": "deploy",
+      "path": "dev-portal.html#concept",
+      "surface": {
+        "root": "[data-developer]",
+        "ready": "[name=\"environment\"][id]"
+      },
+      "captured": "2026-11-28T06:39:10.166Z",
+      "source": {
+        "fingerprint": "89792a6804f7",
+        "rules": [
+          {
+            "file": "js/folio.mjs",
+            "line": 269,
+            "label": "Submitting the form also advances the wizard",
+            "covers": [],
+            "excerpt": "form.addEventListener(\"submit\", (event) => {"
+          },
+          {
+            "file": "js/folio.mjs",
+            "line": 242,
+            "label": "An invalid field keeps the current stage open",
+            "covers": [
+              "field-empty",
+              "field-spaces"
+            ],
+            "excerpt": "if (invalid) {"
+          },
+          {
+            "file": "js/folio.mjs",
+            "line": 261,
+            "label": "Back returns to the preceding stage",
+            "covers": [
+              "go-back"
+            ],
+            "excerpt": "back.addEventListener(\"click\", () => {"
+          }
+        ]
+      },
+      "scenarios": [
+        {
+          "id": "main",
+          "title": "Preview a deployment",
+          "kind": "Main path",
+          "question": "How does an engineer preview a deployment?",
+          "frames": [
+            {
+              "id": "setup",
+              "title": "Environment",
+              "trigger": "Open walkthrough",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 1 of 3",
+                "Environment": "staging-mesh",
+                "Strategy": "Canary",
+                "Image tag": "98ds12df",
+                "Invalid fields": "None",
+                "Review": "",
+                "Feedback": ""
+              },
+              "checks": [
+                {
+                  "label": "Stage",
+                  "actual": "Step 1 of 3",
+                  "expected": "Step 1 of 3",
+                  "passed": true
+                },
+                {
+                  "label": "Environment",
+                  "actual": "staging-mesh",
+                  "expected": "staging-mesh",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/c9abae548037e50e2b2af2b7.jpg"
+            },
+            {
+              "id": "rollout",
+              "title": "Rollout strategy",
+              "trigger": "Continue to rollout",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 2 of 3",
+                "Environment": "staging-mesh",
+                "Strategy": "Canary",
+                "Image tag": "98ds12df",
+                "Invalid fields": "None",
+                "Review": "",
+                "Feedback": ""
+              },
+              "checks": [
+                {
+                  "label": "Stage",
+                  "actual": "Step 2 of 3",
+                  "expected": "Step 2 of 3",
+                  "passed": true
+                },
+                {
+                  "label": "Strategy",
+                  "actual": "Canary",
+                  "expected": "Canary",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/16287fcdbd6f593fdb63b6c1.jpg"
+            },
+            {
+              "id": "review",
+              "title": "Configuration review",
+              "trigger": "Continue to review",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 3 of 3",
+                "Environment": "staging-mesh",
+                "Strategy": "Canary",
+                "Image tag": "98ds12df",
+                "Invalid fields": "None",
+                "Review": "staging-mesh · Mesh / actions/ansible-runner · 98ds12df / 24 cores · 24 Gi / Canary · 10% → 20% → 30% / HK: 10 · SG: 10 · AM: 10 replicas / #devops_safe_app · 300s ramp up · 900s monitoring",
+                "Feedback": ""
+              },
+              "checks": [
+                {
+                  "label": "Stage",
+                  "actual": "Step 3 of 3",
+                  "expected": "Step 3 of 3",
+                  "passed": true
+                },
+                {
+                  "label": "Review",
+                  "actual": "staging-mesh · Mesh / actions/ansible-runner · 98ds12df / 24 cores · 24 Gi / Canary · 10% → 20% → 30% / HK: 10 · SG: 10 · AM: 10 replicas / #devops_safe_app · 300s ramp up · 900s monitoring",
+                  "expected": "/staging-mesh.*Canary/",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/ecc5c29ebeea7beb99e12412.jpg"
+            },
+            {
+              "id": "complete",
+              "title": "Preview complete",
+              "trigger": "Preview deployment",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 3 of 3",
+                "Environment": "staging-mesh",
+                "Strategy": "Canary",
+                "Image tag": "98ds12df",
+                "Invalid fields": "None",
+                "Review": "staging-mesh · Mesh / actions/ansible-runner · 98ds12df / 24 cores · 24 Gi / Canary · 10% → 20% → 30% / HK: 10 · SG: 10 · AM: 10 replicas / #devops_safe_app · 300s ramp up · 900s monitoring",
+                "Feedback": "Preview complete. No service was deployed and no data was saved."
+              },
+              "checks": [
+                {
+                  "label": "Feedback",
+                  "actual": "Preview complete. No service was deployed and no data was saved.",
+                  "expected": "/Preview complete/",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/d6be16e9f199628fb24d27db.jpg"
+            }
+          ],
+          "status": "verified"
+        },
+        {
+          "id": "field-empty",
+          "title": "Missing environment name",
+          "kind": "Validation",
+          "question": "What if the environment name is empty?",
+          "origin": "setup",
+          "focus": "blocked",
+          "frames": [
+            {
+              "id": "setup",
+              "title": "Environment",
+              "trigger": "Open walkthrough",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 1 of 3",
+                "Environment": "staging-mesh",
+                "Strategy": "Canary",
+                "Image tag": "98ds12df",
+                "Invalid fields": "None",
+                "Review": "",
+                "Feedback": ""
+              },
+              "checks": [
+                {
+                  "label": "Stage",
+                  "actual": "Step 1 of 3",
+                  "expected": "Step 1 of 3",
+                  "passed": true
+                },
+                {
+                  "label": "Environment",
+                  "actual": "staging-mesh",
+                  "expected": "staging-mesh",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/c9abae548037e50e2b2af2b7.jpg"
+            },
+            {
+              "id": "blocked",
+              "title": "Validation message",
+              "trigger": "Submit an empty name",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 1 of 3",
+                "Environment": "",
+                "Strategy": "Canary",
+                "Image tag": "98ds12df",
+                "Invalid fields": "environment",
+                "Review": "",
+                "Feedback": "Check the highlighted field before continuing."
+              },
+              "checks": [
+                {
+                  "label": "Stage",
+                  "actual": "Step 1 of 3",
+                  "expected": "Step 1 of 3",
+                  "passed": true
+                },
+                {
+                  "label": "Invalid fields",
+                  "actual": "environment",
+                  "expected": "environment",
+                  "passed": true
+                },
+                {
+                  "label": "Feedback",
+                  "actual": "Check the highlighted field before continuing.",
+                  "expected": "/highlighted field/",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/d5d4ed3d4c1435416a983c68.jpg"
+            },
+            {
+              "id": "recovered",
+              "title": "Rollout unlocked",
+              "trigger": "Enter a name and continue",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 2 of 3",
+                "Environment": "atlas-demo",
+                "Strategy": "Canary",
+                "Image tag": "98ds12df",
+                "Invalid fields": "None",
+                "Review": "",
+                "Feedback": ""
+              },
+              "checks": [
+                {
+                  "label": "Stage",
+                  "actual": "Step 2 of 3",
+                  "expected": "Step 2 of 3",
+                  "passed": true
+                },
+                {
+                  "label": "Environment",
+                  "actual": "atlas-demo",
+                  "expected": "atlas-demo",
+                  "passed": true
+                },
+                {
+                  "label": "Invalid fields",
+                  "actual": "None",
+                  "expected": "None",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/16287fcdbd6f593fdb63b6c1.jpg"
+            }
+          ],
+          "status": "verified"
+        },
+        {
+          "id": "field-spaces",
+          "title": "Whitespace-only name",
+          "kind": "Validation",
+          "question": "What if the name contains only spaces?",
+          "origin": "setup",
+          "focus": "blocked",
+          "frames": [
+            {
+              "id": "setup",
+              "title": "Environment",
+              "trigger": "Open walkthrough",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 1 of 3",
+                "Environment": "staging-mesh",
+                "Strategy": "Canary",
+                "Image tag": "98ds12df",
+                "Invalid fields": "None",
+                "Review": "",
+                "Feedback": ""
+              },
+              "checks": [
+                {
+                  "label": "Stage",
+                  "actual": "Step 1 of 3",
+                  "expected": "Step 1 of 3",
+                  "passed": true
+                },
+                {
+                  "label": "Environment",
+                  "actual": "staging-mesh",
+                  "expected": "staging-mesh",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/c9abae548037e50e2b2af2b7.jpg"
+            },
+            {
+              "id": "blocked",
+              "title": "Validation message",
+              "trigger": "Submit only spaces",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 1 of 3",
+                "Environment": "",
+                "Strategy": "Canary",
+                "Image tag": "98ds12df",
+                "Invalid fields": "environment",
+                "Review": "",
+                "Feedback": "Check the highlighted field before continuing."
+              },
+              "checks": [
+                {
+                  "label": "Stage",
+                  "actual": "Step 1 of 3",
+                  "expected": "Step 1 of 3",
+                  "passed": true
+                },
+                {
+                  "label": "Invalid fields",
+                  "actual": "environment",
+                  "expected": "environment",
+                  "passed": true
+                },
+                {
+                  "label": "Feedback",
+                  "actual": "Check the highlighted field before continuing.",
+                  "expected": "/highlighted field/",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/d5d4ed3d4c1435416a983c68.jpg"
+            },
+            {
+              "id": "recovered",
+              "title": "Rollout unlocked",
+              "trigger": "Enter a name and continue",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 2 of 3",
+                "Environment": "atlas-demo",
+                "Strategy": "Canary",
+                "Image tag": "98ds12df",
+                "Invalid fields": "None",
+                "Review": "",
+                "Feedback": ""
+              },
+              "checks": [
+                {
+                  "label": "Stage",
+                  "actual": "Step 2 of 3",
+                  "expected": "Step 2 of 3",
+                  "passed": true
+                },
+                {
+                  "label": "Environment",
+                  "actual": "atlas-demo",
+                  "expected": "atlas-demo",
+                  "passed": true
+                },
+                {
+                  "label": "Invalid fields",
+                  "actual": "None",
+                  "expected": "None",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/16287fcdbd6f593fdb63b6c1.jpg"
+            }
+          ],
+          "status": "verified"
+        },
+        {
+          "id": "go-back",
+          "title": "Go back after review",
+          "kind": "Recovery",
+          "question": "Does going back preserve the selected strategy?",
+          "origin": "review",
+          "focus": "back",
+          "frames": [
+            {
+              "id": "setup",
+              "title": "Environment",
+              "trigger": "Open walkthrough",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 1 of 3",
+                "Environment": "staging-mesh",
+                "Strategy": "Canary",
+                "Image tag": "98ds12df",
+                "Invalid fields": "None",
+                "Review": "",
+                "Feedback": ""
+              },
+              "checks": [
+                {
+                  "label": "Stage",
+                  "actual": "Step 1 of 3",
+                  "expected": "Step 1 of 3",
+                  "passed": true
+                },
+                {
+                  "label": "Environment",
+                  "actual": "staging-mesh",
+                  "expected": "staging-mesh",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/c9abae548037e50e2b2af2b7.jpg"
+            },
+            {
+              "id": "rollout",
+              "title": "Rollout strategy",
+              "trigger": "Continue to rollout",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 2 of 3",
+                "Environment": "staging-mesh",
+                "Strategy": "Canary",
+                "Image tag": "98ds12df",
+                "Invalid fields": "None",
+                "Review": "",
+                "Feedback": ""
+              },
+              "checks": [
+                {
+                  "label": "Stage",
+                  "actual": "Step 2 of 3",
+                  "expected": "Step 2 of 3",
+                  "passed": true
+                },
+                {
+                  "label": "Strategy",
+                  "actual": "Canary",
+                  "expected": "Canary",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/16287fcdbd6f593fdb63b6c1.jpg"
+            },
+            {
+              "id": "rolling-review",
+              "title": "Review rolling update",
+              "trigger": "Choose rolling update and continue",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 3 of 3",
+                "Environment": "staging-mesh",
+                "Strategy": "Rolling update",
+                "Image tag": "98ds12df",
+                "Invalid fields": "None",
+                "Review": "staging-mesh · Mesh / actions/ansible-runner · 98ds12df / 24 cores · 24 Gi / Rolling update / HK: 10 · SG: 10 · AM: 10 replicas / #devops_safe_app · 300s ramp up · 900s monitoring",
+                "Feedback": ""
+              },
+              "checks": [
+                {
+                  "label": "Stage",
+                  "actual": "Step 3 of 3",
+                  "expected": "Step 3 of 3",
+                  "passed": true
+                },
+                {
+                  "label": "Review",
+                  "actual": "staging-mesh · Mesh / actions/ansible-runner · 98ds12df / 24 cores · 24 Gi / Rolling update / HK: 10 · SG: 10 · AM: 10 replicas / #devops_safe_app · 300s ramp up · 900s monitoring",
+                  "expected": "/Rolling update/",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/0ba5e175da48b633c99c0a70.jpg"
+            },
+            {
+              "id": "back",
+              "title": "Previous settings restored",
+              "trigger": "Go back",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 2 of 3",
+                "Environment": "staging-mesh",
+                "Strategy": "Rolling update",
+                "Image tag": "98ds12df",
+                "Invalid fields": "None",
+                "Review": "",
+                "Feedback": ""
+              },
+              "checks": [
+                {
+                  "label": "Stage",
+                  "actual": "Step 2 of 3",
+                  "expected": "Step 2 of 3",
+                  "passed": true
+                },
+                {
+                  "label": "Strategy",
+                  "actual": "Rolling update",
+                  "expected": "Rolling update",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/9d5b2d8cfd115fae0146aa39.jpg"
+            }
+          ],
+          "status": "verified"
+        },
+        {
+          "id": "refresh",
+          "title": "Refresh mid-setup",
+          "kind": "Interruption",
+          "question": "Does a partially configured deployment survive a refresh?",
+          "origin": "setup",
+          "focus": "refreshed",
+          "frames": [
+            {
+              "id": "setup",
+              "title": "Environment",
+              "trigger": "Open walkthrough",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 1 of 3",
+                "Environment": "staging-mesh",
+                "Strategy": "Canary",
+                "Image tag": "98ds12df",
+                "Invalid fields": "None",
+                "Review": "",
+                "Feedback": ""
+              },
+              "checks": [
+                {
+                  "label": "Stage",
+                  "actual": "Step 1 of 3",
+                  "expected": "Step 1 of 3",
+                  "passed": true
+                },
+                {
+                  "label": "Environment",
+                  "actual": "staging-mesh",
+                  "expected": "staging-mesh",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/c9abae548037e50e2b2af2b7.jpg"
+            },
+            {
+              "id": "edited",
+              "title": "Custom environment",
+              "trigger": "Enter a new environment",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 1 of 3",
+                "Environment": "atlas-demo",
+                "Strategy": "Canary",
+                "Image tag": "98ds12df",
+                "Invalid fields": "None",
+                "Review": "",
+                "Feedback": ""
+              },
+              "checks": [
+                {
+                  "label": "Environment",
+                  "actual": "atlas-demo",
+                  "expected": "atlas-demo",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/00843aa04602282969965145.jpg"
+            },
+            {
+              "id": "refreshed",
+              "title": "After page refresh",
+              "trigger": "Refresh the page",
+              "status": "verified",
+              "facts": {
+                "Stage": "Step 1 of 3",
+                "Environment": "staging-mesh",
+                "Strategy": "Canary",
+                "Image tag": "98ds12df",
+                "Invalid fields": "None",
+                "Review": "",
+                "Feedback": ""
+              },
+              "checks": [
+                {
+                  "label": "Stage",
+                  "actual": "Step 1 of 3",
+                  "expected": "Step 1 of 3",
+                  "passed": true
+                },
+                {
+                  "label": "Environment",
+                  "actual": "staging-mesh",
+                  "expected": "staging-mesh",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/2f934888ec46a250288ef764.jpg"
+            }
+          ],
+          "status": "verified"
+        }
+      ],
+      "previous": "2026-11-28T06:38:55.032Z",
+      "changes": []
+    },
+    {
+      "id": "discounts",
+      "title": "Discount stacking",
+      "product": "Partner Discounting",
+      "icon": "receipt",
+      "path": "discounting.html#concept",
+      "surface": {
+        "root": "[data-receipt]",
+        "ready": "[data-receipt-rate]:enabled"
+      },
+      "captured": "2026-11-28T06:39:15.020Z",
+      "source": {
+        "fingerprint": "78f90c5fdc8a",
+        "rules": [
+          {
+            "file": "js/glass-demos.mjs",
+            "line": 349,
+            "label": "Zero or invalid rates hide the balance breakdown",
+            "covers": [
+              "rate-at-min",
+              "rate-empty"
+            ],
+            "excerpt": "if(visual) visual.hidden=!valid||start===0;"
+          },
+          {
+            "file": "js/calculations.mjs",
+            "line": 10,
+            "label": "The calculation rejects discount percentages outside 0–100",
+            "covers": [],
+            "excerpt": "throw new RangeError("
+          }
+        ]
+      },
+      "scenarios": [
+        {
+          "id": "main",
+          "title": "Adjust a room rate",
+          "kind": "Main path",
+          "question": "How do promotions affect the final room rate?",
+          "frames": [
+            {
+              "id": "receipt",
+              "title": "Starting receipt",
+              "trigger": "Open calculator",
+              "status": "verified",
+              "facts": {
+                "Rate": "150",
+                "Total": "$109.01",
+                "Promotions": "3",
+                "Invalid rate": "false",
+                "Breakdown": "Visible",
+                "Feedback": "You save $40.99 · 27.33% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Rate",
+                  "actual": "150",
+                  "expected": "150",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "$109.01",
+                  "expected": "$109.01",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/080f11d16c0bf7f310596be6.jpg"
+            },
+            {
+              "id": "reprice",
+              "title": "Recalculated total",
+              "trigger": "Set the room rate to $200",
+              "status": "verified",
+              "facts": {
+                "Rate": "200",
+                "Total": "$145.35",
+                "Promotions": "3",
+                "Invalid rate": "false",
+                "Breakdown": "Visible",
+                "Feedback": "You save $54.65 · 27.33% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Rate",
+                  "actual": "200",
+                  "expected": "200",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "$145.35",
+                  "expected": "$145.35",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/e7d223528e26d6b9aa26c9ce.jpg"
+            },
+            {
+              "id": "toggle",
+              "title": "Two offers applied",
+              "trigger": "Remove the 5% member offer",
+              "status": "verified",
+              "facts": {
+                "Rate": "200",
+                "Total": "$153.00",
+                "Promotions": "2",
+                "Invalid rate": "false",
+                "Breakdown": "Visible",
+                "Feedback": "You save $47.00 · 23.5% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Promotions",
+                  "actual": "2",
+                  "expected": "2",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "$153.00",
+                  "expected": "$153.00",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/a7529ca573bea80eb8f09494.jpg"
+            }
+          ],
+          "status": "verified"
+        },
+        {
+          "id": "rate-empty",
+          "title": "Leave the field empty",
+          "kind": "Validation",
+          "question": "What if the room rate is empty?",
+          "origin": "receipt",
+          "focus": "boundary",
+          "frames": [
+            {
+              "id": "receipt",
+              "title": "Starting receipt",
+              "trigger": "Open calculator",
+              "status": "verified",
+              "facts": {
+                "Rate": "150",
+                "Total": "$109.01",
+                "Promotions": "3",
+                "Invalid rate": "false",
+                "Breakdown": "Visible",
+                "Feedback": "You save $40.99 · 27.33% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Rate",
+                  "actual": "150",
+                  "expected": "150",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "$109.01",
+                  "expected": "$109.01",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/080f11d16c0bf7f310596be6.jpg"
+            },
+            {
+              "id": "boundary",
+              "title": "Rate needs attention",
+              "trigger": "Leave the field empty",
+              "status": "verified",
+              "facts": {
+                "Rate": "",
+                "Total": "—",
+                "Promotions": "3",
+                "Invalid rate": "true",
+                "Breakdown": "Hidden",
+                "Feedback": "Enter a rate from $0 to $1,000,000, with up to two decimal places."
+              },
+              "checks": [
+                {
+                  "label": "Invalid rate",
+                  "actual": "true",
+                  "expected": "true",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "—",
+                  "expected": "—",
+                  "passed": true
+                },
+                {
+                  "label": "Breakdown",
+                  "actual": "Hidden",
+                  "expected": "Hidden",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/82de9eebbc31e6d81f767229.jpg"
+            },
+            {
+              "id": "restored",
+              "title": "Receipt restored",
+              "trigger": "Restore the starting rate",
+              "status": "verified",
+              "facts": {
+                "Rate": "150",
+                "Total": "$109.01",
+                "Promotions": "3",
+                "Invalid rate": "false",
+                "Breakdown": "Visible",
+                "Feedback": "You save $40.99 · 27.33% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Invalid rate",
+                  "actual": "false",
+                  "expected": "false",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "$109.01",
+                  "expected": "$109.01",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/52c344df35080786e486abc8.jpg"
+            }
+          ],
+          "status": "verified"
+        },
+        {
+          "id": "rate-below-min",
+          "title": "Go below the minimum",
+          "kind": "Validation",
+          "question": "What if the room rate is $-0.01?",
+          "origin": "receipt",
+          "focus": "boundary",
+          "frames": [
+            {
+              "id": "receipt",
+              "title": "Starting receipt",
+              "trigger": "Open calculator",
+              "status": "verified",
+              "facts": {
+                "Rate": "150",
+                "Total": "$109.01",
+                "Promotions": "3",
+                "Invalid rate": "false",
+                "Breakdown": "Visible",
+                "Feedback": "You save $40.99 · 27.33% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Rate",
+                  "actual": "150",
+                  "expected": "150",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "$109.01",
+                  "expected": "$109.01",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/080f11d16c0bf7f310596be6.jpg"
+            },
+            {
+              "id": "boundary",
+              "title": "Rate needs attention",
+              "trigger": "Go below the minimum",
+              "status": "verified",
+              "facts": {
+                "Rate": "-0.01",
+                "Total": "—",
+                "Promotions": "3",
+                "Invalid rate": "true",
+                "Breakdown": "Hidden",
+                "Feedback": "Enter a rate from $0 to $1,000,000, with up to two decimal places."
+              },
+              "checks": [
+                {
+                  "label": "Invalid rate",
+                  "actual": "true",
+                  "expected": "true",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "—",
+                  "expected": "—",
+                  "passed": true
+                },
+                {
+                  "label": "Breakdown",
+                  "actual": "Hidden",
+                  "expected": "Hidden",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/9d84033a01dcbb188a1f0962.jpg"
+            },
+            {
+              "id": "restored",
+              "title": "Receipt restored",
+              "trigger": "Restore the starting rate",
+              "status": "verified",
+              "facts": {
+                "Rate": "150",
+                "Total": "$109.01",
+                "Promotions": "3",
+                "Invalid rate": "false",
+                "Breakdown": "Visible",
+                "Feedback": "You save $40.99 · 27.33% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Invalid rate",
+                  "actual": "false",
+                  "expected": "false",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "$109.01",
+                  "expected": "$109.01",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/0a535ae97a81fa9326a60ab0.jpg"
+            }
+          ],
+          "status": "verified"
+        },
+        {
+          "id": "rate-at-min",
+          "title": "Use the minimum value",
+          "kind": "Boundary",
+          "question": "What if the room rate is $0?",
+          "origin": "receipt",
+          "focus": "boundary",
+          "frames": [
+            {
+              "id": "receipt",
+              "title": "Starting receipt",
+              "trigger": "Open calculator",
+              "status": "verified",
+              "facts": {
+                "Rate": "150",
+                "Total": "$109.01",
+                "Promotions": "3",
+                "Invalid rate": "false",
+                "Breakdown": "Visible",
+                "Feedback": "You save $40.99 · 27.33% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Rate",
+                  "actual": "150",
+                  "expected": "150",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "$109.01",
+                  "expected": "$109.01",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/080f11d16c0bf7f310596be6.jpg"
+            },
+            {
+              "id": "boundary",
+              "title": "Boundary rate applied",
+              "trigger": "Use the minimum value",
+              "status": "verified",
+              "facts": {
+                "Rate": "0",
+                "Total": "$0.00",
+                "Promotions": "3",
+                "Invalid rate": "false",
+                "Breakdown": "Hidden",
+                "Feedback": "You save $0.00 · 0% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Invalid rate",
+                  "actual": "false",
+                  "expected": "false",
+                  "passed": true
+                },
+                {
+                  "label": "Rate",
+                  "actual": "0",
+                  "expected": "0",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "$0.00",
+                  "expected": "$0.00",
+                  "passed": true
+                },
+                {
+                  "label": "Breakdown",
+                  "actual": "Hidden",
+                  "expected": "Hidden",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/0b9a59e9951733d1f77ab346.jpg"
+            },
+            {
+              "id": "restored",
+              "title": "Receipt restored",
+              "trigger": "Restore the starting rate",
+              "status": "verified",
+              "facts": {
+                "Rate": "150",
+                "Total": "$109.01",
+                "Promotions": "3",
+                "Invalid rate": "false",
+                "Breakdown": "Visible",
+                "Feedback": "You save $40.99 · 27.33% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Invalid rate",
+                  "actual": "false",
+                  "expected": "false",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "$109.01",
+                  "expected": "$109.01",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/52c344df35080786e486abc8.jpg"
+            }
+          ],
+          "status": "verified"
+        },
+        {
+          "id": "rate-above-max",
+          "title": "Exceed the maximum",
+          "kind": "Validation",
+          "question": "What if the room rate is $1000000.01?",
+          "origin": "receipt",
+          "focus": "boundary",
+          "frames": [
+            {
+              "id": "receipt",
+              "title": "Starting receipt",
+              "trigger": "Open calculator",
+              "status": "verified",
+              "facts": {
+                "Rate": "150",
+                "Total": "$109.01",
+                "Promotions": "3",
+                "Invalid rate": "false",
+                "Breakdown": "Visible",
+                "Feedback": "You save $40.99 · 27.33% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Rate",
+                  "actual": "150",
+                  "expected": "150",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "$109.01",
+                  "expected": "$109.01",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/080f11d16c0bf7f310596be6.jpg"
+            },
+            {
+              "id": "boundary",
+              "title": "Rate needs attention",
+              "trigger": "Exceed the maximum",
+              "status": "verified",
+              "facts": {
+                "Rate": "1000000.01",
+                "Total": "—",
+                "Promotions": "3",
+                "Invalid rate": "true",
+                "Breakdown": "Hidden",
+                "Feedback": "Enter a rate from $0 to $1,000,000, with up to two decimal places."
+              },
+              "checks": [
+                {
+                  "label": "Invalid rate",
+                  "actual": "true",
+                  "expected": "true",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "—",
+                  "expected": "—",
+                  "passed": true
+                },
+                {
+                  "label": "Breakdown",
+                  "actual": "Hidden",
+                  "expected": "Hidden",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/de9904b4759e1a86204cce60.jpg"
+            },
+            {
+              "id": "restored",
+              "title": "Receipt restored",
+              "trigger": "Restore the starting rate",
+              "status": "verified",
+              "facts": {
+                "Rate": "150",
+                "Total": "$109.01",
+                "Promotions": "3",
+                "Invalid rate": "false",
+                "Breakdown": "Visible",
+                "Feedback": "You save $40.99 · 27.33% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Invalid rate",
+                  "actual": "false",
+                  "expected": "false",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "$109.01",
+                  "expected": "$109.01",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/52c344df35080786e486abc8.jpg"
+            }
+          ],
+          "status": "verified"
+        },
+        {
+          "id": "rate-at-max",
+          "title": "Use the maximum value",
+          "kind": "Boundary",
+          "question": "What if the room rate is $1000000?",
+          "origin": "receipt",
+          "focus": "boundary",
+          "frames": [
+            {
+              "id": "receipt",
+              "title": "Starting receipt",
+              "trigger": "Open calculator",
+              "status": "verified",
+              "facts": {
+                "Rate": "150",
+                "Total": "$109.01",
+                "Promotions": "3",
+                "Invalid rate": "false",
+                "Breakdown": "Visible",
+                "Feedback": "You save $40.99 · 27.33% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Rate",
+                  "actual": "150",
+                  "expected": "150",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "$109.01",
+                  "expected": "$109.01",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/080f11d16c0bf7f310596be6.jpg"
+            },
+            {
+              "id": "boundary",
+              "title": "Boundary rate applied",
+              "trigger": "Use the maximum value",
+              "status": "verified",
+              "facts": {
+                "Rate": "1000000",
+                "Total": "$726,750.00",
+                "Promotions": "3",
+                "Invalid rate": "false",
+                "Breakdown": "Visible",
+                "Feedback": "You save $273,250.00 · 27.33% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Invalid rate",
+                  "actual": "false",
+                  "expected": "false",
+                  "passed": true
+                },
+                {
+                  "label": "Rate",
+                  "actual": "1000000",
+                  "expected": "1000000",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/19b0c21a99d5ba54ef5c1c3c.jpg"
+            },
+            {
+              "id": "restored",
+              "title": "Receipt restored",
+              "trigger": "Restore the starting rate",
+              "status": "verified",
+              "facts": {
+                "Rate": "150",
+                "Total": "$109.01",
+                "Promotions": "3",
+                "Invalid rate": "false",
+                "Breakdown": "Visible",
+                "Feedback": "You save $40.99 · 27.33% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Invalid rate",
+                  "actual": "false",
+                  "expected": "false",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "$109.01",
+                  "expected": "$109.01",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/52c344df35080786e486abc8.jpg"
+            }
+          ],
+          "status": "verified"
+        },
+        {
+          "id": "rate-off-step",
+          "title": "Use extra decimal places",
+          "kind": "Validation",
+          "question": "What if the room rate is $0.005?",
+          "origin": "receipt",
+          "focus": "boundary",
+          "frames": [
+            {
+              "id": "receipt",
+              "title": "Starting receipt",
+              "trigger": "Open calculator",
+              "status": "verified",
+              "facts": {
+                "Rate": "150",
+                "Total": "$109.01",
+                "Promotions": "3",
+                "Invalid rate": "false",
+                "Breakdown": "Visible",
+                "Feedback": "You save $40.99 · 27.33% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Rate",
+                  "actual": "150",
+                  "expected": "150",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "$109.01",
+                  "expected": "$109.01",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/080f11d16c0bf7f310596be6.jpg"
+            },
+            {
+              "id": "boundary",
+              "title": "Rate needs attention",
+              "trigger": "Use extra decimal places",
+              "status": "verified",
+              "facts": {
+                "Rate": "0.005",
+                "Total": "—",
+                "Promotions": "3",
+                "Invalid rate": "true",
+                "Breakdown": "Hidden",
+                "Feedback": "Enter a rate from $0 to $1,000,000, with up to two decimal places."
+              },
+              "checks": [
+                {
+                  "label": "Invalid rate",
+                  "actual": "true",
+                  "expected": "true",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "—",
+                  "expected": "—",
+                  "passed": true
+                },
+                {
+                  "label": "Breakdown",
+                  "actual": "Hidden",
+                  "expected": "Hidden",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/5755083b1359e45b55b11fdc.jpg"
+            },
+            {
+              "id": "restored",
+              "title": "Receipt restored",
+              "trigger": "Restore the starting rate",
+              "status": "verified",
+              "facts": {
+                "Rate": "150",
+                "Total": "$109.01",
+                "Promotions": "3",
+                "Invalid rate": "false",
+                "Breakdown": "Visible",
+                "Feedback": "You save $40.99 · 27.33% effective discount"
+              },
+              "checks": [
+                {
+                  "label": "Invalid rate",
+                  "actual": "false",
+                  "expected": "false",
+                  "passed": true
+                },
+                {
+                  "label": "Total",
+                  "actual": "$109.01",
+                  "expected": "$109.01",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/52c344df35080786e486abc8.jpg"
+            }
+          ],
+          "status": "verified"
+        }
+      ],
+      "previous": "2026-11-28T06:38:59.624Z",
+      "changes": []
+    },
+    {
+      "id": "activation",
+      "title": "Promotion activation",
+      "product": "Partner Growth Programs",
+      "icon": "growth",
+      "path": "partner-growth-programs.html#pattern-activate",
+      "surface": {
+        "root": "#pattern-activate .pb-ex-shell",
+        "ready": ".pb-ex-actions button.is-primary"
+      },
+      "captured": "2026-11-28T06:39:19.350Z",
+      "source": {
+        "fingerprint": "0ae72994d5bf",
+        "rules": [
+          {
+            "file": "js/demo-controls.mjs",
+            "line": 285,
+            "label": "Editing settings invalidates the previous review",
+            "covers": [
+              "edit-review"
+            ],
+            "excerpt": "if (label === 'Review & go live') root.addEventListener('input', () => {"
+          }
+        ]
+      },
+      "scenarios": [
+        {
+          "id": "main",
+          "title": "Activate a promotion",
+          "kind": "Main path",
+          "question": "How does a partner review and activate a promotion?",
+          "frames": [
+            {
+              "id": "settings",
+              "title": "Promotion settings",
+              "trigger": "Open activation",
+              "status": "verified",
+              "facts": {
+                "Audience": "App users",
+                "Discount": "15%",
+                "Action": "Review & go live",
+                "Feedback": ""
+              },
+              "checks": [
+                {
+                  "label": "Audience",
+                  "actual": "App users",
+                  "expected": "App users",
+                  "passed": true
+                },
+                {
+                  "label": "Action",
+                  "actual": "Review & go live",
+                  "expected": "Review & go live",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/e8dd49ab201d0e2146f2f13e.jpg"
+            },
+            {
+              "id": "review",
+              "title": "Review terms",
+              "trigger": "Review & go live",
+              "status": "verified",
+              "facts": {
+                "Audience": "App users",
+                "Discount": "15%",
+                "Action": "Confirm activation",
+                "Feedback": "Review: 15% discount for app users, 15 Aug–30 Sep 2026. This is a local demo."
+              },
+              "checks": [
+                {
+                  "label": "Action",
+                  "actual": "Confirm activation",
+                  "expected": "Confirm activation",
+                  "passed": true
+                },
+                {
+                  "label": "Feedback",
+                  "actual": "Review: 15% discount for app users, 15 Aug–30 Sep 2026. This is a local demo.",
+                  "expected": "/Review:/",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/3a267fdedbdc1976c719e338.jpg"
+            },
+            {
+              "id": "activated",
+              "title": "Activation preview",
+              "trigger": "Confirm activation",
+              "status": "verified",
+              "facts": {
+                "Audience": "App users",
+                "Discount": "15%",
+                "Action": "Review & go live",
+                "Feedback": "Activation preview complete: 15% for app users. No live program was changed."
+              },
+              "checks": [
+                {
+                  "label": "Action",
+                  "actual": "Review & go live",
+                  "expected": "Review & go live",
+                  "passed": true
+                },
+                {
+                  "label": "Feedback",
+                  "actual": "Activation preview complete: 15% for app users. No live program was changed.",
+                  "expected": "/Activation preview complete/",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/ffa4f2a990c8e8a072d05f5c.jpg"
+            }
+          ],
+          "status": "verified"
+        },
+        {
+          "id": "edit-review",
+          "title": "Edit after review",
+          "kind": "Review reset",
+          "question": "What if the audience changes just before confirmation?",
+          "origin": "review",
+          "focus": "edited",
+          "frames": [
+            {
+              "id": "settings",
+              "title": "Promotion settings",
+              "trigger": "Open activation",
+              "status": "verified",
+              "facts": {
+                "Audience": "App users",
+                "Discount": "15%",
+                "Action": "Review & go live",
+                "Feedback": ""
+              },
+              "checks": [
+                {
+                  "label": "Audience",
+                  "actual": "App users",
+                  "expected": "App users",
+                  "passed": true
+                },
+                {
+                  "label": "Action",
+                  "actual": "Review & go live",
+                  "expected": "Review & go live",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/e8dd49ab201d0e2146f2f13e.jpg"
+            },
+            {
+              "id": "review",
+              "title": "Review terms",
+              "trigger": "Review & go live",
+              "status": "verified",
+              "facts": {
+                "Audience": "App users",
+                "Discount": "15%",
+                "Action": "Confirm activation",
+                "Feedback": "Review: 15% discount for app users, 15 Aug–30 Sep 2026. This is a local demo."
+              },
+              "checks": [
+                {
+                  "label": "Action",
+                  "actual": "Confirm activation",
+                  "expected": "Confirm activation",
+                  "passed": true
+                },
+                {
+                  "label": "Feedback",
+                  "actual": "Review: 15% discount for app users, 15 Aug–30 Sep 2026. This is a local demo.",
+                  "expected": "/Review:/",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/3a267fdedbdc1976c719e338.jpg"
+            },
+            {
+              "id": "edited",
+              "title": "Review required again",
+              "trigger": "Switch audience to members",
+              "status": "verified",
+              "facts": {
+                "Audience": "Members",
+                "Discount": "15%",
+                "Action": "Review & go live",
+                "Feedback": "Settings changed. Review the updated configuration before confirming."
+              },
+              "checks": [
+                {
+                  "label": "Audience",
+                  "actual": "Members",
+                  "expected": "Members",
+                  "passed": true
+                },
+                {
+                  "label": "Action",
+                  "actual": "Review & go live",
+                  "expected": "Review & go live",
+                  "passed": true
+                },
+                {
+                  "label": "Feedback",
+                  "actual": "Settings changed. Review the updated configuration before confirming.",
+                  "expected": "/Review the updated configuration/",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/b677ac9db28fb3fef8f58797.jpg"
+            },
+            {
+              "id": "rechecked",
+              "title": "Updated terms",
+              "trigger": "Review the new audience",
+              "status": "verified",
+              "facts": {
+                "Audience": "Members",
+                "Discount": "15%",
+                "Action": "Confirm activation",
+                "Feedback": "Review: 15% discount for members, 15 Aug–30 Sep 2026. This is a local demo."
+              },
+              "checks": [
+                {
+                  "label": "Action",
+                  "actual": "Confirm activation",
+                  "expected": "Confirm activation",
+                  "passed": true
+                },
+                {
+                  "label": "Feedback",
+                  "actual": "Review: 15% discount for members, 15 Aug–30 Sep 2026. This is a local demo.",
+                  "expected": "/for members/",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/b49e843d5e8ce826184e8c8c.jpg"
+            },
+            {
+              "id": "activated",
+              "title": "Activation preview",
+              "trigger": "Confirm activation",
+              "status": "verified",
+              "facts": {
+                "Audience": "Members",
+                "Discount": "15%",
+                "Action": "Review & go live",
+                "Feedback": "Activation preview complete: 15% for members. No live program was changed."
+              },
+              "checks": [
+                {
+                  "label": "Action",
+                  "actual": "Review & go live",
+                  "expected": "Review & go live",
+                  "passed": true
+                },
+                {
+                  "label": "Feedback",
+                  "actual": "Activation preview complete: 15% for members. No live program was changed.",
+                  "expected": "/Activation preview complete/",
+                  "passed": true
+                }
+              ],
+              "image": "/evidence/images/e174c5f41c0d1b1a911ffc07.jpg"
+            }
+          ],
+          "status": "verified"
+        }
+      ],
+      "previous": "2026-11-28T06:39:02.126Z",
+      "changes": []
+    }
+  ],
+  "changes": []
+}

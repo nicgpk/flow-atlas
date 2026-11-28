@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { compareCaptures } from '../lib/compare.mjs';
+import { isPortfolioAsset } from '../lib/local.mjs';
+import { validRecording } from '../lib/recordings.mjs';
+import { inputBoundaries } from '../lib/boundaries.mjs';
+
+const frame = (id, facts) => ({ id, title:id, trigger:id, status:'verified', facts, image:'old.jpg' });
+const report = frames => ({ flows:[{ id:'deployment', scenarios:[{ id:'main', title:'Main path', frames }] }] });
+test('compare observed transitions and data while ignoring image noise', () => {
+  const first = frame('form',{ Name:'draft' }), second = frame('refresh',{ Name:'default' });
+  const before = report([first,second]);
+  assert.deepEqual(compareCaptures(null,before), []);
+  assert.deepEqual(compareCaptures(before,report([first,{ ...second, image:'new.jpg' }])), []);
+  const [change] = compareCaptures(before, report([first, { ...second, facts:{ Name:'draft' } }]));
+  assert.deepEqual(change.fields, [{name:'Name',from:'default',to:'draft'}]);
+  assert.equal(compareCaptures(before,report([second,first])).filter(c => c.fields.some(f=>f.name === 'Previous state')).length, 2);
+});
+test('boundary probes come from the input’s actual constraints', async () => {
+  const { cases } = await inputBoundaries({ evaluate:async () => ({ type:'number',required:true,min:'0',max:'0.3',step:'0.1',value:'0.1' }) });
+  assert.deepEqual(cases.map(c => c.value), ['','-0.1','0','0.4','0.3','0.05']);
+});
+test('recordings accept scoped actions and reject executable or page-wide selectors', () => {
+  const action = { kind:'fill', selector:'div:nth-of-type(1) > input:nth-of-type(1)', value:'hello' };
+  const start = {title:'Open',trigger:'Open',actions:[],expected:{State:'Initial'}};
+  const spec = {title:'Enter a name',steps:[start,{ ...start, title:'Edited',actions:[action] }]};
+  assert.equal(validRecording(spec),true);
+  for (const change of [{ kind:'evaluate' }, { selector:'body' }, { selector:'../../file' }]) {
+    assert.equal(validRecording({ ...spec, steps:[start,{ ...start, actions:[{...action,...change}] }] }),false);
+  }
+});
+test('portfolio preview serves published assets within the local checkout', () => {
+  for (const path of ['dev-portal.html','js/folio.mjs','images/icons/lucide/box.svg']) assert.equal(isPortfolioAsset(path),true);
+  for (const path of ['.git/config','css/../package.json','.herdr/state.json','node_modules/test/index.js']) assert.equal(isPortfolioAsset(path),false);
+});

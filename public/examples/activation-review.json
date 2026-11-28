@@ -1,0 +1,16 @@
+{
+  "title": "Audience edits skip re-review",
+  "flow": "activation",
+  "action": "Change the audience after reviewing the promotion.",
+  "previous": "2026-11-28T05:26:21.920Z",
+  "captured": "2026-11-28T05:26:26.485Z",
+  "fields": [
+    {
+      "name": "Action",
+      "from": "Review & go live",
+      "to": "Confirm activation"
+    }
+  ],
+  "beforeImage": "/examples/b677ac9db28fb3fef8f58797.jpg",
+  "afterImage": "/examples/e32f389eb83824532a70e2cf.jpg"
+}
