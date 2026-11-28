@@ -1,0 +1,4 @@
+node_modules/
+evidence/*.tmp
+recordings/*.tmp
+*.log
