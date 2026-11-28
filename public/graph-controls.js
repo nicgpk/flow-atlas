@@ -11,7 +11,7 @@ export function mountFlowMap(map) {
     const height = parseFloat(style.getPropertyValue('--graph-height'));
     const availableWidth = (plot.clientWidth - 2) / width;
     const availableHeight = (parseFloat(getComputedStyle(plot).maxHeight) - 12) / height;
-    const initial = Math.min(1.15, Math.max(.85, availableWidth));
+    const initial = Math.min(1.1, Math.max(.92, availableWidth));
     fitFactor = Math.min(initial, availableWidth, availableHeight) / initial;
     minimum = Math.min(.75, fitFactor);
     if (fitted) factor = fitFactor;

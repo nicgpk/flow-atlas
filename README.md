@@ -18,10 +18,10 @@ Try the same map on a real drawing or note-editing flow. Follow a branch, zoom i
 
 ## Map your own project
 
-With Node.js 22 or newer, download the package into your project folder and run these commands there. [Download Flow Atlas](releases/flow-atlas-0.1.2.tgz?raw=true)
+With Node.js 22 or newer, download the package into your project folder and run these commands there. [Download Flow Atlas](releases/flow-atlas-0.1.3.tgz?raw=true)
 
 ```sh
-npm install -D ./flow-atlas-0.1.2.tgz
+npm install -D ./flow-atlas-0.1.3.tgz
 npx flow-atlas init
 ```
 

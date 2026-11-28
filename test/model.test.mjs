@@ -5,6 +5,7 @@ import { isPortfolioAsset } from '../lib/local.mjs';
 import { validRecording } from '../lib/recordings.mjs';
 import { inputBoundaries } from '../lib/boundaries.mjs';
 import { mapView } from '../public/walkthrough.js';
+import { flowGraph, graphLayouts } from '../public/flow-graph.js';
 
 const frame = (id, facts) => ({ id, title:id, trigger:id, status:'verified', facts, image:'old.jpg' });
 const report = frames => ({ flows:[{ id:'deployment', scenarios:[{ id:'main', title:'Main path', frames }] }] });
@@ -68,4 +69,23 @@ test('state markers follow the path and give failed or unverified checks priorit
   alternate.frames[3] = { ...alternate.frames[3], status: 'unverified' };
   alternate.frames[4] = { ...finish, status: 'unverified' };
   assert.deepEqual(marks(alternate), ['start', 'progress', 'finish', 'mismatch', 'unverified', 'unverified']);
+});
+
+test('shortcuts stay on the canvas and detours have a separate lane', () => {
+  const [start, review, edits, retry, finish] = ['Draft', 'In review', 'Changes requested', 'Back in review', 'Approved'].map(id => frame(id, {}));
+  const direct = {frames: [start, review, finish]}, detour = {frames: [start, review, edits, retry, finish]};
+  for (const model of [flowGraph(direct, detour), flowGraph(detour, direct)]) {
+    for (const [direction, graph] of Object.entries(graphLayouts(model))) {
+      for (const {x, y} of graph.edges.flat()) {
+        assert.ok(x > 0 && x < graph.width && y > 0 && y < graph.height, direction + ' clips a route');
+      }
+    }
+  }
+  const graph = graphLayouts(flowGraph(direct, detour)).wide;
+  const [origin, branch] = [graph.nodes[1], graph.nodes[3]];
+  assert.ok(branch.y - branch.height / 2 - (origin.y + origin.height / 2) >= 24);
+  assert.ok(graph.nodes[0].width < branch.width);
+  const renamedFinish = {...finish, title: 'Approved after a second review of the proposed changes'};
+  const renamed = flowGraph(direct, {frames: [start, review, edits, retry, renamedFinish]});
+  assert.ok(graphLayouts(renamed).wide.nodes[2].height > graph.nodes[2].height);
 });

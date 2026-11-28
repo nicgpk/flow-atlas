@@ -19,18 +19,19 @@
     .graph { padding: 20px 18px 22px; border: 1px solid var(--line); background: var(--panel); }
     .legend { display: flex; align-items: center; justify-content: space-between; font-size: 20px; color: var(--muted); }
     .legend b { color: var(--ink); font-weight: 400; }
-    .routes { position: relative; height: 190px; margin-top: 18px; background-image: radial-gradient(circle, #333 .8px, transparent 1px); background-size: 18px 18px; }
+    .routes { position: relative; height: 250px; margin-top: 18px; background-image: radial-gradient(circle, #333 .8px, transparent 1px); background-size: 18px 18px; }
     .routes svg { position: absolute; inset: 0; width: 100%; height: 100%; }
     .routes .edge { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
     .routes .other { stroke: var(--muted); stroke-dasharray: 5 6; }
-    .step { position: absolute; left: var(--x); top: var(--y); width: 16.784%; height: 57.711%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--muted); background: var(--bg); font-size: 24px; letter-spacing: -.04em; line-height: 1.15; }
+    .step { position: absolute; left: var(--x); top: var(--y, 26.126%); width: var(--w); height: 27.027%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 7px; padding: 7px; border: 1px solid var(--muted); background: var(--bg); font-size: 19px; letter-spacing: -.05em; line-height: 1.25; }
     .step::before { content: ""; flex: 0 0 11px; height: 11px; box-sizing: border-box; border: 2px solid #7188a4; border-radius: 50%; background: #7188a4; }
     #draft::before { border-color: #82878e; background: transparent; }
     #edits::before { border-color: #a17d48; border-radius: 0; background: #a17d48; transform: rotate(45deg) scale(.85); }
     #approved::before { border-color: #6f8c78; border-radius: 1px; background: #6f8c78; }
-    #draft { --x: 9.196%; --y: 36.816%; background: var(--ink); color: var(--bg); }
-    #review { --x: 29.598%; --y: 36.816%; } #approved { --x: 90.804%; --y: 36.816%; }
-    #edits { --x: 50%; --y: 63.184%; border-style: dashed; } #resubmitted { --x: 70.402%; --y: 63.184%; border-style: dashed; }
+    #draft { --x: 7.532%; --w: 10.307%; background: var(--ink); color: var(--bg); }
+    #review { --x: 25.322%; --w: 12.190%; } #approved { --x: 91.972%; --w: 11.298%; }
+    #edits, #resubmitted { --y: 73.874%; border-style: dashed; }
+    #edits { --x: 47.423%; --w: 18.930%; } #resubmitted { --x: 71.606%; --w: 16.353%; }
     footer { display: grid; gap: 14px; }
     .rule { height: 2px; background: var(--line); } #elapsed { height: 100%; background: var(--ink); transform-origin: left; }
     .records { display: grid; } .records p { grid-area: 1 / 1; } .records span { color: var(--muted); margin-right: 16px; }
@@ -44,16 +45,16 @@
       <section class="graph" aria-label="Review flow with a revision branch">
         <div class="legend"><b>Flow map</b><span>↳ Request changes</span></div>
         <div class="routes">
-          <svg viewBox="0 0 995 100.5" preserveAspectRatio="none" aria-hidden="true">
+          <svg viewBox="0 0 1009 222" preserveAspectRatio="none" aria-hidden="true">
             <defs>
               <marker id="selected-arrow" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L7,3.5 L0,7 L2,3.5 Z" fill="#f2f2f2"/></marker>
               <marker id="other-arrow" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L7,3.5 L0,7 L2,3.5 Z" fill="#b8b8b8"/></marker>
             </defs>
-            <path class="edge" marker-end="url(#selected-arrow)" d="M175,37 L211,37"/>
-            <path class="edge other" marker-end="url(#other-arrow)" d="M378,15.20 Q396,10.5 446.75,10.5 H751.25 Q802,10.5 811,12.85 L820,15.20"/>
-            <path class="edge" marker-end="url(#selected-arrow)" d="M378,58.80 Q396,63.5 405,63.5 L414,63.5"/>
-            <path class="edge" marker-end="url(#selected-arrow)" d="M581,63.5 L617,63.5"/>
-            <path class="edge" marker-end="url(#selected-arrow)" d="M784,63.5 Q802,63.5 811,61.15 L820,58.80"/>
+            <path class="edge" marker-end="url(#selected-arrow)" d="M128,58 H194"/>
+            <path class="edge other" marker-end="url(#other-arrow)" d="M317,58 H871"/>
+            <path class="edge" marker-end="url(#selected-arrow)" d="M282.25,88 Q350,164 366.5,164 L383,164"/>
+            <path class="edge" marker-end="url(#selected-arrow)" d="M574,164 H640"/>
+            <path class="edge" marker-end="url(#selected-arrow)" d="M805,164 Q838,164 870.26,126 L902.53,88"/>
           </svg>
           <div class="step" id="draft">Draft</div><div class="step" id="review">In review</div><div class="step" id="approved">Approved</div>
           <div class="step" id="edits">Changes requested</div><div class="step" id="resubmitted">Back in review</div>

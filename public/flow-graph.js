@@ -25,6 +25,7 @@ export function flowGraph(main, branch) {
       nodes.push({frame});
     }
     nodes[key].branchIndex = i;
+    if (frame.title !== nodes[key].frame.title) nodes[key].alternateTitle = frame.title;
     return key;
   });
   const edges = new Map();
@@ -42,36 +43,59 @@ export function flowGraph(main, branch) {
   return {nodes, edges: [...edges.values()], prefix, origin: frames[originIndex], join: suffix ? frames[frames.length - suffix] : null};
 }
 
-function boxHeight(frame, narrow) {
-  const columns = narrow ? 13 : 15;
+const wide = { rankdir: 'LR', ranksep: 66, nodesep: 80, edgesep: 72, marginx: 24, marginy: 28,
+  minWidth: 104, maxWidth: 206, minHeight: 60, charWidth: 8.5, inset: 46, lineHeight: 19, padding: 22 };
+const narrow = { rankdir: 'TB', ranksep: 34, nodesep: 34, edgesep: 40, marginx: 14, marginy: 20,
+  minWidth: 100, maxWidth: 152, minHeight: 50, charWidth: 7.9, inset: 38, lineHeight: 17, padding: 18 };
+const compact = { ...narrow, ranksep: 32, nodesep: 20, edgesep: 28, marginx: 8, marginy: 16,
+  minWidth: 90, maxWidth: 116, inset: 34 };
+
+function wrappedLines(title, columns) {
   let rows = 1, used = 0;
-  for (const word of frame.title.split(/\s+/)) {
+  for (const word of title.split(/\s+/)) {
     if (used && used + 1 + word.length > columns) { rows++; used = 0; }
     const length = used + Number(used > 0) + word.length;
     rows += Math.max(0, Math.ceil(length / columns) - 1);
     used = length ? (length - 1) % columns + 1 : 0;
   }
-  const statusLabel = frame.status === 'verified' ? 0 : 16;
-  return Math.max(narrow ? 48 : 58, rows * (narrow ? 17 : 19) + 16 + statusLabel);
+  return rows;
 }
 
-function arrange(model, narrow) {
-  const graph = new Graph().setGraph({rankdir: narrow ? 'TB' : 'LR', nodesep: narrow ? 18 : 28,
-    ranksep: narrow ? 17 : 36, marginx: 8, marginy: 8});
-  model.nodes.forEach(({frame}, i) => graph.setNode(String(i), {width: narrow ? 134 : 167, height: boxHeight(frame, narrow)}));
+function nodeBox({frame, alternateTitle}, view) {
+  const titles = alternateTitle ? [frame.title, alternateTitle] : [frame.title];
+  const titleWidth = Math.ceil(Math.max(...titles.map(title => title.length)) * view.charWidth);
+  const noteWidth = frame.status === 'verified' ? 0 : 80;
+  const width = Math.min(view.maxWidth, Math.max(view.minWidth, view.inset + Math.max(titleWidth, noteWidth)));
+  const columns = Math.max(1, Math.floor((width - view.inset) / view.charWidth));
+  const rows = Math.max(...titles.map(title => wrappedLines(title, columns)));
+  return {width, height: Math.max(view.minHeight, rows * view.lineHeight + view.padding + (noteWidth ? 16 : 0))};
+}
+
+function arrange(model, view) {
+  const {rankdir, ranksep, nodesep, edgesep, marginx, marginy} = view;
+  const graph = new Graph().setGraph({rankdir, ranksep, nodesep, edgesep, marginx, marginy, align: 'UR'});
+  model.nodes.forEach((node, i) => graph.setNode(String(i), nodeBox(node, view)));
   for (const edge of model.edges) graph.setEdge(String(edge.from), String(edge.to), {weight: edge.main ? 2 : 1});
   layout(graph);
-  const {width, height} = graph.graph();
   const nodes = model.nodes.map((_, i) => graph.node(String(i)));
   const edges = model.edges.map(e => graph.edge(String(e.from), String(e.to)).points);
-  const axis = narrow ? 'x' : 'y';
-  const branch = nodes.filter((_, i) => model.nodes[i].mainIndex === undefined);
+  const vertical = rankdir === 'TB', axis = vertical ? 'x' : 'y', extent = vertical ? 'width' : 'height';
+  const margin = vertical ? marginx : marginy;
+  const branch = model.edges.flatMap((e, i) => e.branch && !e.main ? edges[i] : []);
   const main = nodes.filter((_, i) => model.nodes[i].mainIndex !== undefined);
   const average = list => list.reduce((sum, p) => sum + p[axis], 0) / list.length;
-  if (branch.length && main.length && average(branch) < average(main)) {
-    for (const point of [...nodes, ...edges.flat()]) point[axis] = (narrow ? width : height) - point[axis];
+  const flip = branch.length && main.length && average(branch) < average(main);
+  // A shortcut can run outside every card. Include its bends in the canvas bounds.
+  const points = [...nodes, ...edges.flat()];
+  let min = Infinity, max = -Infinity;
+  for (const p of points) {
+    if (flip) p[axis] = -p[axis];
+    const half = (p[extent] || 0) / 2;
+    min = Math.min(min, p[axis] - half);
+    max = Math.max(max, p[axis] + half);
   }
-  return {width, height, nodes, edges};
+  for (const p of points) p[axis] += margin - min;
+  return {width: graph.graph().width, height: graph.graph().height, [extent]: max - min + 2 * margin, nodes, edges};
 }
 
 export function routeLine(points) {
@@ -85,5 +109,5 @@ export function routeLine(points) {
 }
 
 export function graphLayouts(model) {
-  return {wide: arrange(model, false), narrow: arrange(model, true)};
+  return {wide: arrange(model, wide), narrow: arrange(model, narrow), compact: arrange(model, compact)};
 }

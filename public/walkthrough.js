@@ -54,7 +54,7 @@ export function mapView(flow, path, frame, mapId = 'journey-map') {
   const alternatives = flow.scenarios.filter(item => item !== main);
   const branch = path === main ? alternatives[0] : path;
   const model = flowGraph(main, branch);
-  const {wide, narrow} = graphLayouts(model);
+  const {wide, narrow, compact} = graphLayouts(model);
   function wires(geometry, direction) {
     const id = mapId + '-' + direction;
     const heads = ['active', 'other'].map(kind => `<marker id="${id}-${kind}" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
@@ -76,16 +76,16 @@ export function mapView(flow, path, frame, mapId = 'journey-map') {
     const cue = stateCue(state.status, index, track.frames.length, enters);
     const label = cueLabels[cue], title = escape(state.title);
     const note = cue === 'mismatch' || cue === 'unverified' ? '<small>' + label + '</small>' : '';
-    return `<li class="vertex${point.mainIndex === undefined ? ' branch-node' : ''}" style="${position(wide.nodes[i], '')};${position(narrow.nodes[i], 'n-')}">
+    return `<li class="vertex${point.mainIndex === undefined ? ' branch-node' : ''}" style="${position(wide.nodes[i], '')};${position(narrow.nodes[i], 'n-')};${position(compact.nodes[i], 'c-')}">
       <button class="node" type="button" data-frame="${escape(state.id)}" data-track="${escape(track.id)}" aria-pressed="${track === path && state.id === frame.id}"
         title="${label}" aria-label="Inspect step ${index + 1}, ${title}, ${label}"><span class="state-mark" data-cue="${cue}" aria-hidden="true"></span><span>${title}${note}</span></button></li>`;
   }).join('');
-  const style = `--wide-width:${wide.width}px;--wide-height:${wide.height}px;--narrow-width:${narrow.width}px;--narrow-height:${narrow.height}px`;
+  const style = `--wide-width:${wide.width}px;--wide-height:${wide.height}px;--narrow-width:${narrow.width}px;--narrow-height:${narrow.height}px;--compact-width:${compact.width}px;--compact-height:${compact.height}px`;
   return `<section class="map" id="${mapId}" aria-label="Flow map">
     <div class="path-head"><h2>Flow map</h2><div class="map-tools"><span class="minor">Main path · ${main.frames.length} steps</span>
       <div class="map-zoom" role="group" aria-label="Map zoom"><button type="button" data-map-zoom="out" aria-label="Zoom out">−</button><button type="button" data-map-zoom="fit" aria-label="Fit map to view">Fit</button><button type="button" data-map-zoom="in" aria-label="Zoom in">+</button></div></div></div>
     <div class="plot" tabindex="0" aria-label="Scrollable flow map"><div class="graph-stage" style="${style}"><div class="diagram">
-      ${wires(wide, 'wide')}${wires(narrow, 'narrow')}<ol class="map-steps" role="list" aria-label="Flow steps">${nodes}</ol>
+      ${wires(wide, 'wide')}${wires(narrow, 'narrow')}${wires(compact, 'compact')}<ol class="map-steps" role="list" aria-label="Flow steps">${nodes}</ol>
     </div></div></div>
     ${alternatives.length ? `<div class="fork-options"><span class="minor">${alternatives.length === 1 ? 'Alternate path' : 'Alternate paths'}</span>${alternatives.map(item =>
       `<button class="fork-choice" type="button" data-case="${escape(item.id)}" aria-pressed="${item === path}"><span aria-hidden="true">↳</span> ${escape(item.title)}</button>`).join('')}
