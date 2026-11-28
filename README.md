@@ -1,41 +1,34 @@
 # Flow Atlas
 
-Flow Atlas records a product walkthrough so you can see what changed at each step. In the promotion demo, changing the audience after review switches the button from **Confirm activation** to **Review & go live**. The capture shows the screen and the button label that explains why another review is needed.
+Flow Atlas turns a journey through your web app into a map. Follow a branch and select any step to see what happened on screen.
 
-**Try it offline.** Download the [promotion walkthrough HTML](public/examples/promotion-audience-walkthrough.html) and open it in a browser. The file includes the screenshots and playback controls.
+## See it in nine seconds
 
-## Run the demo
+[![A draft goes into review. The main path leads to approval. A revision branch passes through Changes requested and Back in review before rejoining at Approved.](demo/walkthrough.jpg)](demo/walkthrough.mp4)
 
-With Node.js 22 or later, run this from the project root to view the bundled captures.
+A draft goes into review, takes a detour for changes and rejoins the main path at approval. [Watch the clip](demo/walkthrough.mp4) · [HyperFrames source](demo/film/index.html)
 
-```sh
-npm start
-```
+## Try the map
 
-Open [Flow Atlas on localhost](http://127.0.0.1:4328/). Choose a walkthrough and press **Play walkthrough**, or use the arrows to move one step at a time. **Inspect evidence** shows the observed values and checks. **Flow map** shows where an alternate path starts.
+Download the example and open it in a browser. Choose **Play walkthrough** or select a step to see its screenshot. This is the same file a teammate gets from **Share → Download HTML**. It works offline. [Download the example map](public/examples/review-walkthrough.html?raw=true)
 
-| Journey | What the saved capture shows |
-| --- | --- |
-| [Promotion activation](http://127.0.0.1:4328/?flow=activation&case=edit-review&step=edited) | Changing the audience to Members requires a fresh review. |
-| [Deployment preview](http://127.0.0.1:4328/?flow=deployment&case=refresh&step=refreshed) | Refreshing mid-setup restores the original environment name. |
-| [Discount stacking](http://127.0.0.1:4328/?flow=discounts&case=rate-at-min&step=boundary) | A zero room rate gives a $0.00 total and hides the breakdown. |
+To explore the live demo, run `npm start` from this checkout with Node.js 22 or newer. [Open the local demo](http://127.0.0.1:4328/)
 
-## How it works
+Try the same map on a real drawing or note-editing flow. Follow a branch, zoom in, or inspect the screenshot from an incorrect save. [Download the production examples](public/examples/graph-preview.html?raw=true) · [Production-repo evaluation](evaluation/production-repos/)
 
-**Play walkthrough** steps through a saved run. **More tools → Recheck live app** runs the selected journey in Chromium and saves new evidence. **Compare captures** shows which values, actions or steps changed since that journey’s previous run. [How capture, verification and comparison work](docs/how-it-works.md)
+## Map your own project
 
-To capture the portfolio yourself, place its checkout in a sibling folder named `Portfolio`, or set `PORTFOLIO_DIR` to its path before starting the server. Install the capture dependencies and run one journey.
+With Node.js 22 or newer, download the package into your project folder and run these commands there. [Download Flow Atlas](releases/flow-atlas-0.1.3.tgz?raw=true)
 
 ```sh
-npm install
-npx playwright install chromium
-npm run capture -- activation
+npm install -D ./flow-atlas-0.1.3.tgz
+npx flow-atlas init
 ```
 
-You can also set `CHROME_PATH` to an installed Chromium executable. Use `deployment` or `discounts` to capture another journey, or `npm run capture` for all three.
+In `flow-atlas.config.json`, set your app’s URL, one action and the result you expect on screen. Start your app, then run
 
-## Share and verify
+```sh
+npx flow-atlas
+```
 
-Choose **Share → Download HTML** to give someone a self-contained walkthrough that opens at the selected step. **Copy local link** returns a shortcut for the machine running Flow Atlas.
-
-Run `npm test` for the model checks. With the portfolio and Chromium available, run `npm run test:browser` to exercise recording, replay, offline sharing and change detection in a temporary portfolio copy.
+Open the printed URL to see your first map. If capture needs a browser, run `npx playwright install chromium` once and choose **Recheck live app** under **More tools**. [Add branches, record or compare runs](docs/how-it-works.md)

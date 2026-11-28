@@ -1,15 +1,23 @@
 {
   "name": "flow-atlas",
-  "version": "0.1.0",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "Capture product journeys, exercise edge cases, and review behavior changes.",
+  "bin": { "flow-atlas": "bin/flow-atlas.mjs" },
+  "files": [
+    "bin/", "lib/", "flows/", "public/", "templates/", "server.mjs", "capture.mjs",
+    "examples/review/flow-atlas.config.json", "examples/review/site/", "examples/review/saved/",
+    "demo/watch.html", "demo/walkthrough.jpg", "demo/walkthrough.mp4",
+    "demo/film/index.html", "demo/film/DESIGN.md", "demo/film/*.json", "demo/film/assets/",
+    "docs/how-it-works.md"
+  ],
   "scripts": {
     "start": "node server.mjs",
     "capture": "node capture.mjs",
     "test": "node --test test/*.test.mjs",
-    "test:browser": "node --test test/workbench.browser.mjs"
+    "test:browser": "node --test test/*.browser.mjs"
   },
   "engines": { "node": ">=22" },
-  "devDependencies": { "playwright": "1.62.1" }
+  "dependencies": { "playwright": "1.62.1" }
 }

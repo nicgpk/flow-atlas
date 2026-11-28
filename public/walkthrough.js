@@ -1,3 +1,5 @@
+import { flowGraph, graphLayouts, routeLine } from './flow-graph.js';
+
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
@@ -9,23 +11,13 @@ export function primaryPath(flow) {
 export function focusFrame(path) {
   return path.frames.find(frame => frame.id === path.focus) || path.frames[0];
 }
-export function questionFor(flow, path) {
-  if (flow.id === 'activation' && path.id === 'edit-review') return 'What if the audience changes after review?';
-  return path.question || path.title;
-}
 export function sharedPrefix(main, path) {
   let length = 0;
   while (length < path.frames.length && path.frames[length].id === main.frames[length]?.id) length++;
   return length;
 }
-export function branchLabel(main, path) {
-  const start = sharedPrefix(main, path);
-  const first = path.frames[start];
-  if (first?.id === path.focus && path.kind !== 'Recorded') return first.trigger || path.title;
-  return path.title;
-}
 export function mainOrigin(main, path) {
-  return main.frames.find(frame => frame.id === path.origin);
+  return main.frames[sharedPrefix(main, path) - 1] || main.frames.find(frame => frame.id === path.origin);
 }
 export function checkLabel(frame) {
   if (frame.status === 'unverified') return 'Unverified state';
@@ -35,7 +27,7 @@ export function checkLabel(frame) {
 export function keyChange(previous, current) {
   if (!previous || !current || current.status === 'unverified' || previous.status === 'unverified') return null;
   const facts = current.facts || {}, prior = previous.facts || {};
-  const keys = ['Action', 'Stage', 'Invalid rate', 'Invalid fields', 'Total', 'Audience', 'Environment', 'Strategy', ...Object.keys(facts)];
+  const keys = ['Action', ...(current.checks || []).map(check => check.label), ...Object.keys(facts)];
   const key = keys.find(name => name !== 'Feedback' && Object.hasOwn(facts, name) && Object.hasOwn(prior, name) && facts[name] !== prior[name]);
   return key ? { name: key === 'Action' ? 'Available action' : key, from: prior[key], to: facts[key] } : null;
 }
@@ -44,34 +36,60 @@ export function changeStrip(change) {
   return `<div class="change-strip"><span>${escape(change.name)}</span><div><s aria-label="Before">${escape(change.from || 'Empty')}</s><span aria-hidden="true">→</span><strong aria-label="After">${escape(change.to || 'Empty')}</strong></div></div>`;
 }
 
-export function mapView(flow, path, frame) {
-  const main = primaryPath(flow), alternate = path !== main;
-  const overlap = alternate ? sharedPrefix(main, path) : 0;
-  const frameIndex = path.frames.indexOf(frame);
-  const selectedOnMain = !alternate || frameIndex < overlap;
+const cueLabels = {
+  start: 'Starting step', progress: 'Intermediate step', alternate: 'Alternate path entry',
+  finish: 'Verified finish', mismatch: 'Needs review', unverified: 'Unverified'
+};
+
+function stateCue(status, index, length, entersBranch) {
+  if (status === 'mismatch') return 'mismatch';
+  if (status !== 'verified') return 'unverified';
+  if (index === length - 1) return 'finish';
+  if (entersBranch) return 'alternate';
+  return index === 0 ? 'start' : 'progress';
+}
+
+export function mapView(flow, path, frame, mapId = 'journey-map') {
+  const main = primaryPath(flow);
   const alternatives = flow.scenarios.filter(item => item !== main);
-  const node = (state, track, index, on) => `<li class="vertex"><button type="button" class="node" data-frame="${escape(state.id)}" data-track="${escape(track.id)}" aria-pressed="${on}" aria-label="Inspect state ${index + 1}, ${escape(state.title)}">
-    <span class="node-index">[${String(index + 1).padStart(2,'0')}]</span>${escape(state.title)}</button>
-    <span class="transition">${escape(state.trigger)}</span></li>`;
-  const forkGroup = (origin, items) => {
-    if (!items.length) return '';
-    const column = origin ? main.frames.indexOf(origin) + 1 : 1;
-    return `<div class="fork-group" style="grid-column:${column}/-1"><span class="fork-origin">${origin ? 'From ' + escape(origin.title) : 'Other paths'}</span><div class="fork-options">${items.map(item =>
-      `<button class="fork-choice" data-case="${escape(item.id)}" aria-pressed="${item === path}"><span aria-hidden="true">↳</span> ${escape(branchLabel(main, item))}</button>`).join('')}</div></div>`;
-  };
-  const forks = main.frames.map(origin => forkGroup(origin, alternatives.filter(item => item.origin === origin.id))).join('') +
-    forkGroup(null, alternatives.filter(item => !mainOrigin(main, item)));
-  const last = path.frames.at(-1), rejoin = main.frames.find(item => item.id === last?.id);
-  const returnLabel = alternate && rejoin && frameIndex >= 0 && last.status === 'verified' ? `Rejoins at ${escape(rejoin.title)}` : '';
-  return `<section class="map" id="journey-map" tabindex="-1" aria-label="Journey map"><div class="path-head"><h3 class="map-title">Main path</h3>
-    <span class="minor">${main.frames.length} states</span></div>
-    <div class="plot"><div class="main-lane" style="--state-count:${main.frames.length}"><ol class="nodes" aria-label="Main path states">${main.frames.map((item, index) =>
-      node(item, alternate && index < overlap ? path : main, index, selectedOnMain && item.id === frame.id)).join('')}</ol>
-    ${forks ? `<div class="forks" aria-label="Alternate paths">${forks}</div>` : ''}</div></div>
-    ${alternate ? `<div class="branch-track"><div class="path-head"><h3 class="branch-title">${escape(path.title)}</h3>
-      <button class="text-button" data-case="${escape(main.id)}">Back to main path</button></div>
-      <div class="plot"><ol class="nodes" aria-label="${escape(path.title)} states">${path.frames.slice(overlap).map((item, i) =>
-        node(item, path, i + overlap, !selectedOnMain && item.id === frame.id)).join('')}</ol></div>
-      ${returnLabel ? `<p class="return-path"><span aria-hidden="true">↰</span> ${returnLabel}</p>` : ''}</div>` : ''}
-    </section>`;
+  const branch = path === main ? alternatives[0] : path;
+  const model = flowGraph(main, branch);
+  const {wide, narrow, compact} = graphLayouts(model);
+  function wires(geometry, direction) {
+    const id = mapId + '-' + direction;
+    const heads = ['active', 'other'].map(kind => `<marker id="${id}-${kind}" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path class="arrow-${kind}" d="M0,0 L7,3.5 L0,7 L2,3.5 Z"/></marker>`).join('');
+    const paths = model.edges.map((edge, i) => {
+      const kind = (path === main ? edge.main : edge.branch) ? 'active' : 'other';
+      return `<path class="route-edge edge-${kind}" data-from="${edge.from}" data-to="${edge.to}"
+        d="${routeLine(geometry.edges[i])}" marker-end="url(#${id}-${kind})"/>`;
+    }).join('');
+    return `<svg class="wires wires-${direction}" viewBox="0 0 ${geometry.width} ${geometry.height}" aria-hidden="true" focusable="false"><defs>${heads}</defs>${paths}</svg>`;
+  }
+  const position = (node, prefix) => ['x','y','width','height'].map(k => '--' + prefix + k + ':' + node[k] + 'px').join(';');
+  const nodes = model.nodes.map((point, i) => {
+    const onBranch = point.branchIndex !== undefined && (path !== main || point.mainIndex === undefined);
+    const track = onBranch ? branch : main;
+    const index = onBranch ? point.branchIndex : point.mainIndex;
+    const state = track.frames[index];
+    const enters = point.mainIndex === undefined && index === model.prefix;
+    const cue = stateCue(state.status, index, track.frames.length, enters);
+    const label = cueLabels[cue], title = escape(state.title);
+    const note = cue === 'mismatch' || cue === 'unverified' ? '<small>' + label + '</small>' : '';
+    return `<li class="vertex${point.mainIndex === undefined ? ' branch-node' : ''}" style="${position(wide.nodes[i], '')};${position(narrow.nodes[i], 'n-')};${position(compact.nodes[i], 'c-')}">
+      <button class="node" type="button" data-frame="${escape(state.id)}" data-track="${escape(track.id)}" aria-pressed="${track === path && state.id === frame.id}"
+        title="${label}" aria-label="Inspect step ${index + 1}, ${title}, ${label}"><span class="state-mark" data-cue="${cue}" aria-hidden="true"></span><span>${title}${note}</span></button></li>`;
+  }).join('');
+  const style = `--wide-width:${wide.width}px;--wide-height:${wide.height}px;--narrow-width:${narrow.width}px;--narrow-height:${narrow.height}px;--compact-width:${compact.width}px;--compact-height:${compact.height}px`;
+  return `<section class="map" id="${mapId}" aria-label="Flow map">
+    <div class="path-head"><h2>Flow map</h2><div class="map-tools"><span class="minor">Main path · ${main.frames.length} steps</span>
+      <div class="map-zoom" role="group" aria-label="Map zoom"><button type="button" data-map-zoom="out" aria-label="Zoom out">−</button><button type="button" data-map-zoom="fit" aria-label="Fit map to view">Fit</button><button type="button" data-map-zoom="in" aria-label="Zoom in">+</button></div></div></div>
+    <div class="plot" tabindex="0" aria-label="Scrollable flow map"><div class="graph-stage" style="${style}"><div class="diagram">
+      ${wires(wide, 'wide')}${wires(narrow, 'narrow')}${wires(compact, 'compact')}<ol class="map-steps" role="list" aria-label="Flow steps">${nodes}</ol>
+    </div></div></div>
+    ${alternatives.length ? `<div class="fork-options"><span class="minor">${alternatives.length === 1 ? 'Alternate path' : 'Alternate paths'}</span>${alternatives.map(item =>
+      `<button class="fork-choice" type="button" data-case="${escape(item.id)}" aria-pressed="${item === path}"><span aria-hidden="true">↳</span> ${escape(item.title)}</button>`).join('')}
+      ${path !== main ? `<button type="button" class="text-button" data-case="${escape(main.id)}">Back to main path</button>` : ''}</div>` : ''}
+    ${branch && (model.origin || model.join) ? `<p class="route-note">${model.origin ? 'Branches at ' + escape(model.origin.title) : ''}${model.origin && model.join ? ' · ' : ''}${model.join ? 'Rejoins at ' + escape(model.join.title) : ''}</p>` : ''}
+  </section>`;
 }

@@ -1,0 +1,24 @@
+{
+  "name": "PDF.js evaluation",
+  "baseURL": "http://127.0.0.1:8000/",
+  "flows": [{
+    "id": "read", "title": "Read a PDF", "path": "pdfjs/web/viewer.html",
+    "root": "#outerContainer", "ready": "#pageNumber[max='14']",
+    "observe": {
+      "Page": {"selector": "#pageNumber", "property": "value"},
+      "Zoom": {"selector": "#scaleSelect", "property": "value"}
+    },
+    "steps": {
+      "open": {"title": "Open the document", "expect": {"Page": "1", "Zoom": "auto"}},
+      "next": {"title": "Read page two", "actions": [{"click": "#next"}], "expect": {"Page": "2"}},
+      "zoom": {"title": "Fit the page width", "actions": [{"select": "#scaleSelect", "value": "page-width"}], "expect": {"Page": "2", "Zoom": "page-width"}},
+      "return": {"title": "Return to page one", "actions": [
+        {"select": "#scaleSelect", "value": "auto"}, {"fill": "#pageNumber", "value": "1"}, {"press": "#pageNumber", "value": "Enter"}
+      ], "expect": {"Page": "1", "Zoom": "auto"}}
+    },
+    "paths": [
+      {"id": "main", "title": "Read and return", "steps": ["open", "next", "return"]},
+      {"id": "fit", "title": "Change zoom while reading", "steps": ["open", "next", "zoom", "return"]}
+    ]
+  }]
+}

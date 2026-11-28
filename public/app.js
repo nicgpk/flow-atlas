@@ -1,17 +1,20 @@
-import { describe } from './observations.js';
 import { openRecorder } from './recorder.js';
 const $ = selector => document.querySelector(selector);
-import { escape, safeImage, mapView, focusFrame, questionFor, keyChange, changeStrip, checkLabel } from './walkthrough.js';
+import { escape, safeImage, mapView, focusFrame, primaryPath, mainOrigin, keyChange, changeStrip, checkLabel } from './walkthrough.js';
 import { openShare } from './snapshot.js';
+import { mountFlowMap } from './graph-controls.js';
 const formatTime = value => value ? new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+const saved = JSON.parse(document.querySelector('#saved-captures')?.textContent || 'null');
+const assetURL = path => saved?.assets[path] || path;
 let report, example, controlsFlow, loaded = false, startingCapture = false;
 let status = {}, playing = false, timer, toastTimer;
+let mappedFlow, mappedPath, graph;
 
 function selected() {
-  const q = new URLSearchParams(location.search);
+  const q = new URLSearchParams(saved ? location.hash.slice(1) : location.search);
   const landing = !['flow','case','step','view'].some(key => q.has(key));
-  const flow = report?.flows.find(f => f.id === (landing ? 'activation' : q.get('flow'))) || report?.flows[0];
-  const scenario = flow?.scenarios.find(s => s.id === (landing ? 'edit-review' : q.get('case'))) || flow?.scenarios[0];
+  const flow = report?.flows.find(f => f.id === (landing ? status.featured?.flow : q.get('flow'))) || report?.flows[0];
+  const scenario = flow?.scenarios.find(s => s.id === (landing ? status.featured?.path : q.get('case'))) || (flow && primaryPath(flow));
   const frame = scenario?.frames.find(f => f.id === q.get('step')) || (landing && scenario ? focusFrame(scenario) : scenario?.frames[0]);
   const view = q.get('view');
   return { flow, scenario, frame, view: view === 'example' && example?.flow === flow?.id ? 'example' : view === 'changes' ? 'changes' : 'map' };
@@ -21,7 +24,7 @@ function route(flow, scenario, step, view = 'map') {
   if (scenario) query.set('case', scenario);
   if (step) query.set('step', step);
   if (view !== 'map') query.set('view', view);
-  return '?' + query;
+  return (saved ? '#' : '?') + query;
 }
 function navigate(href, replace = false) {
   if (!replace) stopReplay();
@@ -58,7 +61,7 @@ function renderControls(flow, scenario) {
       return `<div class="rule"><p>${escape(rule.label)}</p><code>${escape(rule.file)}:${escape(rule.line)}</code>
         <small>${linked ? 'Linked to a verified scenario' : 'Source only · unverified'}</small></div>`;
     }).join('');
-    $('#portfolio-link').href = '/portfolio/' + flow.path;
+    $('#target-link').href = new URL(flow.path, new URL(status.targetBase, location.href)).href;
     const verified = flow.scenarios.filter(item => item.status === 'verified').length;
     $('#capture-note').textContent = `${verified} of ${flow.scenarios.length} paths matched their checks · Captured ${formatTime(flow.captured)}`;
     $('#capture-note').hidden = false;
@@ -69,15 +72,15 @@ function renderControls(flow, scenario) {
   $('#play-icon').textContent = playing ? '[‖]' : '[>]';
   $('#play-label').textContent = playing ? 'Pause walkthrough' : 'Play walkthrough';
   $('#compare').disabled = false;
-  $('#portfolio-link').hidden = !status.connected;
-  $('[data-record]').hidden = !status.connected || !flow.surface;
+  $('#target-link').hidden = !status.connected;
+  $('[data-record]').hidden = !status.recordable || !flow.surface;
 }
 
 function imageButton(src, title, alt, current = false) {
   if (!safeImage(src)) return '<p class="notice">No screenshot captured for this state.</p>';
   const action = current ? 'data-zoom' : `data-image="${src}" data-image-title="${escape(title)}"`;
   return `<button class="shot" ${action} aria-label="${current ? 'Enlarge captured screen' : 'Enlarge ' + escape(title)}">
-    <img src="${src}" alt="${escape(alt)}"><span class="enlarge" aria-hidden="true">[+]</span></button>`;
+    <img src="${escape(assetURL(src))}" alt="${escape(alt)}"><span class="enlarge" aria-hidden="true">[+]</span></button>`;
 }
 
 function evidenceView(scenario, frame) {
@@ -90,13 +93,13 @@ function evidenceView(scenario, frame) {
   }
   const change = keyChange(previous, frame);
   return `<section class="evidence" id="state-evidence" tabindex="-1" aria-label="State evidence">
-    <div class="state-head"><h2>${escape(frame.title)}</h2>
+    <div class="proof-info"><div class="state-head"><h2>${escape(frame.title)}</h2>
       <div class="step-controls"><button data-move="-1" aria-label="Previous state" ${index === 0 ? 'disabled' : ''}>&lt;-</button>
         <span aria-live="polite">Step ${index + 1} of ${scenario.frames.length}</span>
         <button data-move="1" aria-label="Next state" ${index === scenario.frames.length - 1 ? 'disabled' : ''}>-&gt;</button></div>
     </div>
+    <p class="trigger">Action · ${escape(frame.trigger)}</p>
     ${changeStrip(change)}
-    ${imageButton(frame.image, frame.title, 'Portfolio capture of ' + frame.title, true)}
     ${frame.status === 'mismatch' ? '<p class="reason">This step needs review.</p>' : ''}
     <details class="inspection"><summary>Inspect evidence</summary>
       <p class="result-status">${escape(checkLabel(frame))}</p>
@@ -104,7 +107,8 @@ function evidenceView(scenario, frame) {
       <dl class="facts">${facts.map(([name, value]) => `<div><dt>${escape(name)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>
       ${frame.checks.length ? `<ul class="checks">${frame.checks.map(c =>
         `<li><strong>${c.passed ? '[x]' : '[!]'} ${escape(c.label)}</strong> · Expected ${escape(c.expected)} · Observed ${escape(c.actual || 'empty')}</li>`).join('')}</ul>` : ''}
-    </details>
+    </details></div>
+    ${imageButton(frame.image, frame.title, 'Captured screen for ' + frame.title, true)}
   </section>`;
 }
 
@@ -133,47 +137,51 @@ function changesView(flow, changes) {
 }
 
 function exampleView() {
-  return `<section class="changes example"><div class="path-head"><span class="eyebrow">Isolated portfolio test</span>
+  return `<section class="changes example"><div class="path-head"><span class="eyebrow">Tested comparison</span>
     <button class="text-button" data-view="changes">Current changes</button></div>
-    <h3>${escape(example.title)}</h3><p>${escape(example.action)} In the modified copy, editing the audience leaves confirmation enabled.</p>
+    <h3>${escape(example.title)}</h3><p>${escape(example.action)}</p>
     <div class="comparison">${['before', 'after'].map(key => {
       const after = key === 'after';
-      const title = after ? 'Modified copy' : 'Portfolio baseline';
+      const title = after ? 'Modified copy' : 'Baseline';
       const action = example.fields[0][after ? 'to' : 'from'];
-      return comparisonSide(title, `<p class="example-action"><small>Available action</small><strong>${escape(action)}</strong></p>` +
+      return comparisonSide(title, `<p class="example-action"><small>${escape(example.fields[0].name)}</small><strong>${escape(action)}</strong></p>` +
         imageButton(example[key + 'Image'], title, title + ' showing ' + action), after);
     }).join('')}</div></section>`;
 }
 
 function render() {
   const { flow, scenario, frame, view } = selected();
-  if (!flow) {
-    $('#tools').open = true;
-    $('#app').innerHTML = '<div class="notice"><h2>No walkthroughs yet</h2><p>Choose Recheck live app to record the first capture.</p></div>';
+  if (!flow || !scenario || !frame) {
+    $('#map-panel').hidden = true;
+    $('#app').innerHTML = '<div class="notice"><h2>Waiting for the first capture</h2><p>Keep your app running. Its flow will appear here when capture finishes.</p></div>';
     return;
   }
   document.title = flow.title + ' · Flow Atlas';
   renderControls(flow, scenario);
-  const previousFrame = scenario.frames[scenario.frames.indexOf(frame) - 1];
-  $('#hero-question').textContent = view === 'map' ? questionFor(flow, scenario) : flow.title;
-  const answer = view === 'map' ? describe(flow.id, frame, previousFrame) || frame.reason : '';
-  $('#hero-answer').textContent = answer || '';
-  $('#hero-answer').hidden = !answer;
+  $('#flow-title').textContent = flow.title;
   $('#share').disabled = !scenario.frames.length;
   const review = $('#review');
   const active = document.activeElement;
   const attr = review.contains(active) && active.getAttributeNames().find(name =>
-    ['id', 'data-frame', 'data-case', 'data-view', 'data-move', 'data-zoom', 'data-image'].includes(name));
+    ['id', 'data-frame', 'data-case', 'data-view', 'data-move', 'data-zoom', 'data-image', 'data-map-zoom'].includes(name));
   const focusTarget = attr && '[' + attr + '="' + CSS.escape(active.getAttribute(attr)) + '"]' + (active.dataset.track ? '[data-track="' + CSS.escape(active.dataset.track) + '"]' : '');
-  const offsets = [...review.querySelectorAll('.plot')].map(plot => plot.scrollLeft);
   const changes = report.changes.filter(change => change.flow === flow.id);
   const inspected = $('.inspection')?.open;
   $('#map-panel').hidden = view !== 'map';
   if (view === 'map') {
     $('#app').innerHTML = evidenceView(scenario, frame);
     $('.inspection').open = Boolean(inspected);
-    $('#paths').innerHTML = mapView(flow, scenario, frame);
-    if ($('#map-panel').open) revealSelectedNode(offsets);
+    if (flow !== mappedFlow || scenario !== mappedPath) {
+      graph?.dispose();
+      $('#paths').innerHTML = mapView(flow, scenario, frame);
+      graph = mountFlowMap($('#journey-map'));
+      mappedFlow = flow; mappedPath = scenario;
+    } else {
+      for (const node of $('#paths').querySelectorAll('.node')) {
+        node.setAttribute('aria-pressed', String(node.dataset.track === scenario.id && node.dataset.frame === frame.id));
+      }
+    }
+    graph.reveal();
   } else {
     $('#app').innerHTML = `<header class="review-head"><h2 class="section-heading">Capture comparison</h2>
       <button class="text-button" data-view="map">Back to walkthrough</button></header>` +
@@ -184,27 +192,18 @@ function render() {
     (target && !target.disabled ? target : $('#state-evidence') || review).focus({ preventScroll: true });
   }
 }
-function revealSelectedNode(offsets = []) {
-  for (const [index, plot] of document.querySelectorAll('#paths .plot').entries()) {
-    if (offsets[index] !== undefined) plot.scrollLeft = offsets[index];
-    const node = plot.querySelector('.node[aria-pressed="true"]')?.getBoundingClientRect();
-    const bounds = plot.getBoundingClientRect();
-    if (node && (node.right > bounds.right || node.left < bounds.left)) plot.scrollLeft += node.left - bounds.left - 4;
-  }
-}
-$('#map-panel').addEventListener('toggle', event => { if (event.currentTarget.open) revealSelectedNode(); });
 
 function zoom(src, title) {
   if (!safeImage(src)) return;
   if (playing) { stopReplay(); render(); }
-  $('#large-image').src = src; $('#large-image').alt = title; $('#dialog-title').textContent = title;
+  $('#large-image').src = assetURL(src); $('#large-image').alt = title; $('#dialog-title').textContent = title;
   $('#lightbox').showModal(); $('#close-dialog').focus();
 }
 function selectScenario(id) {
   const { flow, scenario } = selected();
   const next = flow.scenarios.find(item => item.id === id);
   if (!next) return;
-  const step = (id === 'main' && scenario.origin) || focusFrame(next)?.id;
+  const step = (next === primaryPath(flow) && mainOrigin(next, scenario)?.id) || focusFrame(next)?.id;
   navigate(route(flow.id, id, step));
 }
 $('#walkthrough').addEventListener('change', event => navigate(event.target.value));
@@ -217,7 +216,7 @@ $('#compare').onclick = () => {
 $('[data-record]').onclick = () => {
   const { flow } = selected();
   if (playing) { stopReplay(); render(); }
-  openRecorder(flow, (id, step) => {
+  openRecorder(flow, $('#target-link').href, (id, step) => {
     navigate(route(flow.id, id, step));
     notify('Scenario saved. Verifying in a fresh browser.');
   });
@@ -229,11 +228,6 @@ $('#review').addEventListener('click', event => {
   const data = button.dataset;
   if (data.frame) navigate(route(flow.id, data.track || scenario.id, data.frame));
   if (data.case) selectScenario(data.case);
-  if ((data.case || data.frame) && $('#review').clientWidth <= 680) {
-    const evidence = $('#state-evidence');
-    evidence.focus({ preventScroll:true });
-    evidence.scrollIntoView({block:'start'});
-  }
   if (data.view) navigate(route(flow.id, scenario.id, frame.id, data.view));
   if (data.move) {
     const next = scenario.frames[scenario.frames.indexOf(frame) + Number(data.move)];
@@ -243,12 +237,24 @@ $('#review').addEventListener('click', event => {
   if (data.image) zoom(data.image, data.imageTitle);
 });
 window.addEventListener('popstate', () => { stopReplay(); render(); });
+$('#paths').addEventListener('keydown', event => {
+  const node = event.target.closest('.node');
+  if (!node || !['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(event.key)) return;
+  event.preventDefault();
+  const { flow } = selected();
+  const track = flow.scenarios.find(p => p.id === node.dataset.track);
+  const delta = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
+  const next = track.frames[track.frames.findIndex(f => f.id === node.dataset.frame) + delta];
+  if (!next) return;
+  navigate(route(flow.id, track.id, next.id));
+  $('#paths .node[aria-pressed=true]').focus({preventScroll:true});
+});
 $('#close-dialog').onclick = () => $('#lightbox').close();
 $('#lightbox').addEventListener('click', event => { if (event.target === $('#lightbox')) $('#lightbox').close(); });
 $('#share').onclick = () => {
   if (playing) { stopReplay(); render(); }
   const selection = selected();
-  openShare({ ...selection, example, changes: report.changes.filter(item => item.flow === selection.flow.id),
+  openShare({ ...selection, example, assetURL, changes: report.changes.filter(item => item.flow === selection.flow.id),
     previous: 'previous' in selection.flow ? selection.flow.previous : report.previous,
     href: new URL(route(selection.flow.id, selection.scenario.id, selection.frame.id, selection.view), location.href).href });
 };
@@ -265,22 +271,28 @@ $('#capture').onclick = async () => {
 };
 function showStatus(data) {
   status = data;
-  $('#connection').textContent = data.watching ? 'Watching portfolio' : data.connected ? 'Portfolio connected' : 'Saved captures';
+  $('.workspace').textContent = data.project || 'Flows';
+  $('#connection').textContent = data.watching ? 'Watching project files' : data.connected ? 'Project configured' : 'Saved captures';
   $('#capture').disabled = startingCapture || data.running || !data.connected;
   $('#capture').textContent = data.running ? 'Rechecking…' : 'Recheck live app';
   const bar = $('#progress');
-  bar.hidden = !(data.running || data.error || !data.connected);
-  const message = data.error || (data.running ? 'Capturing · ' + (data.progress || 'Opening browser') : !data.connected ? 'Viewing saved evidence. Connect the portfolio checkout to capture again.' : '');
+  bar.hidden = Boolean(saved) || !(data.running || data.error || !data.connected);
+  const message = data.error || (data.running ? 'Capturing · ' + (data.progress || 'Opening browser') : !data.connected ? 'Viewing saved evidence. Connect a project to capture again.' : '');
   if (bar.textContent !== message) bar.textContent = message;
 }
 async function load() {
-  const [data, current] = await Promise.all([fetch('/api/report').then(r=>r.json()), fetch('/api/status').then(r=>r.json())]);
+  const [data, current] = saved ? [saved.report, saved.status] :
+    await Promise.all([fetch('/api/report').then(r=>r.json()), fetch('/api/status').then(r=>r.json())]);
   stopReplay();
   report = data;
+  if (current.demo && !example) {
+    const response = await fetch('/examples/activation-review.json');
+    if (response.ok) example = await response.json();
+  }
   loaded = true;
   const groups = (report?.flows || []).map(flow => {
     const group = document.createElement('optgroup');
-    group.label = flow.title;
+    group.label = saved && flow.product ? flow.product + ' · ' + flow.title : flow.title;
     for (const scenario of flow.scenarios) {
       group.append(new Option(scenario.title, route(flow.id, scenario.id, focusFrame(scenario)?.id)));
     }
@@ -301,8 +313,6 @@ async function poll() {
   } finally { setTimeout(poll, 1500); }
 }
 try {
-  const response = await fetch('/examples/activation-review.json');
-  if (response.ok) example = await response.json();
   await load();
 } catch { $('#app').innerHTML = '<p class="notice">Waiting for the local capture server…</p>'; }
-poll();
+if (!saved) poll();

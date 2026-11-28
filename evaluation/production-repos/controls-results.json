@@ -1,0 +1,267 @@
+{
+  "flowAtlas": "0.1.1",
+  "node": "v24.22.1",
+  "os": "win32",
+  "arch": "x64",
+  "browser": "Chromium 158.0.8127.38",
+  "controls": {
+    "baseline": {
+      "exitCode": 0,
+      "paths": [
+        {
+          "id": "main",
+          "status": "verified",
+          "steps": [
+            "verified",
+            "verified",
+            "verified"
+          ],
+          "screenshots": 3
+        },
+        {
+          "id": "fit",
+          "status": "verified",
+          "steps": [
+            "verified",
+            "verified",
+            "verified",
+            "verified"
+          ],
+          "screenshots": 4
+        }
+      ],
+      "changedCheckpoints": 0
+    },
+    "skipped-page": {
+      "exitCode": 1,
+      "paths": [
+        {
+          "id": "main",
+          "status": "mismatch",
+          "steps": [
+            "verified",
+            "mismatch",
+            "unverified"
+          ],
+          "screenshots": 2,
+          "mismatches": [
+            {
+              "frame": "next",
+              "field": "Page",
+              "expected": "2",
+              "observed": "3"
+            }
+          ],
+          "firstReason": "The preceding state differed from the scenario."
+        },
+        {
+          "id": "fit",
+          "status": "mismatch",
+          "steps": [
+            "verified",
+            "mismatch",
+            "unverified",
+            "unverified"
+          ],
+          "screenshots": 2,
+          "mismatches": [
+            {
+              "frame": "next",
+              "field": "Page",
+              "expected": "2",
+              "observed": "3"
+            }
+          ],
+          "firstReason": "The preceding state differed from the scenario."
+        }
+      ],
+      "changedCheckpoints": 5
+    },
+    "restored": {
+      "exitCode": 0,
+      "paths": [
+        {
+          "id": "main",
+          "status": "verified",
+          "steps": [
+            "verified",
+            "verified",
+            "verified"
+          ],
+          "screenshots": 3
+        },
+        {
+          "id": "fit",
+          "status": "verified",
+          "steps": [
+            "verified",
+            "verified",
+            "verified",
+            "verified"
+          ],
+          "screenshots": 4
+        }
+      ],
+      "changedCheckpoints": 5
+    },
+    "field-only-in-editor": {
+      "exitCode": 1,
+      "paths": [
+        {
+          "id": "main",
+          "status": "unverified",
+          "steps": [
+            "unverified",
+            "unverified"
+          ],
+          "screenshots": 0,
+          "firstReason": "locator.evaluate: Error: Missing observed control for Draft title"
+        }
+      ],
+      "changedCheckpoints": 0
+    },
+    "iframe-body": {
+      "exitCode": 1,
+      "paths": [
+        {
+          "id": "main",
+          "status": "unverified",
+          "steps": [
+            "verified",
+            "verified",
+            "unverified"
+          ],
+          "screenshots": 2,
+          "firstReason": "locator.fill: Timeout 6500ms exceeded."
+        }
+      ],
+      "changedCheckpoints": 0
+    },
+    "shadow-control-text": {
+      "exitCode": 1,
+      "paths": [
+        {
+          "id": "main",
+          "status": "unverified",
+          "steps": [
+            "unverified"
+          ],
+          "screenshots": 0,
+          "firstReason": "locator.evaluate: Error: Missing observed control for Consent"
+        }
+      ],
+      "changedCheckpoints": 0
+    },
+    "bad-layer": {
+      "exitCode": 1,
+      "paths": [
+        {
+          "id": "main",
+          "status": "verified",
+          "steps": [
+            "verified",
+            "verified",
+            "verified"
+          ],
+          "screenshots": 3
+        },
+        {
+          "id": "cancel",
+          "status": "mismatch",
+          "steps": [
+            "verified",
+            "verified",
+            "mismatch",
+            "unverified"
+          ],
+          "screenshots": 3,
+          "mismatches": [
+            {
+              "frame": "cancel",
+              "field": "Layer",
+              "expected": "Draft",
+              "observed": "Discard me"
+            }
+          ],
+          "firstReason": "The preceding state differed from the scenario."
+        }
+      ],
+      "changedCheckpoints": 0
+    },
+    "long-route": {
+      "exitCode": 0,
+      "paths": [
+        {
+          "id": "main",
+          "status": "verified",
+          "steps": [
+            "verified",
+            "verified",
+            "verified",
+            "verified",
+            "verified",
+            "verified",
+            "verified",
+            "verified",
+            "verified",
+            "verified",
+            "verified",
+            "verified",
+            "verified",
+            "verified"
+          ],
+          "screenshots": 14
+        },
+        {
+          "id": "jump",
+          "status": "verified",
+          "steps": [
+            "verified",
+            "verified",
+            "verified"
+          ],
+          "screenshots": 3
+        }
+      ],
+      "changedCheckpoints": 0
+    }
+  },
+  "exports": {
+    "pdfjs": {
+      "bytes": 1939400,
+      "paths": 2,
+      "frames": 7,
+      "decoded": 7,
+      "httpRequests": 0,
+      "viewports": [
+        390,
+        1280
+      ],
+      "keyboardBranch": true
+    },
+    "tiddlywiki": {
+      "bytes": 1069895,
+      "paths": 2,
+      "frames": 10,
+      "decoded": 10,
+      "httpRequests": 0,
+      "viewports": [
+        390,
+        1280
+      ],
+      "keyboardBranch": true
+    },
+    "svgedit": {
+      "bytes": 403866,
+      "paths": 2,
+      "frames": 7,
+      "decoded": 7,
+      "httpRequests": 0,
+      "viewports": [
+        390,
+        1280
+      ],
+      "keyboardBranch": true
+    }
+  }
+}

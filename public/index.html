@@ -3,64 +3,56 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explore portfolio journeys, replay edge cases, and compare observed behavior across captures.">
+  <meta name="description" content="Trace a product flow, explore alternate paths and inspect what happened at each step.">
   <meta name="theme-color" content="#101010">
-  <title>What happens next? · Flow Atlas</title>
+  <title>Flow Atlas</title>
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" href="/mark.svg?v=2" type="image/svg+xml" sizes="any">
   <link rel="preload" href="/fonts/ibm-plex-mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/atlas.css">
+  <link rel="stylesheet" href="/flow-map.css">
 </head>
 <body>
-  <a href="#main" class="skip">Skip to walkthrough</a>
+  <a href="#main" class="skip">Skip to flow</a>
   <header class="topbar">
     <div class="top-inner">
       <a class="brand" href="/" aria-label="Flow Atlas home"><img src="/mark.svg?v=2" width="28" height="28" alt="">flow-atlas</a>
-      <span class="workspace">Interactive demo</span>
+      <span class="workspace"></span>
+      <a class="watch-link" href="/walkthrough">Watch the 9s demo</a>
       <button id="share" class="copy-link" type="button" aria-label="Share walkthrough" disabled>Share</button>
     </div>
   </header>
   <main class="page" id="main" tabindex="-1">
-    <header class="hero">
-      <h1 id="hero-question">Product walkthroughs</h1>
-      <p id="hero-answer" class="outcome"></p>
+    <header class="hero flow-header">
+      <h1 id="flow-title">Flow map</h1>
+      <div class="controls">
+        <div class="picker"><label for="walkthrough">Choose a walkthrough</label>
+          <div class="select-wrap"><select id="walkthrough" disabled></select><span aria-hidden="true">v</span></div>
+        </div>
+        <button id="replay" type="button" class="replay" disabled>
+          <span id="play-icon" aria-hidden="true">[&gt;]</span> <span id="play-label">Play walkthrough</span>
+        </button>
+      </div>
     </header>
-    <div class="work-layout">
-      <aside class="input-column" aria-label="Journey controls">
-        <section class="controls panel">
-          <label for="walkthrough" class="section-heading"><span class="sigil" aria-hidden="true">$</span>Choose a walkthrough</label>
-          <div class="select-wrap">
-            <select id="walkthrough" disabled></select><span aria-hidden="true">v</span>
-          </div>
-          <button id="replay" type="button" class="replay" disabled>
-            <span id="play-icon" aria-hidden="true">[&gt;]</span> <span id="play-label">Play walkthrough</span>
-          </button>
-        </section>
-        <details class="tools panel" id="tools">
-          <summary>More tools</summary>
-          <div class="tool-actions">
-            <button id="compare" type="button" disabled>Compare captures</button>
-            <button data-record type="button" hidden>Record a walkthrough</button>
-            <button id="capture" type="button" disabled>Recheck live app</button>
-            <a id="portfolio-link" target="_blank" rel="noopener" hidden>Open portfolio demo ↗</a>
-          </div>
-          <details class="source-panel" id="source-panel" hidden>
-            <summary id="source-title">Source branches</summary>
-            <div id="rules"></div>
-          </details>
-          <p id="capture-note" class="work-note" hidden></p>
-          <p id="connection" class="work-note"></p>
-        </details>
-        <div id="progress" role="status" hidden></div>
-      </aside>
-      <section class="review-column panel" id="review" tabindex="-1" aria-label="Journey results">
-        <div id="app"><p class="notice">Opening portfolio captures…</p></div>
-        <details class="map-panel" id="map-panel" hidden>
-          <summary>Flow map</summary>
-          <div id="paths"></div>
-        </details>
-      </section>
+    <div class="review-column" id="review" tabindex="-1">
+      <div class="map-panel panel" id="map-panel" hidden><div id="paths"></div></div>
+      <div id="app" class="panel"><p class="notice" role="status">Opening captured flows…</p></div>
     </div>
+    <details class="tools panel" id="tools">
+      <summary>More tools</summary>
+      <div class="tool-actions">
+        <button id="compare" type="button" disabled>Compare captures</button>
+        <button data-record type="button" hidden>Record a walkthrough</button>
+        <button id="capture" type="button" disabled>Recheck live app</button>
+        <a id="target-link" target="_blank" rel="noopener" hidden>Open target page ↗</a>
+      </div>
+      <details class="source-panel" id="source-panel" hidden>
+        <summary id="source-title">Source branches</summary><div id="rules"></div>
+      </details>
+      <p id="capture-note" class="work-note" hidden></p>
+      <p id="connection" class="work-note"></p>
+    </details>
+    <div id="progress" role="status" hidden></div>
   </main>
   <dialog id="share-dialog" aria-labelledby="share-heading" class="share-dialog">
     <form method="dialog" class="dialog-head"><h2 id="share-heading">Share walkthrough</h2><button aria-label="Close sharing">×</button></form>
