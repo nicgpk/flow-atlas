@@ -6,11 +6,10 @@ The solid line is the main path. A dashed line shows the selected alternate, inc
 
 ## Describe one flow
 
-Put `flow-atlas.config.json` in your project. Each flow names a page, the region to exercise and the values to read from that region. This example connects to a running app and checks that submitting a draft puts it into review.
+Run `npx flow-atlas init` in your project to create an editable two-step flow. Point it at a page in your running app and choose a value to observe before and after one action. Here a click changes a draft’s status.
 
 ```json
 {
-  "name": "My app",
   "baseURL": "http://localhost:3000/",
   "flows": [{
     "id": "submission",
@@ -26,8 +25,7 @@ Put `flow-atlas.config.json` in your project. Each flow names a page, the region
         "actions": [{ "click": "[data-submit]" }],
         "expect": { "Status": "In review" }
       }
-    },
-    "paths": [{ "id": "main", "title": "Submit for review", "steps": ["draft", "review"] }]
+    }
   }]
 }
 ```
@@ -36,7 +34,7 @@ Use selectors and expected text from your app. `root` defaults to `body`. An obs
 
 A step can click, fill, select, check or press a key. For example, `{"fill":"input[name=title]","value":"My draft"}` edits an input and `{"press":"input[name=title]","value":"Enter"}` submits it. Actions run in the order listed.
 
-To add a branch, give the differing steps their own IDs, then add another path. In the starter, the main path is `draft → review → approved`. The revision path is `draft → review → edits → resubmitted → approved`. Both paths use the same approval step. [Complete two-path example](../examples/review/flow-atlas.config.json)
+One path follows the steps in order. To draw a branch, add a `paths` array. List the `main` path first, then the alternate. Each path has an `id`, a `title` and an ordered list of step IDs. Reuse an ID where the paths meet. In the demo, both paths end at `approved`. [Two-path example](../examples/review/flow-atlas.config.json)
 
 ## Connect and capture
 
@@ -45,16 +43,11 @@ To add a branch, give the differing steps their own IDs, then add another path. 
 | Running web app | `baseURL` | Start your app’s development server. Chromium opens its URL and follows the configured paths. |
 | Static site | `publicDir` | Point to a published folder relative to the config. Flow Atlas serves its files and also offers interactive recording. Use relative asset links for the embedded recorder. |
 
-Install the capture tools in the Flow Atlas checkout. Use `--config` for both commands so the CLI and viewer open the same project. A trailing flow ID limits capture to one flow.
+After installing the package, run `npx flow-atlas` beside your config. The viewer prints its local URL and captures new flows automatically. Reopen it later to see the saved map. Reports, screenshots and recordings live in `.flow-atlas/` beside the config. [Install in your project](../README.md#map-your-own-project)
 
-```sh
-npm install
-npx playwright install chromium
-npm run capture -- --config ../my-app/flow-atlas.config.json submission
-npm start -- --config ../my-app/flow-atlas.config.json
-```
+Commit the package archive, config, `package.json` and lockfile with your project. Teammates can then run `npm ci`, start the app and run `npx flow-atlas`.
 
-You can also set `FLOW_ATLAS_CONFIG` or launch the entry points from a directory containing `flow-atlas.config.json`. Use `CHROME_PATH` to select an installed Chromium executable. A project keeps its report, screenshots and recordings under `.flow-atlas/` beside its configuration. The bundled review example includes an initial report for immediate playback.
+If capture needs a browser, run `npx playwright install chromium` once or set `CHROME_PATH` to your Chromium executable. To use a config elsewhere, pass `--config path/to/flow-atlas.config.json` or set `FLOW_ATLAS_CONFIG`.
 
 ## Verify, record and compare
 
@@ -73,6 +66,8 @@ To edit the nine-second example film, change its HTML composition. From `demo/fi
 <details>
 <summary>Open the earlier portfolio examples</summary>
 
-Run `npm start -- --portfolio` to view the saved deployment, discount and promotion flows. With that portfolio checkout in a sibling folder named `Portfolio`, or with `PORTFOLIO_DIR` set to its path, you can recapture it using `npm run capture -- --portfolio`. The original flow IDs and local step links still work in this mode. [Offline promotion walkthrough](../public/examples/promotion-audience-walkthrough.html?raw=true)
+From the source checkout, run `npm start -- --portfolio` to view the saved deployment, discount and promotion flows. With that portfolio checkout in a sibling folder named `Portfolio`, or with `PORTFOLIO_DIR` set to its path, you can recapture it using `npm run capture -- --portfolio`. [Offline promotion walkthrough](../public/examples/promotion-audience-walkthrough.html?raw=true)
 
 </details>
+
+From the source checkout, use `npm run capture -- --config path/to/flow-atlas.config.json submission` to recapture one flow by ID. Run `npm test` and `npm run test:browser` for the test suites. Rebuild the downloadable package with `npm pack --pack-destination releases`.

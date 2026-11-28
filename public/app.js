@@ -148,9 +148,8 @@ function exampleView() {
 function render() {
   const { flow, scenario, frame, view } = selected();
   if (!flow || !scenario || !frame) {
-    $('#tools').open = true;
     $('#map-panel').hidden = true;
-    $('#app').innerHTML = '<div class="notice"><h2>No captured flows yet</h2><p>Start your target app and choose Recheck live app, or run the capture command for your project.</p></div>';
+    $('#app').innerHTML = '<div class="notice"><h2>Waiting for the first capture</h2><p>Keep your app running. Its flow will appear here when capture finishes.</p></div>';
     return;
   }
   document.title = flow.title + ' · Flow Atlas';

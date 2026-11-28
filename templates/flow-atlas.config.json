@@ -1,0 +1,17 @@
+{
+  "baseURL": "http://localhost:3000/",
+  "flows": [{
+    "id": "review",
+    "title": "Submit for review",
+    "observe": { "Status": "output" },
+    "steps": {
+      "draft": { "title": "Draft", "expect": { "Status": "Draft" } },
+      "review": {
+        "title": "In review",
+        "trigger": "Submit for review",
+        "actions": [{ "click": "#submit" }],
+        "expect": { "Status": "In review" }
+      }
+    }
+  }]
+}

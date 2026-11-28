@@ -13,7 +13,7 @@ import { launchBrowser } from '../lib/capture.mjs';
 
 const exec = promisify(execFile);
 
-test('capture and record an independent project, then capture a running app by URL', {timeout:90000}, async () => {
+test('record a static project and map a running app on first launch', {timeout:90000}, async () => {
   const scratch = await mkdtemp(join(tmpdir(), 'flow-atlas-project-'));
   const own = join(scratch, 'Task tracker'), remote = join(scratch, 'Running app');
   const site = join(own, 'published');
@@ -84,9 +84,32 @@ test('capture and record an independent project, then capture a running app by U
     });
     app.listen(0,'127.0.0.1'); await once(app,'listening');
     const baseURL = 'http://127.0.0.1:' + app.address().port + '/app/';
-    await writeFile(join(remote,'flow-atlas.config.json'), JSON.stringify({name:'Another app',baseURL,flows:[flow]}));
-    await exec(process.execPath,[join(project,'capture.mjs')],{cwd:remote,env,windowsHide:true});
-    assert.deepEqual((await report(remote)).flows[0].scenarios.map(s=>s.status),['verified','verified']);
+    const cli = join(project,'bin','flow-atlas.mjs');
+    const remoteConfig = join(remote,'flow-atlas.config.json');
+    await exec(process.execPath,[cli,'init'],{cwd:remote,env,windowsHide:true});
+    const configData = JSON.parse(await readFile(remoteConfig,'utf8'));
+    configData.baseURL = baseURL;
+    const [starter] = configData.flows;
+    starter.path = 'ticket.html';
+    starter.steps.draft.expect.Status = 'Open';
+    starter.steps.review.actions = [{click:'button'}];
+    starter.steps.review.expect.Status = 'Done';
+    await writeFile(remoteConfig,JSON.stringify(configData));
+    await exec(process.execPath,[cli,'init'],{cwd:remote,env,windowsHide:true});
+    assert.deepEqual(JSON.parse(await readFile(remoteConfig,'utf8')),configData);
+
+    const stopped = once(viewer,'exit');
+    viewer.kill();
+    await stopped;
+    viewer = spawn(process.execPath,[cli],{cwd:remote,env:{...env,PORT:String(port)},windowsHide:true,stdio:['ignore','pipe','inherit']});
+    await once(viewer.stdout,'data');
+    await page.goto(url);
+    await page.getByRole('heading',{name:starter.title,exact:true}).waitFor();
+    const [scenario] = (await report(remote)).flows[0].scenarios;
+    assert.equal(scenario.id,'main');
+    assert.equal(scenario.status,'verified');
+    assert.deepEqual(scenario.frames.map(f=>f.facts.Status),['Open','Done']);
+    assert.equal(await page.locator('#tools').evaluate(el=>el.open),false);
     assert.equal((await report(own)).id === (await report(remote)).id,false);
   } finally {
     await browser?.close();
