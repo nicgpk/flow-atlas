@@ -1,4 +1,5 @@
 import { escape, safeImage, primaryPath, focusFrame, mainOrigin, mapView, checkLabel, keyChange } from './walkthrough.js';
+import { mountFlowMap } from './graph-controls.js';
 
 function includedPaths({ flow, scenario }) {
   const main = primaryPath(flow);
@@ -17,6 +18,7 @@ const when = timestamp => timestamp ? new Date(timestamp).toLocaleString() : '';
 const pair = field => `<div class="pair"><span>${escape(field.name)}</span><div><s>${escape(field.from || 'Empty')}</s><b aria-hidden="true"> → </b><strong>${escape(field.to || 'Empty')}</strong></div></div>`;
 
 async function embedImage(path, type) {
+  if (path.startsWith('data:' + type + ';base64,')) return path;
   const response = await fetch(path);
   if (!response.ok || !response.headers.get('content-type')?.startsWith(type)) throw Error('A walkthrough image could not be included. Try downloading again.');
   const blob = await response.blob();
@@ -27,19 +29,21 @@ async function embedImage(path, type) {
     reader.readAsDataURL(blob);
   });
 }
-async function embedImages(paths) {
+async function embedImages(paths, assetURL) {
   const unique = [...new Set(paths.map(safeImage).filter(Boolean))];
-  return new Map(await Promise.all(unique.map(async path => [path, await embedImage(path, 'image/jpeg')])));
+  return new Map(await Promise.all(unique.map(async path => [path, await embedImage(assetURL(path), 'image/jpeg')])));
 }
 function captureImage(images, path, title) {
   const src = images.get(path);
   return src ? `<figure><img src="${src}" alt="${escape(title)}"></figure>` : '<p class="muted">No screenshot was captured for this state.</p>';
 }
-function snapshotReader() {
+function snapshotReader(mountMap) {
   const sections = [...document.querySelectorAll('[data-step]')];
   if (!sections.length) return;
   const play = document.querySelector('#play');
   const links = [...document.querySelectorAll('[data-jump].node, .moves [data-jump]')];
+  const maps = [...document.querySelectorAll('[data-map]')];
+  const graphs = new Map();
   let active, timer;
   function stop() {
     clearTimeout(timer); timer = undefined;
@@ -52,7 +56,13 @@ function snapshotReader() {
       if (link.hash === '#' + active.id) link.setAttribute('aria-current', 'step');
       else link.removeAttribute('aria-current');
     }
-    for (const map of document.querySelectorAll('[data-map]')) map.hidden = map.dataset.map !== active.dataset.path;
+    for (const map of maps) {
+      map.hidden = map.dataset.map !== active.dataset.path;
+      if (!map.hidden) {
+        if (!graphs.has(map)) graphs.set(map, mountMap(map.querySelector('.map')));
+        graphs.get(map).reveal();
+      }
+    }
     if (focus) active.querySelector('h2').focus({preventScroll:true});
   }
   function go(id, focus) {
@@ -62,11 +72,24 @@ function snapshotReader() {
   window.addEventListener('hashchange', () => {
     stop();
     const id = location.hash.slice(1);
-    if (!id || sections.some(section => section.id === id)) show(id, true);
+    if (id !== active?.id && (!id || sections.some(section => section.id === id))) show(id, true);
   });
   for (const link of document.querySelectorAll('[data-jump]')) link.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault(); stop(); go(link.hash.slice(1), true);
+  });
+  document.addEventListener('keydown', event => {
+    const node = event.target.closest('.node[data-jump]');
+    if (!node || !['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const current = document.getElementById(node.hash.slice(1));
+    const track = sections.filter(s => s.dataset.path === current.dataset.path);
+    const delta = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
+    const next = track[track.indexOf(current) + delta];
+    if (next) {
+      stop(); go(next.id, false);
+      document.querySelector('[data-map]:not([hidden]) .node[aria-current=step]')?.focus({preventScroll:true});
+    }
   });
   play.hidden = false;
   play.onclick = () => {
@@ -104,9 +127,8 @@ function mapContent(context, paths, images) {
   const { flow, scenario, frame } = context;
   const maps = paths.map((path, index) => {
     const template = document.createElement('template');
-    template.innerHTML = mapView({ ...flow, scenarios: paths }, path, focusFrame(path));
-    template.content.querySelector('.map').id = 'journey-map-' + index;
-    for (const button of template.content.querySelectorAll('button')) {
+    template.innerHTML = mapView({ ...flow, scenarios: paths }, path, focusFrame(path), 'journey-map-' + index);
+    for (const button of template.content.querySelectorAll('button[data-frame], button[data-case]')) {
       const track = paths.find(item => item.id === (button.dataset.track || button.dataset.case));
       const step = button.dataset.frame || (track === paths[0] && mainOrigin(track, path)?.id) || focusFrame(track).id;
       const anchor = document.createElement('a');
@@ -158,15 +180,16 @@ export async function createSnapshot(context) {
   const changes = isExample ? [example] : context.changes;
   const screenshots = isMap ? paths.flatMap(path => path.frames.map(frame => frame.image)) :
     changes.flatMap(change => [change.beforeImage, change.afterImage]);
-  const [images, mark, mapStyles] = await Promise.all([embedImages(screenshots), embedImage('/mark.svg', 'image/svg+xml').catch(() => null),
-    isMap ? fetch('/flow-map.css').then(response => {
+  const assetURL = context.assetURL || (path => path);
+  const [images, mark, mapStyles] = await Promise.all([embedImages(screenshots, assetURL), embedImage(assetURL('/mark.svg'), 'image/svg+xml').catch(() => null),
+    isMap ? document.querySelector('#flow-map-style')?.textContent ?? fetch('/flow-map.css').then(response => {
       if (!response.ok) throw Error('The flow map stylesheet could not be included.');
       return response.text();
     }) : '']);
   const title = isMap ? flow.title : isExample ? example.title : 'What changed in ' + flow.title + '?';
   const time = when(isExample ? example.captured : flow.captured);
   const body = isMap ? mapContent(context, paths, images) : comparisonContent(context, changes, images);
-  const script = isMap ? `(${snapshotReader.toString()})();` : '';
+  const script = isMap ? `(${snapshotReader.toString()})(${mountFlowMap.toString()});`.replace(/\r\n?/g, '\n') : '';
   const digest = script ? await crypto.subtle.digest('SHA-256', new TextEncoder().encode(script)) : null;
   const scriptPolicy = digest ? "'sha256-" + btoa(String.fromCharCode(...new Uint8Array(digest))) + "'" : "'none'";
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-b2NpVS5AFW3TqhTlGs5hJDa1kPbeA+0bjp9Fn1/1LVM='; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-p0mEs4Zb07K9vebxN2CL52YSicqTHMJsfCWRV/5marw='; base-uri 'none'; form-action 'none'">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMCAwIDMyIDMyIj4KICA8dGl0bGU+RmxvdyBBdGxhczwvdGl0bGU+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iMyIgZmlsbD0iIzE0MTQxNCIvPgogIDxnIGZpbGw9IiNmM2YzZWUiPgogICAgPHBhdGggZD0iTTggMjRWMTRsNi02aDZNOCAyNGw2LTZoNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZjNmM2VlIiBzdHJva2Utd2lkdGg9IjQiLz4KICAgIDxwYXRoIGQ9Ik00IDIwaDh2OEg0ek0yMCAxNGg4djhoLTh6Ii8+CiAgICA8cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yMCA0aDh2OGgtOHpNMjIgNnY0aDRWNnoiLz4KICA8L2c+Cjwvc3ZnPgo=">
   <title>Review a change · Flow Atlas</title><style>
 :root{--base:#101010;--panel:#181818;--raised:#242424;--line:#686868;--ink:#f1f1f1;--muted:#b7b7b7;font:15px/1.5 ui-monospace,monospace;color:var(--ink);background:var(--base);color-scheme:dark}
@@ -20,16 +20,87 @@ dl,ul{font-size:13px;margin-top:10px}li{margin:3px 0}.moves,.captures{display:fl
 @media print{.layout{display:block}.navigator,#play,.moves{display:none!important}.state[hidden]{display:block!important}.state,figure{break-inside:avoid}}
 
 .map { padding: clamp(16px, 2.3vw, 30px); }
-.map .path-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.map .path-head, .map-tools, .map-zoom { display: flex; align-items: center; gap: 10px; }
+.map .path-head { justify-content: space-between; flex-wrap: wrap; }
 .map h2 { margin: 0; font: inherit; font-size: 17px; font-weight: 500; line-height: 1.35; }
 .map .minor, .route-note { color: var(--muted); font-size: 12px; }
-.plot { overflow-x: auto; padding: 12px 2px; margin: 8px -2px; scrollbar-width: thin; }
-.diagram { --lane-gap: 24px; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-auto-rows: 1fr; row-gap: var(--lane-gap); min-width: calc(var(--columns) * 135px); }
-.lane { display: contents; list-style: none; }
-.vertex { position: relative; grid-column: var(--col); grid-row: var(--lane); z-index: 1; display: flex; min-width: 0; margin: 0; padding: 0 9px; }
-.vertex[data-incoming]::before { content: ""; position: absolute; left: 4px; top: calc(50% - 4px); border-block: 4px solid transparent; border-left: 5px solid var(--muted); }
-.node { display: grid; grid-template-columns: 8px minmax(0,1fr); align-items: center; gap: 9px; width: 100%; min-height: 66px; padding: 9px 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; font-size: clamp(14px, 1.5vw, 16px); line-height: 1.3; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
-.branch-lane .node { border-style: dashed; }
+.map-zoom { gap: 0; }
+.map-zoom button {
+  min-width: 28px;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--base);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+.map-zoom button + button { border-left: 0; }
+.map-zoom button:disabled { color: var(--muted); opacity: .55; }
+.map .plot {
+  container: flow-plot / inline-size;
+  overflow: auto;
+  max-height: 420px;
+  margin: 13px 0;
+  scrollbar-width: thin;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--line) 38%, var(--panel)) .7px, transparent .9px);
+  background-size: 16px 16px;
+}
+.graph-stage {
+  --graph-width: var(--wide-width);
+  --graph-height: var(--wide-height);
+  position: relative;
+  width: calc(var(--graph-width) * var(--map-scale, 1));
+  height: calc(var(--graph-height) * var(--map-scale, 1));
+  margin-inline: auto;
+}
+.diagram {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: var(--graph-width);
+  height: var(--graph-height);
+  transform: scale(var(--map-scale, 1));
+  transform-origin: top left;
+}
+.graph-stage { overflow: clip; }
+.diagram .wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.wires-narrow { display: none; }
+.route-edge { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.edge-active { stroke: var(--ink); stroke-width: 2; }
+.edge-other { stroke: var(--muted); stroke-width: 1.25; stroke-dasharray: 4 5; }
+.arrow-active { fill: var(--ink); }
+.arrow-other { fill: var(--muted); }
+.map-steps { padding: 0; margin: 0; list-style: none; }
+.vertex {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--width);
+  height: var(--height);
+  margin: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+}
+.map .node {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.map .branch-node .node { border-style: dashed; }
 .node small { display: block; font-size: 11px; }
 .state-mark { box-sizing: border-box; width: 8px; height: 8px; border: 1.5px solid currentColor; border-radius: 50%; color: #7188a4; background: currentColor; }
 .state-mark[data-cue="start"], .state-mark[data-cue="unverified"] { color: #82878e; background: transparent; }
@@ -37,81 +108,68 @@ dl,ul{font-size:13px;margin-top:10px}li{margin:3px 0}.moves,.captures{display:fl
 .state-mark[data-cue="alternate"], .state-mark[data-cue="mismatch"] { color: #a17d48; border-radius: 0; transform: rotate(45deg) scale(.85); }
 .state-mark[data-cue="mismatch"] { color: #ad7477; background: transparent; }
 .state-mark[data-cue="finish"] { color: #6f8c78; border-radius: 1px; }
-.node[aria-pressed="true"], .node[aria-current="step"] { color: var(--base); background: var(--ink); border-color: var(--ink); border-style: solid; }
-.node:focus-visible { outline: 2px dashed var(--ink); outline-offset: 2px; }
-@media (forced-colors: active) {
-  .state-mark[data-cue] { forced-color-adjust: none; color: ButtonText; }
-  .node[aria-pressed="true"], .node[aria-current="step"] { border: 3px double Highlight; }
-}
-.rail { grid-column: var(--start) / var(--end); align-self: center; border-top: 2px solid var(--muted); }
-.main-rail { grid-row: 1; margin-inline: 12px; }
-.branch-rail { grid-row: 2; border-top: 1px dashed var(--muted); }
-.bend { grid-column: var(--col); grid-row: 1 / 3; align-self: center; width: 50%; height: calc(50% + var(--lane-gap) / 2); border-bottom: 1px dashed var(--muted); }
-.fork-bend { justify-self: end; border-left: 1px dashed var(--muted); }
-.join-bend { justify-self: start; border-right: 1px dashed var(--muted); }
+.map .node[aria-pressed="true"], .map .node[aria-current="step"] { color: var(--base); background: var(--ink); border: 1px solid var(--ink); }
+.map .node:focus-visible { outline: 2px dashed var(--ink); outline-offset: 2px; }
 .fork-options { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px; padding-top: 12px; border-top: 1px solid var(--line); }
 .fork-choice { padding: 4px 9px; border: 1px solid var(--line); background: var(--base); color: var(--ink); font: inherit; font-size: 12px; text-align: left; text-decoration: none; }
 .fork-choice[aria-pressed="true"], .fork-choice[aria-current="true"] { border-color: var(--muted); background: var(--raised); }
 .map .text-button { color: var(--muted); font-size: 12px; }
 .route-note { margin: 8px 0 0; }
+
+@container flow-plot (max-width: 580px) {
+  .graph-stage { --graph-width: var(--narrow-width); --graph-height: var(--narrow-height); }
+  .wires-wide { display: none; }
+  .wires-narrow { display: block; }
+  .vertex { left: var(--n-x); top: var(--n-y); width: var(--n-width); height: var(--n-height); }
+  .map .node { gap: 7px; padding: 5px 7px; font-size: 13px; }
+}
 @media (max-width: 640px) {
-  .plot { margin-block: 4px; padding-block: 8px; }
-  .diagram { min-width: 0; grid-template-columns: repeat(var(--lanes), minmax(0, 1fr)); grid-auto-rows: auto; gap: 0; }
-  .vertex { grid-column: var(--lane); grid-row: var(--col); padding: 5px; }
-  .vertex[data-incoming]::before { left: calc(50% - 4px); top: 0; border: 0; border-inline: 4px solid transparent; border-top: 5px solid var(--muted); }
-  .node { min-height: 46px; gap: 7px; padding: 7px; font-size: 13px; }
-  .rail { grid-column: 1; grid-row: var(--start) / var(--end); justify-self: center; align-self: stretch; margin: 7px 0; border: 0; border-left: 2px solid var(--muted); }
-  .branch-rail { grid-column: 2; margin: 0; border-left: 1px dashed var(--muted); }
-  .bend { grid-column: 1 / 3; grid-row: var(--col); justify-self: center; width: 50%; height: 50%; border: 0; border-right: 1px dashed var(--muted); }
-  .fork-bend { align-self: end; border-top: 1px dashed var(--muted); }
-  .join-bend { align-self: start; border-bottom: 1px dashed var(--muted); }
+  .map .plot { margin-block: 8px; }
+  .map-tools { gap: 6px; }
+  .map .minor { font-size: 11px; }
+}
+@media (forced-colors: active) {
+  .route-edge { stroke: CanvasText; }
+  .arrow-active, .arrow-other { fill: CanvasText; }
+  .state-mark[data-cue] { forced-color-adjust: none; color: ButtonText; }
+  .map .node[aria-pressed="true"], .map .node[aria-current="step"] { border: 3px double Highlight; }
 }
 </style></head><body>
   <header><div class="brand"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgdmlld0JveD0iMCAwIDMyIDMyIj4KICA8dGl0bGU+RmxvdyBBdGxhczwvdGl0bGU+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iMyIgZmlsbD0iIzE0MTQxNCIvPgogIDxnIGZpbGw9IiNmM2YzZWUiPgogICAgPHBhdGggZD0iTTggMjRWMTRsNi02aDZNOCAyNGw2LTZoNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZjNmM2VlIiBzdHJva2Utd2lkdGg9IjQiLz4KICAgIDxwYXRoIGQ9Ik00IDIwaDh2OEg0ek0yMCAxNGg4djhoLTh6Ii8+CiAgICA8cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0yMCA0aDh2OGgtOHpNMjIgNnY0aDRWNnoiLz4KICA8L2c+Cjwvc3ZnPgo=" width="24" height="24" alt="">Flow Atlas</div><h1>Review a change</h1>
-  <p>Read-only walkthrough · Captured 11/28/2026, 7:34:53 PM</p></header>
+  <p>Read-only walkthrough · Captured 11/28/2026, 10:09:51 PM</p></header>
   <nav aria-label="Walkthrough paths" id="paths" class="navigator"><div class="path" data-map="0" id="path-0" hidden><section class="map" id="journey-map-0" aria-label="Flow map">
-    <div class="path-head"><h2>Flow map</h2><span class="minor">Main path · 3 steps</span></div>
-    <div class="plot"><div class="diagram" style="--columns:5;--lanes:2">
-      <span aria-hidden="true" class="rail main-rail" style="--start:1;--end:6"></span>
-      <ol class="lane" role="list" aria-label="Main path steps"><li class="vertex" style="--col:1;--lane:1">
-      <a class="node" title="Starting step" data-jump="" href="#step-0-0" aria-label="Inspect step 1, Draft, Starting step">
-        <span class="state-mark" data-cue="start" aria-hidden="true"></span><span>Draft</span></a></li><li class="vertex" style="--col:2;--lane:1" data-incoming="">
-      <a class="node" title="Intermediate step" data-jump="" href="#step-0-1" aria-label="Inspect step 2, In review, Intermediate step">
-        <span class="state-mark" data-cue="progress" aria-hidden="true"></span><span>In review</span></a></li><li class="vertex" style="--col:5;--lane:1" data-incoming="">
-      <a class="node" title="Verified finish" data-jump="" href="#step-0-2" aria-label="Inspect step 3, Approved, Verified finish">
-        <span class="state-mark" data-cue="finish" aria-hidden="true"></span><span>Approved</span></a></li></ol>
-      <span aria-hidden="true" class="bend fork-bend" style="--col:2"></span>
-        <span aria-hidden="true" class="rail branch-rail" style="--start:3;--end:5"></span>
-        <span aria-hidden="true" class="bend join-bend" style="--col:5"></span>
-        <ol class="lane branch-lane" role="list" aria-label="Request changes steps"><li class="vertex" style="--col:3;--lane:2" data-incoming="">
-      <a class="node" title="Alternate path entry" data-jump="" href="#step-1-2" aria-label="Inspect step 3, Changes requested, Alternate path entry">
-        <span class="state-mark" data-cue="alternate" aria-hidden="true"></span><span>Changes requested</span></a></li><li class="vertex" style="--col:4;--lane:2" data-incoming="">
-      <a class="node" title="Intermediate step" data-jump="" href="#step-1-3" aria-label="Inspect step 4, Back in review, Intermediate step">
-        <span class="state-mark" data-cue="progress" aria-hidden="true"></span><span>Back in review</span></a></li></ol>
-    </div></div>
+    <div class="path-head"><h2>Flow map</h2><div class="map-tools"><span class="minor">Main path · 3 steps</span>
+      <div class="map-zoom" role="group" aria-label="Map zoom"><button type="button" data-map-zoom="out" aria-label="Zoom out">−</button><button type="button" data-map-zoom="fit" aria-label="Fit map to view">Fit</button><button type="button" data-map-zoom="in" aria-label="Zoom in">+</button></div></div></div>
+    <div class="plot" tabindex="0" aria-label="Scrollable flow map"><div class="graph-stage" style="--wide-width:995px;--wide-height:100.5px;--narrow-width:193px;--narrow-height:328px"><div class="diagram">
+      <svg class="wires wires-wide" viewBox="0 0 995 100.5" aria-hidden="true" focusable="false"><defs><marker id="journey-map-0-wide-active" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path class="arrow-active" d="M0,0 L7,3.5 L0,7 L2,3.5 Z"></path></marker><marker id="journey-map-0-wide-other" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path class="arrow-other" d="M0,0 L7,3.5 L0,7 L2,3.5 Z"></path></marker></defs><path class="route-edge edge-active" data-from="0" data-to="1" d="M175,37 Q193,37 202,37 L211,37" marker-end="url(#journey-map-0-wide-active)"></path><path class="route-edge edge-active" data-from="1" data-to="2" d="M378,15.199507389162562 Q396,10.5 446.75,10.5 Q497.5,10.5 548.25,10.5 Q599,10.5 649.75,10.5 Q700.5,10.5 751.25,10.5 Q802,10.5 811,12.849753694581281 L820,15.199507389162562" marker-end="url(#journey-map-0-wide-active)"></path><path class="route-edge edge-other" data-from="1" data-to="3" d="M378,58.80049261083744 Q396,63.5 405,63.5 L414,63.5" marker-end="url(#journey-map-0-wide-other)"></path><path class="route-edge edge-other" data-from="3" data-to="4" d="M581,63.5 Q599,63.5 608,63.5 L617,63.5" marker-end="url(#journey-map-0-wide-other)"></path><path class="route-edge edge-other" data-from="4" data-to="2" d="M784,63.5 Q802,63.5 811,61.15024630541872 L820,58.80049261083744" marker-end="url(#journey-map-0-wide-other)"></path></svg><svg class="wires wires-narrow" viewBox="0 0 193 328" aria-hidden="true" focusable="false"><defs><marker id="journey-map-0-narrow-active" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path class="arrow-active" d="M0,0 L7,3.5 L0,7 L2,3.5 Z"></path></marker><marker id="journey-map-0-narrow-other" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path class="arrow-other" d="M0,0 L7,3.5 L0,7 L2,3.5 Z"></path></marker></defs><path class="route-edge edge-active" data-from="0" data-to="1" d="M75,56 Q75,64.5 75,68.75 L75,73" marker-end="url(#journey-map-0-narrow-active)"></path><path class="route-edge edge-active" data-from="1" data-to="2" d="M43.246153846153845,121 Q32,129.5 32,146.25 Q32,163 32,179.75 Q32,196.5 32,213.25 Q32,230 32,246.75 Q32,263.5 37.62307692307692,267.75 L43.246153846153845,272" marker-end="url(#journey-map-0-narrow-active)"></path><path class="route-edge edge-other" data-from="1" data-to="3" d="M106.75384615384615,121 Q118,129.5 118,133.75 L118,138" marker-end="url(#journey-map-0-narrow-other)"></path><path class="route-edge edge-other" data-from="3" data-to="4" d="M118,188 Q118,196.5 118,200.75 L118,205" marker-end="url(#journey-map-0-narrow-other)"></path><path class="route-edge edge-other" data-from="4" data-to="2" d="M118,255 Q118,263.5 112.37692307692308,267.75 L106.75384615384615,272" marker-end="url(#journey-map-0-narrow-other)"></path></svg><ol class="map-steps" role="list" aria-label="Flow steps"><li class="vertex" style="--x:91.5px;--y:37px;--width:167px;--height:58px;--n-x:75px;--n-y:32px;--n-width:134px;--n-height:48px">
+      <a class="node" title="Starting step" data-jump="" href="#step-0-0" aria-label="Inspect step 1, Draft, Starting step"><span class="state-mark" data-cue="start" aria-hidden="true"></span><span>Draft</span></a></li><li class="vertex" style="--x:294.5px;--y:37px;--width:167px;--height:58px;--n-x:75px;--n-y:97px;--n-width:134px;--n-height:48px">
+      <a class="node" title="Intermediate step" data-jump="" href="#step-0-1" aria-label="Inspect step 2, In review, Intermediate step"><span class="state-mark" data-cue="progress" aria-hidden="true"></span><span>In review</span></a></li><li class="vertex" style="--x:903.5px;--y:37px;--width:167px;--height:58px;--n-x:75px;--n-y:296px;--n-width:134px;--n-height:48px">
+      <a class="node" title="Verified finish" data-jump="" href="#step-0-2" aria-label="Inspect step 3, Approved, Verified finish"><span class="state-mark" data-cue="finish" aria-hidden="true"></span><span>Approved</span></a></li><li class="vertex branch-node" style="--x:497.5px;--y:63.5px;--width:167px;--height:58px;--n-x:118px;--n-y:163px;--n-width:134px;--n-height:50px">
+      <a class="node" title="Alternate path entry" data-jump="" href="#step-1-2" aria-label="Inspect step 3, Changes requested, Alternate path entry"><span class="state-mark" data-cue="alternate" aria-hidden="true"></span><span>Changes requested</span></a></li><li class="vertex branch-node" style="--x:700.5px;--y:63.5px;--width:167px;--height:58px;--n-x:118px;--n-y:230px;--n-width:134px;--n-height:50px">
+      <a class="node" title="Intermediate step" data-jump="" href="#step-1-3" aria-label="Inspect step 4, Back in review, Intermediate step"><span class="state-mark" data-cue="progress" aria-hidden="true"></span><span>Back in review</span></a></li></ol>
+    </div></div></div>
     <div class="fork-options"><span class="minor">Alternate path</span><a class="fork-choice" data-jump="" href="#step-1-2"><span aria-hidden="true">↳</span> Request changes</a>
       </div>
     <p class="route-note">Branches at In review · Rejoins at Approved</p>
   </section></div><div class="path" data-map="1" id="path-1"><section class="map" id="journey-map-1" aria-label="Flow map">
-    <div class="path-head"><h2>Flow map</h2><span class="minor">Main path · 3 steps</span></div>
-    <div class="plot"><div class="diagram" style="--columns:5;--lanes:2">
-      <span aria-hidden="true" class="rail main-rail" style="--start:1;--end:6"></span>
-      <ol class="lane" role="list" aria-label="Main path steps"><li class="vertex" style="--col:1;--lane:1">
-      <a class="node" title="Starting step" data-jump="" href="#step-1-0" aria-label="Inspect step 1, Draft, Starting step">
-        <span class="state-mark" data-cue="start" aria-hidden="true"></span><span>Draft</span></a></li><li class="vertex" style="--col:2;--lane:1" data-incoming="">
-      <a class="node" title="Intermediate step" data-jump="" href="#step-1-1" aria-label="Inspect step 2, In review, Intermediate step">
-        <span class="state-mark" data-cue="progress" aria-hidden="true"></span><span>In review</span></a></li><li class="vertex" style="--col:5;--lane:1" data-incoming="">
-      <a class="node" title="Verified finish" data-jump="" href="#step-1-4" aria-label="Inspect step 5, Approved, Verified finish">
-        <span class="state-mark" data-cue="finish" aria-hidden="true"></span><span>Approved</span></a></li></ol>
-      <span aria-hidden="true" class="bend fork-bend" style="--col:2"></span>
-        <span aria-hidden="true" class="rail branch-rail" style="--start:3;--end:5"></span>
-        <span aria-hidden="true" class="bend join-bend" style="--col:5"></span>
-        <ol class="lane branch-lane" role="list" aria-label="Request changes steps"><li class="vertex" style="--col:3;--lane:2" data-incoming="">
-      <a class="node" title="Alternate path entry" data-jump="" href="#step-1-2" aria-label="Inspect step 3, Changes requested, Alternate path entry">
-        <span class="state-mark" data-cue="alternate" aria-hidden="true"></span><span>Changes requested</span></a></li><li class="vertex" style="--col:4;--lane:2" data-incoming="">
-      <a class="node" title="Intermediate step" data-jump="" href="#step-1-3" aria-label="Inspect step 4, Back in review, Intermediate step">
-        <span class="state-mark" data-cue="progress" aria-hidden="true"></span><span>Back in review</span></a></li></ol>
-    </div></div>
+    <div class="path-head"><h2>Flow map</h2><div class="map-tools"><span class="minor">Main path · 3 steps</span>
+      <div class="map-zoom" role="group" aria-label="Map zoom"><button type="button" data-map-zoom="out" aria-label="Zoom out">−</button><button type="button" data-map-zoom="fit" aria-label="Fit map to view">Fit</button><button type="button" data-map-zoom="in" aria-label="Zoom in">+</button></div></div></div>
+    <div class="plot" tabindex="0" aria-label="Scrollable flow map"><div class="graph-stage" style="--wide-width:995px;--wide-height:100.5px;--narrow-width:193px;--narrow-height:328px"><div class="diagram">
+      <svg class="wires wires-wide" viewBox="0 0 995 100.5" aria-hidden="true" focusable="false"><defs><marker id="journey-map-1-wide-active" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path class="arrow-active" d="M0,0 L7,3.5 L0,7 L2,3.5 Z"></path></marker><marker id="journey-map-1-wide-other" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path class="arrow-other" d="M0,0 L7,3.5 L0,7 L2,3.5 Z"></path></marker></defs><path class="route-edge edge-active" data-from="0" data-to="1" d="M175,37 Q193,37 202,37 L211,37" marker-end="url(#journey-map-1-wide-active)"></path><path class="route-edge edge-other" data-from="1" data-to="2" d="M378,15.199507389162562 Q396,10.5 446.75,10.5 Q497.5,10.5 548.25,10.5 Q599,10.5 649.75,10.5 Q700.5,10.5 751.25,10.5 Q802,10.5 811,12.849753694581281 L820,15.199507389162562" marker-end="url(#journey-map-1-wide-other)"></path><path class="route-edge edge-active" data-from="1" data-to="3" d="M378,58.80049261083744 Q396,63.5 405,63.5 L414,63.5" marker-end="url(#journey-map-1-wide-active)"></path><path class="route-edge edge-active" data-from="3" data-to="4" d="M581,63.5 Q599,63.5 608,63.5 L617,63.5" marker-end="url(#journey-map-1-wide-active)"></path><path class="route-edge edge-active" data-from="4" data-to="2" d="M784,63.5 Q802,63.5 811,61.15024630541872 L820,58.80049261083744" marker-end="url(#journey-map-1-wide-active)"></path></svg><svg class="wires wires-narrow" viewBox="0 0 193 328" aria-hidden="true" focusable="false"><defs><marker id="journey-map-1-narrow-active" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path class="arrow-active" d="M0,0 L7,3.5 L0,7 L2,3.5 Z"></path></marker><marker id="journey-map-1-narrow-other" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path class="arrow-other" d="M0,0 L7,3.5 L0,7 L2,3.5 Z"></path></marker></defs><path class="route-edge edge-active" data-from="0" data-to="1" d="M75,56 Q75,64.5 75,68.75 L75,73" marker-end="url(#journey-map-1-narrow-active)"></path><path class="route-edge edge-other" data-from="1" data-to="2" d="M43.246153846153845,121 Q32,129.5 32,146.25 Q32,163 32,179.75 Q32,196.5 32,213.25 Q32,230 32,246.75 Q32,263.5 37.62307692307692,267.75 L43.246153846153845,272" marker-end="url(#journey-map-1-narrow-other)"></path><path class="route-edge edge-active" data-from="1" data-to="3" d="M106.75384615384615,121 Q118,129.5 118,133.75 L118,138" marker-end="url(#journey-map-1-narrow-active)"></path><path class="route-edge edge-active" data-from="3" data-to="4" d="M118,188 Q118,196.5 118,200.75 L118,205" marker-end="url(#journey-map-1-narrow-active)"></path><path class="route-edge edge-active" data-from="4" data-to="2" d="M118,255 Q118,263.5 112.37692307692308,267.75 L106.75384615384615,272" marker-end="url(#journey-map-1-narrow-active)"></path></svg><ol class="map-steps" role="list" aria-label="Flow steps"><li class="vertex" style="--x:91.5px;--y:37px;--width:167px;--height:58px;--n-x:75px;--n-y:32px;--n-width:134px;--n-height:48px">
+      <a class="node" title="Starting step" data-jump="" href="#step-1-0" aria-label="Inspect step 1, Draft, Starting step"><span class="state-mark" data-cue="start" aria-hidden="true"></span><span>Draft</span></a></li><li class="vertex" style="--x:294.5px;--y:37px;--width:167px;--height:58px;--n-x:75px;--n-y:97px;--n-width:134px;--n-height:48px">
+      <a class="node" title="Intermediate step" data-jump="" href="#step-1-1" aria-label="Inspect step 2, In review, Intermediate step"><span class="state-mark" data-cue="progress" aria-hidden="true"></span><span>In review</span></a></li><li class="vertex" style="--x:903.5px;--y:37px;--width:167px;--height:58px;--n-x:75px;--n-y:296px;--n-width:134px;--n-height:48px">
+      <a class="node" title="Verified finish" data-jump="" href="#step-1-4" aria-label="Inspect step 5, Approved, Verified finish"><span class="state-mark" data-cue="finish" aria-hidden="true"></span><span>Approved</span></a></li><li class="vertex branch-node" style="--x:497.5px;--y:63.5px;--width:167px;--height:58px;--n-x:118px;--n-y:163px;--n-width:134px;--n-height:50px">
+      <a class="node" title="Alternate path entry" data-jump="" href="#step-1-2" aria-label="Inspect step 3, Changes requested, Alternate path entry"><span class="state-mark" data-cue="alternate" aria-hidden="true"></span><span>Changes requested</span></a></li><li class="vertex branch-node" style="--x:700.5px;--y:63.5px;--width:167px;--height:58px;--n-x:118px;--n-y:230px;--n-width:134px;--n-height:50px">
+      <a class="node" title="Intermediate step" data-jump="" href="#step-1-3" aria-label="Inspect step 4, Back in review, Intermediate step"><span class="state-mark" data-cue="progress" aria-hidden="true"></span><span>Back in review</span></a></li></ol>
+    </div></div></div>
     <div class="fork-options"><span class="minor">Alternate path</span><a class="fork-choice" data-jump="" href="#step-1-2" aria-current="true"><span aria-hidden="true">↳</span> Request changes</a>
       <a class="text-button" data-jump="" href="#step-0-1">Back to main path</a></div>
     <p class="route-note">Branches at In review · Rejoins at Approved</p>
@@ -180,11 +238,13 @@ dl,ul{font-size:13px;margin-top:10px}li{margin:3px 0}.moves,.captures{display:fl
       <dl><div><dt>Status</dt><dd>Approved</dd></div></dl>
       <ul><li>Matched · Status. Expected Approved. Observed Approved.</li></ul>
     </details><nav class="moves" aria-label="Step through Request changes">
-      <a data-jump href="#step-1-3">← Previous state</a></nav></section></main><script>(function snapshotReader() {
+      <a data-jump href="#step-1-3">← Previous state</a></nav></section></main><script>(function snapshotReader(mountMap) {
   const sections = [...document.querySelectorAll('[data-step]')];
   if (!sections.length) return;
   const play = document.querySelector('#play');
   const links = [...document.querySelectorAll('[data-jump].node, .moves [data-jump]')];
+  const maps = [...document.querySelectorAll('[data-map]')];
+  const graphs = new Map();
   let active, timer;
   function stop() {
     clearTimeout(timer); timer = undefined;
@@ -197,7 +257,13 @@ dl,ul{font-size:13px;margin-top:10px}li{margin:3px 0}.moves,.captures{display:fl
       if (link.hash === '#' + active.id) link.setAttribute('aria-current', 'step');
       else link.removeAttribute('aria-current');
     }
-    for (const map of document.querySelectorAll('[data-map]')) map.hidden = map.dataset.map !== active.dataset.path;
+    for (const map of maps) {
+      map.hidden = map.dataset.map !== active.dataset.path;
+      if (!map.hidden) {
+        if (!graphs.has(map)) graphs.set(map, mountMap(map.querySelector('.map')));
+        graphs.get(map).reveal();
+      }
+    }
     if (focus) active.querySelector('h2').focus({preventScroll:true});
   }
   function go(id, focus) {
@@ -207,11 +273,24 @@ dl,ul{font-size:13px;margin-top:10px}li{margin:3px 0}.moves,.captures{display:fl
   window.addEventListener('hashchange', () => {
     stop();
     const id = location.hash.slice(1);
-    if (!id || sections.some(section => section.id === id)) show(id, true);
+    if (id !== active?.id && (!id || sections.some(section => section.id === id))) show(id, true);
   });
   for (const link of document.querySelectorAll('[data-jump]')) link.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault(); stop(); go(link.hash.slice(1), true);
+  });
+  document.addEventListener('keydown', event => {
+    const node = event.target.closest('.node[data-jump]');
+    if (!node || !['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const current = document.getElementById(node.hash.slice(1));
+    const track = sections.filter(s => s.dataset.path === current.dataset.path);
+    const delta = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
+    const next = track[track.indexOf(current) + delta];
+    if (next) {
+      stop(); go(next.id, false);
+      document.querySelector('[data-map]:not([hidden]) .node[aria-current=step]')?.focus({preventScroll:true});
+    }
   });
   play.hidden = false;
   play.onclick = () => {
@@ -227,4 +306,45 @@ dl,ul{font-size:13px;margin-top:10px}li{margin:3px 0}.moves,.captures{display:fl
     next();
   };
   show(location.hash.slice(1), false);
-})();</script></body></html>
+})(function mountFlowMap(map) {
+  const plot = map.querySelector('.plot'), stage = map.querySelector('.graph-stage');
+  const zoomOut = map.querySelector('[data-map-zoom="out"]');
+  const zoomIn = map.querySelector('[data-map-zoom="in"]');
+  let factor = 1, fitted = false, fitFactor = 1, minimum = .75;
+  function size() {
+    if (!plot.clientWidth) return;
+    const style = getComputedStyle(stage);
+    const width = parseFloat(style.getPropertyValue('--graph-width'));
+    const height = parseFloat(style.getPropertyValue('--graph-height'));
+    const availableWidth = (plot.clientWidth - 2) / width;
+    const availableHeight = (parseFloat(getComputedStyle(plot).maxHeight) - 12) / height;
+    const initial = Math.min(1.15, Math.max(.85, availableWidth));
+    fitFactor = Math.min(initial, availableWidth, availableHeight) / initial;
+    minimum = Math.min(.75, fitFactor);
+    if (fitted) factor = fitFactor;
+    stage.style.setProperty('--map-scale', initial * factor);
+    zoomOut.disabled = factor <= minimum;
+    zoomIn.disabled = factor >= 2;
+  }
+  function reveal() {
+    const selected = map.querySelector('.node[aria-pressed=true], .node[aria-current=step]');
+    if (!selected || !plot.clientWidth) return;
+    const node = selected.getBoundingClientRect(), area = plot.getBoundingClientRect();
+    if (node.left < area.left || node.right > area.right) plot.scrollLeft += (node.left + node.right - area.left - area.right) / 2;
+    if (node.top < area.top || node.bottom > area.bottom) plot.scrollTop += (node.top + node.bottom - area.top - area.bottom) / 2;
+  }
+  function zoom(event) {
+    const action = event.target.closest('[data-map-zoom]')?.dataset.mapZoom;
+    if (!action) return;
+    fitted = action === 'fit';
+    if (!fitted) factor = Math.max(minimum, Math.min(2, factor + (action === 'in' ? .25 : -.25)));
+    size();
+    if (fitted) plot.scrollTo(0, 0);
+    else reveal();
+  }
+  map.addEventListener('click', zoom);
+  const observer = new ResizeObserver(() => { size(); reveal(); });
+  observer.observe(plot);
+  size();
+  return {reveal, dispose() { observer.disconnect(); map.removeEventListener('click', zoom); }};
+});</script></body></html>

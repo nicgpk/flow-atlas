@@ -2,11 +2,11 @@
 
 ## Read the map
 
-The solid line is the main path. A dashed line shows the selected alternate, including the point where it leaves the main path and any shared ending. Select a step on either line to inspect its trigger, screenshot and observed values. **Play walkthrough** moves the selection through the active path. On a phone, the same map runs from top to bottom. [Open the local map](http://127.0.0.1:4328/)
+Solid arrows trace the selected path. Dashed arrows show the other route through a fork or join. Select a step to inspect its trigger, screenshot and observed values. The arrow keys move between steps, **Fit** brings the whole route into view and **Play walkthrough** replays it. On a phone, the same map runs from top to bottom. [Open the local map](http://127.0.0.1:4328/)
 
 A slate ring marks the start, blue dots mark intermediate steps, an amber diamond marks the first distinct step of an alternate path and a sage square marks a verified finish. A failed check shows **Needs review** with an open rose diamond. A dashed ring means **Unverified**.
 
-The experimental Dagre preview highlights the selected route and lays out branches automatically. Choose **SVG-Edit · Wrong save action** to inspect what happened when a replacement was saved during the cancel path. [Open the local graph preview](http://127.0.0.1:4328/examples/graph-preview.html)
+In the production examples, choose **Discard an edit** under **SVG-Edit · Wrong save action** to inspect a captured mismatch. [Open the production examples](http://127.0.0.1:4328/examples/graph-preview.html)
 
 ## Describe one flow
 

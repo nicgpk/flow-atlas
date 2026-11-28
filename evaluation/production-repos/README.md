@@ -44,11 +44,11 @@ node evaluation/production-repos/exports.mjs .flow-atlas/eval/consumer/node_modu
 
 Restart the fixture server with `--queue 5` and repeat the first command with a fresh output directory for the smaller-queue comparison. Each app's JSON file in this folder is also a standalone Flow Atlas configuration.
 
-## Graph preview
+## Explore the captures
 
-Dagre computes desktop and phone layouts at build time. The HTML contains the routed edges, keyboard-operable states, per-path checks and captured screenshots. The reader opens offline. The two SVG-Edit captures show our test drawing, and TiddlyWiki shows our test note. [Dagre](https://github.com/dagrejs/dagre)
+The examples open in the standard Flow Atlas viewer. The single HTML file includes its theme, Dagre layout engine, checks and screenshots for offline review. The two SVG-Edit captures show our test drawing, and TiddlyWiki shows our test note. [Download the production examples](../../public/examples/graph-preview.html?raw=true) · [Dagre](https://github.com/dagrejs/dagre)
 
 ```sh
-npm install --prefix .flow-atlas/eval/layout @dagrejs/dagre@3.1.4
-node evaluation/production-repos/graph/generate.mjs .flow-atlas/eval/layout/node_modules/@dagrejs/dagre/dist/dagre.esm.js public/examples/graph-preview.html .flow-atlas/eval/wide/projects/svgedit .flow-atlas/eval/wide/projects/tiddlywiki .flow-atlas/eval/controls/bad-layer
+npm install --prefix .flow-atlas/eval/layout esbuild@0.28.2
+node evaluation/production-repos/graph/generate.mjs .flow-atlas/eval/layout public/examples/graph-preview.html .flow-atlas/eval/wide/projects/svgedit .flow-atlas/eval/wide/projects/tiddlywiki .flow-atlas/eval/controls/bad-layer
 ```

@@ -2,12 +2,16 @@ import { openRecorder } from './recorder.js';
 const $ = selector => document.querySelector(selector);
 import { escape, safeImage, mapView, focusFrame, primaryPath, mainOrigin, keyChange, changeStrip, checkLabel } from './walkthrough.js';
 import { openShare } from './snapshot.js';
+import { mountFlowMap } from './graph-controls.js';
 const formatTime = value => value ? new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+const saved = JSON.parse(document.querySelector('#saved-captures')?.textContent || 'null');
+const assetURL = path => saved?.assets[path] || path;
 let report, example, controlsFlow, loaded = false, startingCapture = false;
 let status = {}, playing = false, timer, toastTimer;
+let mappedFlow, mappedPath, graph;
 
 function selected() {
-  const q = new URLSearchParams(location.search);
+  const q = new URLSearchParams(saved ? location.hash.slice(1) : location.search);
   const landing = !['flow','case','step','view'].some(key => q.has(key));
   const flow = report?.flows.find(f => f.id === (landing ? status.featured?.flow : q.get('flow'))) || report?.flows[0];
   const scenario = flow?.scenarios.find(s => s.id === (landing ? status.featured?.path : q.get('case'))) || (flow && primaryPath(flow));
@@ -20,7 +24,7 @@ function route(flow, scenario, step, view = 'map') {
   if (scenario) query.set('case', scenario);
   if (step) query.set('step', step);
   if (view !== 'map') query.set('view', view);
-  return '?' + query;
+  return (saved ? '#' : '?') + query;
 }
 function navigate(href, replace = false) {
   if (!replace) stopReplay();
@@ -76,7 +80,7 @@ function imageButton(src, title, alt, current = false) {
   if (!safeImage(src)) return '<p class="notice">No screenshot captured for this state.</p>';
   const action = current ? 'data-zoom' : `data-image="${src}" data-image-title="${escape(title)}"`;
   return `<button class="shot" ${action} aria-label="${current ? 'Enlarge captured screen' : 'Enlarge ' + escape(title)}">
-    <img src="${src}" alt="${escape(alt)}"><span class="enlarge" aria-hidden="true">[+]</span></button>`;
+    <img src="${escape(assetURL(src))}" alt="${escape(alt)}"><span class="enlarge" aria-hidden="true">[+]</span></button>`;
 }
 
 function evidenceView(scenario, frame) {
@@ -159,17 +163,25 @@ function render() {
   const review = $('#review');
   const active = document.activeElement;
   const attr = review.contains(active) && active.getAttributeNames().find(name =>
-    ['id', 'data-frame', 'data-case', 'data-view', 'data-move', 'data-zoom', 'data-image'].includes(name));
+    ['id', 'data-frame', 'data-case', 'data-view', 'data-move', 'data-zoom', 'data-image', 'data-map-zoom'].includes(name));
   const focusTarget = attr && '[' + attr + '="' + CSS.escape(active.getAttribute(attr)) + '"]' + (active.dataset.track ? '[data-track="' + CSS.escape(active.dataset.track) + '"]' : '');
-  const offsets = [...review.querySelectorAll('.plot')].map(plot => plot.scrollLeft);
   const changes = report.changes.filter(change => change.flow === flow.id);
   const inspected = $('.inspection')?.open;
   $('#map-panel').hidden = view !== 'map';
   if (view === 'map') {
     $('#app').innerHTML = evidenceView(scenario, frame);
     $('.inspection').open = Boolean(inspected);
-    $('#paths').innerHTML = mapView(flow, scenario, frame);
-    revealSelectedNode(offsets);
+    if (flow !== mappedFlow || scenario !== mappedPath) {
+      graph?.dispose();
+      $('#paths').innerHTML = mapView(flow, scenario, frame);
+      graph = mountFlowMap($('#journey-map'));
+      mappedFlow = flow; mappedPath = scenario;
+    } else {
+      for (const node of $('#paths').querySelectorAll('.node')) {
+        node.setAttribute('aria-pressed', String(node.dataset.track === scenario.id && node.dataset.frame === frame.id));
+      }
+    }
+    graph.reveal();
   } else {
     $('#app').innerHTML = `<header class="review-head"><h2 class="section-heading">Capture comparison</h2>
       <button class="text-button" data-view="map">Back to walkthrough</button></header>` +
@@ -180,19 +192,11 @@ function render() {
     (target && !target.disabled ? target : $('#state-evidence') || review).focus({ preventScroll: true });
   }
 }
-function revealSelectedNode(offsets = []) {
-  for (const [index, plot] of document.querySelectorAll('#paths .plot').entries()) {
-    if (offsets[index] !== undefined) plot.scrollLeft = offsets[index];
-    const node = plot.querySelector('.node[aria-pressed="true"]')?.getBoundingClientRect();
-    const bounds = plot.getBoundingClientRect();
-    if (node && (node.right > bounds.right || node.left < bounds.left)) plot.scrollLeft += node.left - bounds.left - 4;
-  }
-}
 
 function zoom(src, title) {
   if (!safeImage(src)) return;
   if (playing) { stopReplay(); render(); }
-  $('#large-image').src = src; $('#large-image').alt = title; $('#dialog-title').textContent = title;
+  $('#large-image').src = assetURL(src); $('#large-image').alt = title; $('#dialog-title').textContent = title;
   $('#lightbox').showModal(); $('#close-dialog').focus();
 }
 function selectScenario(id) {
@@ -233,12 +237,24 @@ $('#review').addEventListener('click', event => {
   if (data.image) zoom(data.image, data.imageTitle);
 });
 window.addEventListener('popstate', () => { stopReplay(); render(); });
+$('#paths').addEventListener('keydown', event => {
+  const node = event.target.closest('.node');
+  if (!node || !['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(event.key)) return;
+  event.preventDefault();
+  const { flow } = selected();
+  const track = flow.scenarios.find(p => p.id === node.dataset.track);
+  const delta = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
+  const next = track.frames[track.frames.findIndex(f => f.id === node.dataset.frame) + delta];
+  if (!next) return;
+  navigate(route(flow.id, track.id, next.id));
+  $('#paths .node[aria-pressed=true]').focus({preventScroll:true});
+});
 $('#close-dialog').onclick = () => $('#lightbox').close();
 $('#lightbox').addEventListener('click', event => { if (event.target === $('#lightbox')) $('#lightbox').close(); });
 $('#share').onclick = () => {
   if (playing) { stopReplay(); render(); }
   const selection = selected();
-  openShare({ ...selection, example, changes: report.changes.filter(item => item.flow === selection.flow.id),
+  openShare({ ...selection, example, assetURL, changes: report.changes.filter(item => item.flow === selection.flow.id),
     previous: 'previous' in selection.flow ? selection.flow.previous : report.previous,
     href: new URL(route(selection.flow.id, selection.scenario.id, selection.frame.id, selection.view), location.href).href });
 };
@@ -260,12 +276,13 @@ function showStatus(data) {
   $('#capture').disabled = startingCapture || data.running || !data.connected;
   $('#capture').textContent = data.running ? 'Rechecking…' : 'Recheck live app';
   const bar = $('#progress');
-  bar.hidden = !(data.running || data.error || !data.connected);
+  bar.hidden = Boolean(saved) || !(data.running || data.error || !data.connected);
   const message = data.error || (data.running ? 'Capturing · ' + (data.progress || 'Opening browser') : !data.connected ? 'Viewing saved evidence. Connect a project to capture again.' : '');
   if (bar.textContent !== message) bar.textContent = message;
 }
 async function load() {
-  const [data, current] = await Promise.all([fetch('/api/report').then(r=>r.json()), fetch('/api/status').then(r=>r.json())]);
+  const [data, current] = saved ? [saved.report, saved.status] :
+    await Promise.all([fetch('/api/report').then(r=>r.json()), fetch('/api/status').then(r=>r.json())]);
   stopReplay();
   report = data;
   if (current.demo && !example) {
@@ -275,7 +292,7 @@ async function load() {
   loaded = true;
   const groups = (report?.flows || []).map(flow => {
     const group = document.createElement('optgroup');
-    group.label = flow.title;
+    group.label = saved && flow.product ? flow.product + ' · ' + flow.title : flow.title;
     for (const scenario of flow.scenarios) {
       group.append(new Option(scenario.title, route(flow.id, scenario.id, focusFrame(scenario)?.id)));
     }
@@ -298,4 +315,4 @@ async function poll() {
 try {
   await load();
 } catch { $('#app').innerHTML = '<p class="notice">Waiting for the local capture server…</p>'; }
-poll();
+if (!saved) poll();

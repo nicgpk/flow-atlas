@@ -2,7 +2,7 @@
 
 ## Style Prompt
 
-Keep the complete review flow visible for nine seconds. The solid upper line leads from Draft through In review to Approved. A dashed lower line branches at review and rejoins at approval. Move the active checkpoint through the recorded alternate path.
+Keep the complete review flow visible for nine seconds. Solid arrows follow the selected revision route. A dashed arrow shows the direct route from review to approval. Use the desktop Dagre layout from the starter capture and move the active checkpoint through the recorded alternate path.
 
 ## Colors
 

@@ -40,13 +40,19 @@ test('the map draws a shortcut and only joins verified common endings', () => {
   const direct = { id:'direct', title:'Skip review', frames:[steps[0],steps[2]] };
   const flow = { scenarios:[main,direct] };
   const shortcut = mapView(flow,direct,steps[0]);
-  assert.match(shortcut,/fork-bend/);
-  assert.match(shortcut,/join-bend/);
+  assert.match(shortcut,/edge-active" data-from="0" data-to="2"/);
+  assert.match(shortcut,/edge-other" data-from="1" data-to="2"/);
   assert.match(shortcut,/Rejoins at done/);
   direct.frames[1] = { ...steps[2], status:'unverified' };
   const unfinished = mapView(flow,direct,direct.frames[1]);
   assert.doesNotMatch(unfinished,/Rejoins at done/);
   assert.match(unfinished,/done, Unverified/);
+  direct.frames[1] = { ...steps[2], facts: { Result: 'A different result' } };
+  assert.match(mapView(flow, direct, direct.frames[1]), /Rejoins at done/);
+  direct.frames[1].checks = [{ label: 'Result', expected: 'A different result', passed: true }];
+  const distinct = mapView(flow,direct,direct.frames[1]);
+  assert.doesNotMatch(distinct,/Rejoins at done/);
+  assert.match(distinct,/edge-active" data-from="0" data-to="3"/);
 });
 
 test('state markers follow the path and give failed or unverified checks priority', () => {

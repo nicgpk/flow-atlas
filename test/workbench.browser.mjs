@@ -73,6 +73,16 @@ test('record, replay and detect a real behavior change in an isolated portfolio 
     assert.ok(await page.getByRole('region', {name:'Flow map'}).isVisible());
     assert.equal(await page.locator('.node[aria-pressed=true]').getAttribute('data-frame'),'edited');
     assert.match(await page.locator('.change-strip').innerText(), /Confirm activation[\s\S]*Review & go live/);
+    const mapScale = () => page.locator('.graph-stage').evaluate(el => Number(el.style.getPropertyValue('--map-scale')));
+    const initialScale = await mapScale();
+    await page.getByRole('button', {name:'Zoom in'}).click();
+    const enlarged = await mapScale();
+    assert.ok(enlarged > initialScale);
+    await page.locator('.node[aria-pressed=true]').press('ArrowRight');
+    assert.equal(await page.locator('.node[aria-pressed=true]').getAttribute('data-frame'), 'rechecked');
+    assert.equal(await mapScale(), enlarged);
+    await page.locator('.node[aria-pressed=true]').press('ArrowLeft');
+    await page.getByRole('button', {name:'Fit map to view'}).click();
     await page.setViewportSize({width:390,height:844});
     const proof = await page.locator('#state-evidence .shot').boundingBox(), map = await page.locator('#journey-map').boundingBox();
     assert.ok(map.y < 250 && map.y + map.height <= proof.y, 'lead with the open flow map on mobile');
@@ -102,6 +112,9 @@ test('record, replay and detect a real behavior change in an isolated portfolio 
     assert.equal(await recipient.locator('.brand img').getAttribute('src'),embeddedMark);
     const current = recipient.locator('[data-step]:visible');
     assert.equal(await current.count(),1);
+    await recipient.getByRole('button', {name:'Fit map to view'}).click();
+    assert.ok(await recipient.locator('[data-map]:visible .wires-narrow').isVisible());
+    assert.ok(await recipient.locator('[data-map]:visible .edge-active').count());
     assert.match(await current.locator('h2').innerText(),/Updated terms/);
     await recipient.getByRole('link',{name:'Previous state',exact:false}).click();
     assert.match(await current.locator('h2').innerText(),/Review required again/);
