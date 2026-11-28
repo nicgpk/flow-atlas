@@ -34,6 +34,19 @@ export function changeStrip(change) {
   return `<div class="change-strip"><span>${escape(change.name)}</span><div><s aria-label="Before">${escape(change.from || 'Empty')}</s><span aria-hidden="true">→</span><strong aria-label="After">${escape(change.to || 'Empty')}</strong></div></div>`;
 }
 
+const cueLabels = {
+  start: 'Starting step', progress: 'Intermediate step', alternate: 'Alternate path entry',
+  finish: 'Verified finish', mismatch: 'Needs review', unverified: 'Unverified'
+};
+
+function stateCue(status, index, length, entersBranch) {
+  if (status === 'mismatch') return 'mismatch';
+  if (status !== 'verified') return 'unverified';
+  if (index === length - 1) return 'finish';
+  if (entersBranch) return 'alternate';
+  return index === 0 ? 'start' : 'progress';
+}
+
 export function mapView(flow, path, frame) {
   const main = primaryPath(flow);
   const alternatives = flow.scenarios.filter(item => item !== main);
@@ -55,11 +68,12 @@ export function mapView(flow, path, frame) {
   const node = (state, track, index, col, lane) => {
     const selected = track === path && state.id === frame.id;
     const title = escape(state.title);
-    const status = track.frames[index].status;
-    const note = status === 'mismatch' ? 'Needs review' : status === 'unverified' ? 'Unverified' : '';
+    const cue = stateCue(track.frames[index].status, index, track.frames.length, lane === 2 && index === prefix);
+    const label = cueLabels[cue];
+    const note = cue === 'mismatch' || cue === 'unverified' ? label : '';
     return `<li class="vertex" style="--col:${col + 1};--lane:${lane}"${index > 0 ? ' data-incoming' : ''}>
-      <button class="node" type="button" data-frame="${escape(state.id)}" data-track="${escape(track.id)}" aria-pressed="${selected}" aria-label="Inspect step ${index + 1}, ${title}${note ? ', ' + note : ''}">
-        ${title}${note ? `<small>${note}</small>` : ''}</button></li>`;
+      <button class="node" type="button" data-frame="${escape(state.id)}" data-track="${escape(track.id)}" aria-pressed="${selected}" title="${label}" aria-label="Inspect step ${index + 1}, ${title}, ${label}">
+        <span class="state-mark" data-cue="${cue}" aria-hidden="true"></span><span>${title}${note ? `<small>${note}</small>` : ''}</span></button></li>`;
   };
   const mainNodes = main.frames.map((state, i) => {
     const inBranch = path !== main && (i < prefix || i >= main.frames.length - suffix);
@@ -77,7 +91,7 @@ export function mapView(flow, path, frame) {
       ${hasBranchRail ? `${origin ? edge('fork-bend', start - 1) : ''}
         <span aria-hidden="true" class="rail branch-rail" style="--start:${start + 1};--end:${(suffix ? join : branchEnd) + 1}"></span>
         ${suffix ? edge('join-bend', join) : ''}
-        <ol class="lane" role="list" aria-label="${escape(branch.title)} steps">${branchNodes}</ol>` : ''}
+        <ol class="lane branch-lane" role="list" aria-label="${escape(branch.title)} steps">${branchNodes}</ol>` : ''}
     </div></div>
     ${alternatives.length ? `<div class="fork-options"><span class="minor">${alternatives.length === 1 ? 'Alternate path' : 'Alternate paths'}</span>${alternatives.map(item =>
       `<button class="fork-choice" type="button" data-case="${escape(item.id)}" aria-pressed="${item === path}"><span aria-hidden="true">↳</span> ${escape(item.title)}</button>`).join('')}

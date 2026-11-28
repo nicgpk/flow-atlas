@@ -24,15 +24,25 @@ dl,ul{font-size:13px;margin-top:10px}li{margin:3px 0}.moves,.captures{display:fl
 .map h2 { margin: 0; font: inherit; font-size: 17px; font-weight: 500; line-height: 1.35; }
 .map .minor, .route-note { color: var(--muted); font-size: 12px; }
 .plot { overflow-x: auto; padding: 12px 2px; margin: 8px -2px; scrollbar-width: thin; }
-.diagram { --lane-gap: 24px; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-auto-rows: 1fr; row-gap: var(--lane-gap); min-width: calc(var(--columns) * 125px); }
+.diagram { --lane-gap: 24px; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-auto-rows: 1fr; row-gap: var(--lane-gap); min-width: calc(var(--columns) * 135px); }
 .lane { display: contents; list-style: none; }
 .vertex { position: relative; grid-column: var(--col); grid-row: var(--lane); z-index: 1; display: flex; min-width: 0; margin: 0; padding: 0 9px; }
 .vertex[data-incoming]::before { content: ""; position: absolute; left: 4px; top: calc(50% - 4px); border-block: 4px solid transparent; border-left: 5px solid var(--muted); }
-.node { display: flex; align-items: center; width: 100%; min-height: 66px; padding: 9px 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; font-size: 16px; line-height: 1.3; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
-.lane:last-child:not(:first-of-type) .node { border-style: dashed; }
-.node:has(small) { flex-direction: column; align-items: flex-start; justify-content: center; }
-.node small { font-size: 11px; }
+.node { display: grid; grid-template-columns: 8px minmax(0,1fr); align-items: center; gap: 9px; width: 100%; min-height: 66px; padding: 9px 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; font-size: clamp(14px, 1.5vw, 16px); line-height: 1.3; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
+.branch-lane .node { border-style: dashed; }
+.node small { display: block; font-size: 11px; }
+.state-mark { box-sizing: border-box; width: 8px; height: 8px; border: 1.5px solid currentColor; border-radius: 50%; color: #7188a4; background: currentColor; }
+.state-mark[data-cue="start"], .state-mark[data-cue="unverified"] { color: #82878e; background: transparent; }
+.state-mark[data-cue="unverified"] { border-style: dashed; }
+.state-mark[data-cue="alternate"], .state-mark[data-cue="mismatch"] { color: #a17d48; border-radius: 0; transform: rotate(45deg) scale(.85); }
+.state-mark[data-cue="mismatch"] { color: #ad7477; background: transparent; }
+.state-mark[data-cue="finish"] { color: #6f8c78; border-radius: 1px; }
 .node[aria-pressed="true"], .node[aria-current="step"] { color: var(--base); background: var(--ink); border-color: var(--ink); border-style: solid; }
+.node:focus-visible { outline: 2px dashed var(--ink); outline-offset: 2px; }
+@media (forced-colors: active) {
+  .state-mark[data-cue] { forced-color-adjust: none; color: ButtonText; }
+  .node[aria-pressed="true"], .node[aria-current="step"] { border: 3px double Highlight; }
+}
 .rail { grid-column: var(--start) / var(--end); align-self: center; border-top: 2px solid var(--muted); }
 .main-rail { grid-row: 1; margin-inline: 12px; }
 .branch-rail { grid-row: 2; border-top: 1px dashed var(--muted); }
@@ -49,7 +59,7 @@ dl,ul{font-size:13px;margin-top:10px}li{margin:3px 0}.moves,.captures{display:fl
   .diagram { min-width: 0; grid-template-columns: repeat(var(--lanes), minmax(0, 1fr)); grid-auto-rows: auto; gap: 0; }
   .vertex { grid-column: var(--lane); grid-row: var(--col); padding: 5px; }
   .vertex[data-incoming]::before { left: calc(50% - 4px); top: 0; border: 0; border-inline: 4px solid transparent; border-top: 5px solid var(--muted); }
-  .node { min-height: 46px; padding: 7px; font-size: 13px; }
+  .node { min-height: 46px; gap: 7px; padding: 7px; font-size: 13px; }
   .rail { grid-column: 1; grid-row: var(--start) / var(--end); justify-self: center; align-self: stretch; margin: 7px 0; border: 0; border-left: 2px solid var(--muted); }
   .branch-rail { grid-column: 2; margin: 0; border-left: 1px dashed var(--muted); }
   .bend { grid-column: 1 / 3; grid-row: var(--col); justify-self: center; width: 50%; height: 50%; border: 0; border-right: 1px dashed var(--muted); }
@@ -64,20 +74,20 @@ dl,ul{font-size:13px;margin-top:10px}li{margin:3px 0}.moves,.captures{display:fl
     <div class="plot"><div class="diagram" style="--columns:5;--lanes:2">
       <span aria-hidden="true" class="rail main-rail" style="--start:1;--end:6"></span>
       <ol class="lane" role="list" aria-label="Main path steps"><li class="vertex" style="--col:1;--lane:1">
-      <a class="node" data-jump="" href="#step-0-0" aria-label="Inspect step 1, Draft">
-        Draft</a></li><li class="vertex" style="--col:2;--lane:1" data-incoming="">
-      <a class="node" data-jump="" href="#step-0-1" aria-label="Inspect step 2, In review">
-        In review</a></li><li class="vertex" style="--col:5;--lane:1" data-incoming="">
-      <a class="node" data-jump="" href="#step-0-2" aria-label="Inspect step 3, Approved">
-        Approved</a></li></ol>
+      <a class="node" title="Starting step" data-jump="" href="#step-0-0" aria-label="Inspect step 1, Draft, Starting step">
+        <span class="state-mark" data-cue="start" aria-hidden="true"></span><span>Draft</span></a></li><li class="vertex" style="--col:2;--lane:1" data-incoming="">
+      <a class="node" title="Intermediate step" data-jump="" href="#step-0-1" aria-label="Inspect step 2, In review, Intermediate step">
+        <span class="state-mark" data-cue="progress" aria-hidden="true"></span><span>In review</span></a></li><li class="vertex" style="--col:5;--lane:1" data-incoming="">
+      <a class="node" title="Verified finish" data-jump="" href="#step-0-2" aria-label="Inspect step 3, Approved, Verified finish">
+        <span class="state-mark" data-cue="finish" aria-hidden="true"></span><span>Approved</span></a></li></ol>
       <span aria-hidden="true" class="bend fork-bend" style="--col:2"></span>
         <span aria-hidden="true" class="rail branch-rail" style="--start:3;--end:5"></span>
         <span aria-hidden="true" class="bend join-bend" style="--col:5"></span>
-        <ol class="lane" role="list" aria-label="Request changes steps"><li class="vertex" style="--col:3;--lane:2" data-incoming="">
-      <a class="node" data-jump="" href="#step-1-2" aria-label="Inspect step 3, Changes requested">
-        Changes requested</a></li><li class="vertex" style="--col:4;--lane:2" data-incoming="">
-      <a class="node" data-jump="" href="#step-1-3" aria-label="Inspect step 4, Back in review">
-        Back in review</a></li></ol>
+        <ol class="lane branch-lane" role="list" aria-label="Request changes steps"><li class="vertex" style="--col:3;--lane:2" data-incoming="">
+      <a class="node" title="Alternate path entry" data-jump="" href="#step-1-2" aria-label="Inspect step 3, Changes requested, Alternate path entry">
+        <span class="state-mark" data-cue="alternate" aria-hidden="true"></span><span>Changes requested</span></a></li><li class="vertex" style="--col:4;--lane:2" data-incoming="">
+      <a class="node" title="Intermediate step" data-jump="" href="#step-1-3" aria-label="Inspect step 4, Back in review, Intermediate step">
+        <span class="state-mark" data-cue="progress" aria-hidden="true"></span><span>Back in review</span></a></li></ol>
     </div></div>
     <div class="fork-options"><span class="minor">Alternate path</span><a class="fork-choice" data-jump="" href="#step-1-2"><span aria-hidden="true">↳</span> Request changes</a>
       </div>
@@ -87,20 +97,20 @@ dl,ul{font-size:13px;margin-top:10px}li{margin:3px 0}.moves,.captures{display:fl
     <div class="plot"><div class="diagram" style="--columns:5;--lanes:2">
       <span aria-hidden="true" class="rail main-rail" style="--start:1;--end:6"></span>
       <ol class="lane" role="list" aria-label="Main path steps"><li class="vertex" style="--col:1;--lane:1">
-      <a class="node" data-jump="" href="#step-1-0" aria-label="Inspect step 1, Draft">
-        Draft</a></li><li class="vertex" style="--col:2;--lane:1" data-incoming="">
-      <a class="node" data-jump="" href="#step-1-1" aria-label="Inspect step 2, In review">
-        In review</a></li><li class="vertex" style="--col:5;--lane:1" data-incoming="">
-      <a class="node" data-jump="" href="#step-1-4" aria-label="Inspect step 5, Approved">
-        Approved</a></li></ol>
+      <a class="node" title="Starting step" data-jump="" href="#step-1-0" aria-label="Inspect step 1, Draft, Starting step">
+        <span class="state-mark" data-cue="start" aria-hidden="true"></span><span>Draft</span></a></li><li class="vertex" style="--col:2;--lane:1" data-incoming="">
+      <a class="node" title="Intermediate step" data-jump="" href="#step-1-1" aria-label="Inspect step 2, In review, Intermediate step">
+        <span class="state-mark" data-cue="progress" aria-hidden="true"></span><span>In review</span></a></li><li class="vertex" style="--col:5;--lane:1" data-incoming="">
+      <a class="node" title="Verified finish" data-jump="" href="#step-1-4" aria-label="Inspect step 5, Approved, Verified finish">
+        <span class="state-mark" data-cue="finish" aria-hidden="true"></span><span>Approved</span></a></li></ol>
       <span aria-hidden="true" class="bend fork-bend" style="--col:2"></span>
         <span aria-hidden="true" class="rail branch-rail" style="--start:3;--end:5"></span>
         <span aria-hidden="true" class="bend join-bend" style="--col:5"></span>
-        <ol class="lane" role="list" aria-label="Request changes steps"><li class="vertex" style="--col:3;--lane:2" data-incoming="">
-      <a class="node" data-jump="" href="#step-1-2" aria-label="Inspect step 3, Changes requested">
-        Changes requested</a></li><li class="vertex" style="--col:4;--lane:2" data-incoming="">
-      <a class="node" data-jump="" href="#step-1-3" aria-label="Inspect step 4, Back in review">
-        Back in review</a></li></ol>
+        <ol class="lane branch-lane" role="list" aria-label="Request changes steps"><li class="vertex" style="--col:3;--lane:2" data-incoming="">
+      <a class="node" title="Alternate path entry" data-jump="" href="#step-1-2" aria-label="Inspect step 3, Changes requested, Alternate path entry">
+        <span class="state-mark" data-cue="alternate" aria-hidden="true"></span><span>Changes requested</span></a></li><li class="vertex" style="--col:4;--lane:2" data-incoming="">
+      <a class="node" title="Intermediate step" data-jump="" href="#step-1-3" aria-label="Inspect step 4, Back in review, Intermediate step">
+        <span class="state-mark" data-cue="progress" aria-hidden="true"></span><span>Back in review</span></a></li></ol>
     </div></div>
     <div class="fork-options"><span class="minor">Alternate path</span><a class="fork-choice" data-jump="" href="#step-1-2" aria-current="true"><span aria-hidden="true">↳</span> Request changes</a>
       <a class="text-button" data-jump="" href="#step-0-1">Back to main path</a></div>

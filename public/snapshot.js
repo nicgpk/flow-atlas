@@ -111,6 +111,7 @@ function mapContent(context, paths, images) {
       const step = button.dataset.frame || (track === paths[0] && mainOrigin(track, path)?.id) || focusFrame(track).id;
       const anchor = document.createElement('a');
       anchor.className = button.className;
+      if (button.title) anchor.title = button.title;
       anchor.dataset.jump = '';
       anchor.href = '#step-' + paths.indexOf(track) + '-' + track.frames.findIndex(item => item.id === step);
       if (button.hasAttribute('aria-label')) anchor.setAttribute('aria-label', button.getAttribute('aria-label'));

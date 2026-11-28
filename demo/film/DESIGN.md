@@ -8,6 +8,8 @@ Keep the complete review flow visible for nine seconds. The solid upper line lea
 
 Use `#101010` for the canvas, `#191919` for steps, `#f2f2f2` for the active step and text, `#b8b8b8` for captions and connections, and `#777777` for rules.
 
+Match the map’s small state markers. Use a slate ring (`#82878e`) at Draft, blue dots (`#7188a4`) at both review steps, an amber diamond (`#a17d48`) at Changes requested and a sage square (`#6f8c78`) at Approved.
+
 ## Typography
 
 Use the same IBM Plex Mono, square corners and reverse-video selection as the interactive map. Give step names room to wrap.

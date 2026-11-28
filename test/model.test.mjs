@@ -48,3 +48,18 @@ test('the map draws a shortcut and only joins verified common endings', () => {
   assert.doesNotMatch(unfinished,/Rejoins at done/);
   assert.match(unfinished,/done, Unverified/);
 });
+
+test('state markers follow the path and give failed or unverified checks priority', () => {
+  const [start, middle, finish] = ['open', 'edit', 'save'].map(id => frame(id, {}));
+  const main = { id: 'main', title: 'Save', frames: [start, middle, finish] };
+  const alternate = { id: 'retry', title: 'Retry', frames: [start, middle, frame('retry', {}), frame('resume', {}), finish] };
+  const flow = { scenarios: [main, alternate] };
+  const marks = path => [...mapView(flow, path, start).matchAll(/data-cue="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(marks(main), ['start', 'progress', 'finish', 'alternate', 'progress']);
+  assert.deepEqual(marks(alternate), marks(main));
+
+  alternate.frames[2] = { ...alternate.frames[2], status: 'mismatch' };
+  alternate.frames[3] = { ...alternate.frames[3], status: 'unverified' };
+  alternate.frames[4] = { ...finish, status: 'unverified' };
+  assert.deepEqual(marks(alternate), ['start', 'progress', 'finish', 'mismatch', 'unverified', 'unverified']);
+});

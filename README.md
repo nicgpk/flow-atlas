@@ -16,10 +16,10 @@ To explore the live demo, run `npm start` from this checkout with Node.js 22 or 
 
 ## Map your own project
 
-With Node.js 22 or newer, download the package into your project folder and run these commands there. [Download Flow Atlas](releases/flow-atlas-0.1.0.tgz?raw=true)
+With Node.js 22 or newer, download the package into your project folder and run these commands there. [Download Flow Atlas](releases/flow-atlas-0.1.1.tgz?raw=true)
 
 ```sh
-npm install -D ./flow-atlas-0.1.0.tgz
+npm install -D ./flow-atlas-0.1.1.tgz
 npx flow-atlas init
 ```
 

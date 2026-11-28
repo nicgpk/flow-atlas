@@ -4,6 +4,8 @@
 
 The solid line is the main path. A dashed line shows the selected alternate, including the point where it leaves the main path and any shared ending. Select a step on either line to inspect its trigger, screenshot and observed values. **Play walkthrough** moves the selection through the active path. On a phone, the same map runs from top to bottom. [Open the local map](http://127.0.0.1:4328/)
 
+A slate ring marks the start, blue dots mark intermediate steps, an amber diamond marks the first distinct step of an alternate path and a sage square marks a verified finish. A failed check shows **Needs review** with an open rose diamond. A dashed ring means **Unverified**.
+
 ## Describe one flow
 
 Run `npx flow-atlas init` in your project to create an editable two-step flow. Point it at a page in your running app and choose a value to observe before and after one action. Here a click changes a draft’s status.
