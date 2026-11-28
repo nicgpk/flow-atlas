@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore portfolio journeys, replay edge cases, and compare observed behavior across captures.">
+  <meta name="theme-color" content="#101010">
+  <title>What happens next? · Flow Atlas</title>
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/mark.svg?v=2" type="image/svg+xml" sizes="any">
+  <link rel="preload" href="/fonts/ibm-plex-mono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/atlas.css">
+</head>
+<body>
+  <a href="#main" class="skip">Skip to walkthrough</a>
+  <header class="topbar">
+    <div class="top-inner">
+      <a class="brand" href="/" aria-label="Flow Atlas home"><img src="/mark.svg?v=2" width="28" height="28" alt="">flow-atlas</a>
+      <span class="workspace">Interactive demo</span>
+      <button id="share" class="copy-link" type="button" aria-label="Share walkthrough" disabled>Share</button>
+    </div>
+  </header>
+  <main class="page" id="main" tabindex="-1">
+    <header class="hero">
+      <h1 id="hero-question">Product walkthroughs</h1>
+      <p id="hero-answer" class="outcome"></p>
+    </header>
+    <div class="work-layout">
+      <aside class="input-column" aria-label="Journey controls">
+        <section class="controls panel">
+          <label for="walkthrough" class="section-heading"><span class="sigil" aria-hidden="true">$</span>Choose a walkthrough</label>
+          <div class="select-wrap">
+            <select id="walkthrough" disabled></select><span aria-hidden="true">v</span>
+          </div>
+          <button id="replay" type="button" class="replay" disabled>
+            <span id="play-icon" aria-hidden="true">[&gt;]</span> <span id="play-label">Play walkthrough</span>
+          </button>
+        </section>
+        <details class="tools panel" id="tools">
+          <summary>More tools</summary>
+          <div class="tool-actions">
+            <button id="compare" type="button" disabled>Compare captures</button>
+            <button data-record type="button" hidden>Record a walkthrough</button>
+            <button id="capture" type="button" disabled>Recheck live app</button>
+            <a id="portfolio-link" target="_blank" rel="noopener" hidden>Open portfolio demo ↗</a>
+          </div>
+          <details class="source-panel" id="source-panel" hidden>
+            <summary id="source-title">Source branches</summary>
+            <div id="rules"></div>
+          </details>
+          <p id="capture-note" class="work-note" hidden></p>
+          <p id="connection" class="work-note"></p>
+        </details>
+        <div id="progress" role="status" hidden></div>
+      </aside>
+      <section class="review-column panel" id="review" tabindex="-1" aria-label="Journey results">
+        <div id="app"><p class="notice">Opening portfolio captures…</p></div>
+        <details class="map-panel" id="map-panel" hidden>
+          <summary>Flow map</summary>
+          <div id="paths"></div>
+        </details>
+      </section>
+    </div>
+  </main>
+  <dialog id="share-dialog" aria-labelledby="share-heading" class="share-dialog">
+    <form method="dialog" class="dialog-head"><h2 id="share-heading">Share walkthrough</h2><button aria-label="Close sharing">×</button></form>
+    <div class="share-body">
+      <h3 id="share-title"></h3><p id="share-scope"></p>
+      <p>The HTML file works offline.</p>
+      <button id="download" class="primary-action" type="button">Download HTML</button>
+      <p id="share-status" role="status"></p>
+      <button id="copy" class="text-button" type="button">Copy local link</button><small>Opens on this machine.</small>
+    </div>
+  </dialog>
+  <dialog id="lightbox" aria-labelledby="dialog-title">
+    <div class="dialog-head">
+      <h2 id="dialog-title">State capture</h2>
+      <button id="close-dialog" type="button" aria-label="Close screenshot">x</button>
+    </div>
+    <img id="large-image" alt="">
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <noscript>Enable JavaScript to explore the captured journeys.</noscript>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
