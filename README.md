@@ -14,7 +14,7 @@ Download the example and open it in a browser. Choose **Play walkthrough** or se
 
 To explore the live demo, run `npm start` from this checkout with Node.js 22 or newer. [Open the local demo](http://127.0.0.1:4328/)
 
-Try the same map on a real drawing or note-editing flow. Follow a branch, zoom in, or inspect the screenshot from an incorrect save. [Download the production examples](public/examples/graph-preview.html?raw=true) · [Production-repo evaluation](evaluation/production-repos/)
+Try the same map on a real drawing or note-editing flow. Follow a branch, zoom in, or inspect the screenshot from an incorrect save. [Download the production examples](public/examples/graph-preview.html?raw=true) · [Browser app tests](evaluation/production-repos/) · [Signed-in app tests](evaluation/fullstack/)
 
 ## Map your own project
 

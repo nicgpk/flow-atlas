@@ -1,0 +1,570 @@
+{
+  "version": "0.1.3",
+  "node": "v24.22.1",
+  "platform": "win32",
+  "arch": "x64",
+  "releases": {
+    "gitea": "28.4.0",
+    "pocketbase": "0.40.6"
+  },
+  "rounds": 10,
+  "runs": [
+    {
+      "name": "gitea",
+      "round": 1,
+      "ms": 10052,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 22,
+      "images": 22,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "pocketbase",
+      "round": 1,
+      "ms": 8766,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 23,
+      "images": 23,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "gitea",
+      "round": 2,
+      "ms": 10944,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 22,
+      "images": 22,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "pocketbase",
+      "round": 2,
+      "ms": 9023,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 23,
+      "images": 23,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "gitea",
+      "round": 3,
+      "ms": 10380,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 22,
+      "images": 22,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "pocketbase",
+      "round": 3,
+      "ms": 9012,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 23,
+      "images": 23,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "gitea",
+      "round": 4,
+      "ms": 10027,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 22,
+      "images": 22,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "pocketbase",
+      "round": 4,
+      "ms": 8809,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 23,
+      "images": 23,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "gitea",
+      "round": 5,
+      "ms": 10213,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 22,
+      "images": 22,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "pocketbase",
+      "round": 5,
+      "ms": 8691,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 23,
+      "images": 23,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "gitea",
+      "round": 6,
+      "ms": 10629,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 22,
+      "images": 22,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "pocketbase",
+      "round": 6,
+      "ms": 8857,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 23,
+      "images": 23,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "gitea",
+      "round": 7,
+      "ms": 10797,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 22,
+      "images": 22,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "pocketbase",
+      "round": 7,
+      "ms": 9258,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 23,
+      "images": 23,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "gitea",
+      "round": 8,
+      "ms": 10465,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 22,
+      "images": 22,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "pocketbase",
+      "round": 8,
+      "ms": 9065,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 23,
+      "images": 23,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "gitea",
+      "round": 9,
+      "ms": 11269,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 22,
+      "images": 22,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "pocketbase",
+      "round": 9,
+      "ms": 9789,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 23,
+      "images": 23,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "gitea",
+      "round": 10,
+      "ms": 10934,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 22,
+      "images": 22,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    },
+    {
+      "name": "pocketbase",
+      "round": 10,
+      "ms": 9435,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 23,
+      "images": 23,
+      "changes": 0,
+      "backendMatches": true,
+      "pass": true
+    }
+  ],
+  "controls": [
+    {
+      "name": "gitea",
+      "round": "wrong-action",
+      "ms": 11559,
+      "code": 1,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "mismatch"
+      ],
+      "verified": 19,
+      "images": 20,
+      "changes": 0,
+      "backendMatches": true,
+      "firstProblems": [
+        {
+          "path": "publish",
+          "step": "close",
+          "status": "mismatch",
+          "checks": [
+            {
+              "label": "State",
+              "actual": "Open",
+              "expected": "Closed",
+              "passed": false
+            }
+          ],
+          "remaining": [
+            "unverified",
+            "unverified"
+          ]
+        }
+      ],
+      "backend": {
+        "state": "open",
+        "title": "Published release notes",
+        "comments": [
+          "Release summary approved.",
+          "Link the migration guide.",
+          "Ready for publication."
+        ]
+      },
+      "pass": true
+    },
+    {
+      "name": "pocketbase",
+      "round": "wrong-action",
+      "ms": 11358,
+      "code": 1,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "mismatch"
+      ],
+      "verified": 21,
+      "images": 22,
+      "changes": 0,
+      "backendMatches": true,
+      "firstProblems": [
+        {
+          "path": "discard",
+          "step": "discard",
+          "status": "mismatch",
+          "checks": [
+            {
+              "label": "Count",
+              "actual": "Total: 1",
+              "expected": "Total: 0",
+              "passed": false
+            },
+            {
+              "label": "First title",
+              "actual": "Discarded candidate",
+              "expected": "No records found.",
+              "passed": false
+            }
+          ],
+          "remaining": [
+            "unverified"
+          ]
+        }
+      ],
+      "backend": [
+        [
+          "Discarded candidate",
+          "review"
+        ],
+        [
+          "Migration guide",
+          "review"
+        ],
+        [
+          "Release candidate",
+          "approved"
+        ],
+        [
+          "Release notes",
+          "draft"
+        ]
+      ],
+      "pass": true
+    },
+    {
+      "name": "pocketbase",
+      "round": "whole-list-order",
+      "ms": 10655,
+      "code": 1,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "mismatch",
+        "verified"
+      ],
+      "verified": 21,
+      "images": 22,
+      "changes": 0,
+      "backendMatches": true,
+      "firstProblems": [
+        {
+          "path": "discard",
+          "step": "discard",
+          "status": "mismatch",
+          "checks": [
+            {
+              "label": "Count",
+              "actual": "Total: 2",
+              "expected": "Total: 3",
+              "passed": false
+            },
+            {
+              "label": "First title",
+              "actual": "Release candidate",
+              "expected": "Migration guide",
+              "passed": false
+            }
+          ],
+          "remaining": [
+            "unverified"
+          ]
+        }
+      ],
+      "backend": [
+        [
+          "Migration guide",
+          "review"
+        ],
+        [
+          "Release candidate",
+          "approved"
+        ],
+        [
+          "Release notes",
+          "draft"
+        ]
+      ],
+      "pass": true
+    },
+    {
+      "name": "pocketbase",
+      "round": "record-order",
+      "ms": 8035,
+      "code": 0,
+      "fresh": true,
+      "ordered": true,
+      "outcomes": [
+        "verified",
+        "verified",
+        "verified"
+      ],
+      "verified": 23,
+      "images": 23,
+      "changes": 0,
+      "backendMatches": true,
+      "backend": [
+        [
+          "Migration guide",
+          "review"
+        ],
+        [
+          "Release candidate",
+          "approved"
+        ],
+        [
+          "Release notes",
+          "draft"
+        ]
+      ],
+      "pass": true
+    }
+  ],
+  "browser": "Chromium 158.0.8127.38"
+}

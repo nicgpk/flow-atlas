@@ -57,6 +57,8 @@ If capture needs a browser, run `npx playwright install chromium` once or set `C
 
 Each path starts in a fresh Chromium context. At each checkpoint Flow Atlas reads the declared values, saves a screenshot of the selected region and checks the result. If a check fails, the captured step shows the difference and later steps in that path are marked unverified. [Capture runner](../lib/capture.mjs)
 
+For signed-in flows, sign in at the start of each path. Each browser gets fresh cookies. The app database keeps earlier writes. Give each run its own test data and check the record the user changed. [Gitea and PocketBase examples](../evaluation/fullstack/)
+
 For a `publicDir` project, choose **More tools → Record a walkthrough** and use the target page. Keep and name the checkpoints, then select **Save & verify**. The recorder and the capture runner use the same observation selectors. A `baseURL` project uses the actions declared in its configuration.
 
 **Compare captures** shows changes in the steps, their order, observed values and verification results. The viewer watches each static flow’s page by default. Use the flow’s optional `source` array to list additional files relative to `publicDir`, or relative to the config for a running app. Set `FLOW_WATCH=0` to turn off file watching. **Recheck live app** runs the selected flow on demand. [Comparison logic](../lib/compare.mjs)
