@@ -52,6 +52,42 @@ function replay() {
   }
   show();
 }
+const scenarioPrefix = value => value === 'mismatch' ? '[!] ' : value === 'unverified' ? '[?] ' : '';
+function ensurePickerStatus() {
+  let badge = $('#picker-status');
+  if (badge) return badge;
+  const selectWrap = $('#walkthrough')?.closest('.select-wrap');
+  if (!selectWrap) return null;
+  const row = document.createElement('div');
+  row.className = 'picker-row';
+  selectWrap.replaceWith(row);
+  badge = document.createElement('span');
+  badge.id = 'picker-status';
+  badge.className = 'status-badge';
+  badge.setAttribute('aria-live', 'polite');
+  badge.hidden = true;
+  row.append(selectWrap, badge);
+  return badge;
+}
+function updatePickerStatus(flow, scenario) {
+  const badge = ensurePickerStatus();
+  if (!badge) return;
+  if (!flow || !scenario) { badge.hidden = true; return; }
+  const active = scenario.status === 'mismatch' ? 'mismatch' : scenario.status === 'unverified' ? 'unverified' : 'verified';
+  const label = active === 'mismatch' ? '[!] Needs review' : active === 'unverified' ? '[?] Unverified' : '[x] Verified';
+  const mismatches = flow.scenarios.filter(item => item.status === 'mismatch').length;
+  let text = label;
+  if (mismatches > 0) {
+    text = active === 'mismatch'
+      ? (mismatches > 1 ? `${label} · ${mismatches} paths` : label)
+      : `${label} · ${mismatches} need${mismatches === 1 ? 's' : ''} review`;
+  }
+  badge.dataset.status = active;
+  if (mismatches > 0) badge.dataset.alerts = 'true';
+  else delete badge.dataset.alerts;
+  badge.textContent = text;
+  badge.hidden = false;
+}
 function renderControls(flow, scenario) {
   if (flow !== controlsFlow) {
     $('#source-title').textContent = `Source branches (${flow.source.rules.length})`;
@@ -68,6 +104,7 @@ function renderControls(flow, scenario) {
     controlsFlow = flow;
   }
   $('#walkthrough').value = route(flow.id, scenario.id, focusFrame(scenario)?.id);
+  updatePickerStatus(flow, scenario);
   $('#replay').disabled = !scenario.frames.some(item => safeImage(item.image));
   $('#play-icon').textContent = playing ? '[‖]' : '[>]';
   $('#play-label').textContent = playing ? 'Pause walkthrough' : 'Play walkthrough';
@@ -78,8 +115,8 @@ function renderControls(flow, scenario) {
 
 function imageButton(src, title, alt, current = false) {
   if (!safeImage(src)) return '<p class="notice">No screenshot captured for this state.</p>';
-  const action = current ? 'data-zoom' : `data-image="${src}" data-image-title="${escape(title)}"`;
-  return `<button class="shot" ${action} aria-label="${current ? 'Enlarge captured screen' : 'Enlarge ' + escape(title)}">
+  const action = current ? 'data-zoom' : `data-image="${escape(src)}" data-image-title="${escape(title)}"`;
+  return `<button class="shot" type="button" ${action} aria-label="${current ? 'Enlarge captured screen' : 'Enlarge ' + escape(title)}">
     <img src="${escape(assetURL(src))}" alt="${escape(alt)}"><span class="enlarge" aria-hidden="true">[+]</span></button>`;
 }
 
@@ -116,6 +153,19 @@ function comparisonSide(label, content, after = false) {
   return `<div class="comparison-side"><div class="band${after ? ' inverse' : ''}"><span aria-hidden="true">${after ? '[+]' : '[-]'}</span> ${label}</div>${content}</div>`;
 }
 
+function changeShots(change, fields) {
+  const target = change.state || change.title;
+  const sides = [
+    ['Previous capture', change.beforeImage, false],
+    ['Current capture', change.afterImage, true]
+  ].filter(([, src]) => safeImage(src));
+  if (!sides.length) return '';
+  const heading = fields.length ? '<h4 class="change-field">Screenshots</h4>' : '';
+  return `${heading}<div class="comparison change-shots${sides.length === 1 ? ' single' : ''}">${sides.map(([label, src, after]) =>
+    comparisonSide(label, imageButton(src, `${label} — ${target}`, `${label} of ${target}`), after)
+  ).join('')}</div>`;
+}
+
 function changesView(flow, changes) {
   const previous = 'previous' in flow ? flow.previous : report.previous;
   const exampleLink = example?.flow === flow.id ? '<button class="example-link" data-view="example">View tested example -&gt;</button>' : '';
@@ -126,14 +176,17 @@ function changesView(flow, changes) {
   }
   return `<section class="changes" aria-label="Changes since the previous capture">
     <p class="minor">${escape(formatTime(previous))} → ${escape(formatTime(flow.captured))}</p>
-    ${changes.map(change => `<article><p class="eyebrow">${escape(change.label)}</p>
-      <h3>${escape(change.title)}${change.state ? ' / ' + escape(change.state) : ''}</h3>
-      ${change.fields.map(field => `<h4 class="change-field">${escape(field.name)}</h4><div class="comparison change-grid">
-        ${comparisonSide('Before', `<p>${escape(field.from || 'empty')}</p>`)}
-        ${comparisonSide('Now', `<p>${escape(field.to || 'empty')}</p>`, true)}</div>`).join('')}
-      <div class="change-actions">${[['Previous capture', change.beforeImage], ['Current capture', change.afterImage]].filter(([, src]) => safeImage(src))
-        .map(([title, src]) => `<button data-image="${src}" data-image-title="${title}">${title}</button>`).join('')}</div>
-    </article>`).join('')}${exampleLink}</section>`;
+    ${changes.map(change => {
+      const fields = change.fields || [];
+      const eyebrow = change.visualChanged && fields.length ? `${change.label} · Visual change` : change.label;
+      return `<article><p class="eyebrow">${escape(eyebrow)}</p>
+        <h3>${escape(change.title)}${change.state ? ' / ' + escape(change.state) : ''}</h3>
+        ${fields.map(field => `<h4 class="change-field">${escape(field.name)}</h4><div class="comparison change-grid">
+          ${comparisonSide('Before', `<p>${escape(field.from || 'empty')}</p>`)}
+          ${comparisonSide('Now', `<p>${escape(field.to || 'empty')}</p>`, true)}</div>`).join('')}
+        ${changeShots(change, fields)}
+      </article>`;
+    }).join('')}${exampleLink}</section>`;
 }
 
 function exampleView() {
@@ -152,6 +205,7 @@ function exampleView() {
 function render() {
   const { flow, scenario, frame, view } = selected();
   if (!flow || !scenario || !frame) {
+    updatePickerStatus(null, null);
     $('#map-panel').hidden = true;
     $('#app').innerHTML = '<div class="notice"><h2>Waiting for the first capture</h2><p>Keep your app running. Its flow will appear here when capture finishes.</p></div>';
     return;
@@ -294,7 +348,7 @@ async function load() {
     const group = document.createElement('optgroup');
     group.label = saved && flow.product ? flow.product + ' · ' + flow.title : flow.title;
     for (const scenario of flow.scenarios) {
-      group.append(new Option(scenario.title, route(flow.id, scenario.id, focusFrame(scenario)?.id)));
+      group.append(new Option(scenarioPrefix(scenario.status) + scenario.title, route(flow.id, scenario.id, focusFrame(scenario)?.id)));
     }
     return group;
   });

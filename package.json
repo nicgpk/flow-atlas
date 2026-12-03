@@ -6,10 +6,13 @@
   "description": "Capture product journeys, exercise edge cases, and review behavior changes.",
   "bin": { "flow-atlas": "bin/flow-atlas.mjs" },
   "files": [
-    "bin/", "lib/", "flows/", "public/", "templates/", "server.mjs", "capture.mjs",
+    "bin/", "lib/", "flows/",
+    "public/*.html", "public/*.js", "public/*.css", "public/*.svg", "public/*.ico",
+    "public/fonts/ibm-plex-mono.woff2", "public/fonts/LICENSE.txt",
+    "public/vendor/",
+    "public/examples/*.json", "public/examples/*.jpg",
+    "templates/", "server.mjs", "capture.mjs",
     "examples/review/flow-atlas.config.json", "examples/review/site/", "examples/review/saved/",
-    "demo/watch.html", "demo/walkthrough.jpg", "demo/walkthrough.mp4",
-    "demo/film/index.html", "demo/film/DESIGN.md", "demo/film/*.json", "demo/film/assets/",
     "docs/how-it-works.md"
   ],
   "scripts": {

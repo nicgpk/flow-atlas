@@ -34,7 +34,7 @@ Run `npx flow-atlas init` in your project to create an editable two-step flow. P
 }
 ```
 
-Use selectors and expected text from your app. `root` defaults to `body`. An observation reads the text of a matching element. To read an input, use `{"selector":"input[name=title]","property":"value"}`. Use `checked` for a checkbox. Expected values are strings. The optional `ready` selector identifies a visible control inside the root. It defaults to the first observed selector.
+Use selectors and expected text from your app. `root` defaults to `body`. An observation reads the text of a matching element (`textContent`), or use `{"selector":"input[name=title]","property":"value"}` for an input, `"checked"` for a checkbox, or `"visible"` to record `"true"`/`"false"` based on whether the element exists and is visible. Missing elements evaluate to `""` (or `"false"` for `"visible"`) unless `"required": true` is set, so conditional drawers or modals do not fail earlier steps. Expected values in `expect` can be exact strings, `{"contains":"..."}`, or `{"match":"regex"}`. The optional `ready` selector identifies a visible control inside the root and defaults to the first observed selector. Optional `timeout` (ms, default `6500`), `checkpointTimeout` (ms), and `viewport` (`{"width":1280,"height":900}`) can be set at top level or overridden per flow.
 
 A step can click, fill, select, check or press a key. For example, `{"fill":"input[name=title]","value":"My draft"}` edits an input and `{"press":"input[name=title]","value":"Enter"}` submits it. Actions run in the order listed.
 
@@ -48,6 +48,8 @@ One path follows the steps in order. To draw a branch, add a `paths` array. List
 | Static site | `publicDir` | Point to a published folder relative to the config. Flow Atlas serves its files and also offers interactive recording. Use relative asset links for the embedded recorder. |
 
 After installing the package, run `npx flow-atlas` beside your config. The viewer prints its local URL and captures new flows automatically. Reopen it later to see the saved map. Reports, screenshots and recordings live in `.flow-atlas/` beside the config. [Install in your project](../README.md#map-your-own-project)
+
+To run a headless capture without starting the viewer (exiting with code 1 if any scenario fails verification), run `npx flow-atlas capture [flowId...]`. To write a standalone offline HTML walkthrough from the saved report without launching a browser, run `npx flow-atlas export [--out <file>] [--flow <id>] [--case <id>]`.
 
 Commit the package archive, config, `package.json` and lockfile with your project. Teammates can then run `npm ci`, start the app and run `npx flow-atlas`.
 
