@@ -6,7 +6,7 @@ import { mountFlowMap } from './graph-controls.js';
 const formatTime = value => value ? new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 const saved = JSON.parse(document.querySelector('#saved-captures')?.textContent || 'null');
 const assetURL = path => saved?.assets[path] || path;
-let report, example, controlsFlow, loaded = false, startingCapture = false;
+let report, example, controlsFlow, loaded = false, startingCapture = false, updatingBaseline = false;
 let status = {}, playing = false, timer, toastTimer;
 let mappedFlow, mappedPath, graph;
 
@@ -153,10 +153,10 @@ function comparisonSide(label, content, after = false) {
   return `<div class="comparison-side"><div class="band${after ? ' inverse' : ''}"><span aria-hidden="true">${after ? '[+]' : '[-]'}</span> ${label}</div>${content}</div>`;
 }
 
-function changeShots(change, fields) {
+function changeShots(change, fields, pinned = false) {
   const target = change.state || change.title;
   const sides = [
-    ['Previous capture', change.beforeImage, false],
+    [pinned ? 'Pinned baseline' : 'Previous capture', change.beforeImage, false],
     ['Current capture', change.afterImage, true]
   ].filter(([, src]) => safeImage(src));
   if (!sides.length) return '';
@@ -166,15 +166,31 @@ function changeShots(change, fields) {
   ).join('')}</div>`;
 }
 
+function baselineBar() {
+  const pinned = report?.baseline;
+  if (saved) {
+    return pinned ? `<div class="baseline-bar" role="region" aria-label="Baseline comparison"><span class="minor">Pinned baseline · ${escape(formatTime(pinned))}</span></div>` : '';
+  }
+  const label = pinned ? `Pinned baseline · ${escape(formatTime(pinned))}` : 'Comparing with previous run';
+  const disabled = updatingBaseline || status.running ? ' disabled' : '';
+  const buttons = pinned
+    ? `<button type="button" data-baseline="pin"${disabled}>Update baseline</button><button type="button" data-baseline="clear"${disabled}>Clear baseline</button>`
+    : `<button type="button" data-baseline="pin"${disabled}>Pin current as baseline</button>`;
+  return `<div class="baseline-bar" role="region" aria-label="Baseline comparison"><span class="minor">${label}</span><div class="baseline-actions">${buttons}</div></div>`;
+}
+
 function changesView(flow, changes) {
   const previous = 'previous' in flow ? flow.previous : report.previous;
+  const pinned = 'baseline' in flow ? flow.baseline : report?.baseline;
   const exampleLink = example?.flow === flow.id ? '<button class="example-link" data-view="example">View tested example -&gt;</button>' : '';
+  const bar = baselineBar();
   if (!changes.length) {
-    return `<section class="notice"><h3>${previous ? 'No behavior changes' : 'First capture recorded'}</h3>
-      <p>${previous ? `Observed values and transitions match the capture from ${escape(formatTime(previous))}.` :
+    return `${bar}<section class="notice"><h3>${previous ? 'No behavior changes' : 'First capture recorded'}</h3>
+      <p>${previous ? `Observed values and transitions match the ${pinned ? 'pinned baseline' : 'capture'} from ${escape(formatTime(previous))}.` :
       'Run this journey again to compare its observed values and transitions.'}</p>${exampleLink}</section>`;
   }
-  return `<section class="changes" aria-label="Changes since the previous capture">
+  const heading = pinned ? 'Changes since the pinned baseline' : 'Changes since the previous capture';
+  return `${bar}<section class="changes" aria-label="${heading}">
     <p class="minor">${escape(formatTime(previous))} → ${escape(formatTime(flow.captured))}</p>
     ${changes.map(change => {
       const fields = change.fields || [];
@@ -184,7 +200,7 @@ function changesView(flow, changes) {
         ${fields.map(field => `<h4 class="change-field">${escape(field.name)}</h4><div class="comparison change-grid">
           ${comparisonSide('Before', `<p>${escape(field.from || 'empty')}</p>`)}
           ${comparisonSide('Now', `<p>${escape(field.to || 'empty')}</p>`, true)}</div>`).join('')}
-        ${changeShots(change, fields)}
+        ${changeShots(change, fields, Boolean(pinned))}
       </article>`;
     }).join('')}${exampleLink}</section>`;
 }
@@ -217,9 +233,9 @@ function render() {
   const review = $('#review');
   const active = document.activeElement;
   const attr = review.contains(active) && active.getAttributeNames().find(name =>
-    ['id', 'data-frame', 'data-case', 'data-view', 'data-move', 'data-zoom', 'data-image', 'data-map-zoom'].includes(name));
+    ['id', 'data-frame', 'data-case', 'data-view', 'data-move', 'data-zoom', 'data-image', 'data-map-zoom', 'data-baseline'].includes(name));
   const focusTarget = attr && '[' + attr + '="' + CSS.escape(active.getAttribute(attr)) + '"]' + (active.dataset.track ? '[data-track="' + CSS.escape(active.dataset.track) + '"]' : '');
-  const changes = report.changes.filter(change => change.flow === flow.id);
+  const changes = (report.changes || []).filter(change => change.flow === flow.id);
   const inspected = $('.inspection')?.open;
   $('#map-panel').hidden = view !== 'map';
   if (view === 'map') {
@@ -275,7 +291,36 @@ $('[data-record]').onclick = () => {
     notify('Scenario saved. Verifying in a fresh browser.');
   });
 };
-$('#review').addEventListener('click', event => {
+async function updateBaseline(action) {
+  if (updatingBaseline || saved) return;
+  const restoreFocus = $('#review').contains(document.activeElement);
+  updatingBaseline = true;
+  for (const button of $('#review').querySelectorAll('[data-baseline]')) button.disabled = true;
+  try {
+    const method = action === 'clear' ? 'DELETE' : 'POST';
+    const res = await fetch('/api/baseline', { method, headers: { 'x-flow-atlas': 'capture' } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Error(data.error || 'Could not update baseline.');
+    updatingBaseline = false;
+    await load();
+    if (restoreFocus) {
+      const next = $('#review').querySelector(`[data-baseline="${action}"]`) || $('#review').querySelector('[data-baseline]') || $('#review');
+      if (next && !next.disabled) next.focus({ preventScroll: true });
+    }
+    notify(action === 'clear' ? 'Baseline cleared. Comparing with previous run.' : 'Baseline pinned.');
+  } catch (e) {
+    updatingBaseline = false;
+    notify(e.message);
+    for (const button of $('#review').querySelectorAll('[data-baseline]')) button.disabled = Boolean(status.running);
+    if (restoreFocus) {
+      const next = $('#review').querySelector(`[data-baseline="${action}"]`) || $('#review').querySelector('[data-baseline]');
+      if (next && !next.disabled) next.focus({ preventScroll: true });
+    }
+  } finally {
+    updatingBaseline = false;
+  }
+}
+$('#review').addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button || !report) return;
   const { flow, scenario, frame } = selected();
@@ -289,6 +334,7 @@ $('#review').addEventListener('click', event => {
   }
   if (button.hasAttribute('data-zoom')) zoom(frame.image, frame.title);
   if (data.image) zoom(data.image, data.imageTitle);
+  if (data.baseline) await updateBaseline(data.baseline);
 });
 window.addEventListener('popstate', () => { stopReplay(); render(); });
 $('#paths').addEventListener('keydown', event => {
@@ -308,7 +354,7 @@ $('#lightbox').addEventListener('click', event => { if (event.target === $('#lig
 $('#share').onclick = () => {
   if (playing) { stopReplay(); render(); }
   const selection = selected();
-  openShare({ ...selection, example, assetURL, changes: report.changes.filter(item => item.flow === selection.flow.id),
+  openShare({ ...selection, example, assetURL, changes: (report.changes || []).filter(item => item.flow === selection.flow.id),
     previous: 'previous' in selection.flow ? selection.flow.previous : report.previous,
     href: new URL(route(selection.flow.id, selection.scenario.id, selection.frame.id, selection.view), location.href).href });
 };
@@ -329,6 +375,9 @@ function showStatus(data) {
   $('#connection').textContent = data.watching ? 'Watching project files' : data.connected ? 'Project configured' : 'Saved captures';
   $('#capture').disabled = startingCapture || data.running || !data.connected;
   $('#capture').textContent = data.running ? 'Rechecking…' : 'Recheck live app';
+  for (const button of $('#review').querySelectorAll('[data-baseline]')) {
+    button.disabled = updatingBaseline || Boolean(data.running);
+  }
   const bar = $('#progress');
   bar.hidden = Boolean(saved) || !(data.running || data.error || !data.connected);
   const message = data.error || (data.running ? 'Capturing · ' + (data.progress || 'Opening browser') : !data.connected ? 'Viewing saved evidence. Connect a project to capture again.' : '');

@@ -159,6 +159,20 @@ a { color: inherit; }
 .checks li + li { margin-top: 4px; }
 
 .notice, .changes { padding: 18px; }
+.baseline-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 18px;
+  background: var(--raised);
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.baseline-bar .minor { min-width: 0; font-size: 12px; }
+.baseline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.baseline-actions button { padding: 5px 10px; font-size: 12px; }
 .notice h2, .notice h3 { font-size: 16px; font-weight: 400; }
 .notice p { color: var(--muted); font-size: 13px; margin-top: 8px; }
 .changes article { margin-top: 15px; padding-top: 12px; border-top: 1px dashed var(--line); }
