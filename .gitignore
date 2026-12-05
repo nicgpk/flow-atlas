@@ -3,4 +3,5 @@ evidence/*.tmp
 recordings/*.tmp
 *.log
 /demo/film/.hyperframes/
+/demo/usage-film/.hyperframes/
 .flow-atlas/

@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { existsSync, watch } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, join, basename } from 'node:path';
-import { capture, inspectSources, readReport } from './lib/capture.mjs';
+import { capture, inspectSources, pinBaseline, readBaseline, readReport, reconcileReportBaseline, unpinBaseline } from './lib/capture.mjs';
 import { openTarget, sendFile, serveTarget, targetAvailable } from './lib/local.mjs';
 import { evidence, project, target } from './lib/config.mjs';
 import { saveRecording, validRecording } from './lib/recordings.mjs';
@@ -36,15 +36,34 @@ async function runPending() {
   finally { app?.close(); state.running = false; state.progress = ''; }
 }
 const json = (res, status, body) => res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
+const trustedRequest = req => {
+  const origin = req.headers.origin;
+  return (!origin || origin === 'http://' + req.headers.host) && req.headers['x-flow-atlas'] === 'capture';
+};
 const server = createServer(async (req, res) => {
   try {
     // Only loopback clients from this app can trigger a browser run.
     if (!['127.0.0.1:' + port, 'localhost:' + port].includes(req.headers.host)) { res.writeHead(403).end(); return; }
     const url = new URL(req.url, base);
     const path = decodeURIComponent(url.pathname);
+    if (path === '/api/baseline' && (req.method === 'POST' || req.method === 'DELETE')) {
+      if (!trustedRequest(req)) { res.writeHead(403).end(); return; }
+      if (state.running) { json(res, 409, { error: 'Wait for the current capture to finish.' }); return; }
+      if (req.method === 'POST') {
+        try {
+          const report = await pinBaseline(evidence, target.seed);
+          state.revision = report.id;
+          json(res, 200, { baseline: report.baseline });
+        } catch (e) { json(res, 409, { error: e.message }); }
+        return;
+      }
+      const report = await unpinBaseline(evidence, target.seed);
+      state.revision = report?.id || '';
+      json(res, 200, { baseline: null });
+      return;
+    }
     if (['/api/capture', '/api/recordings'].includes(path) && req.method === 'POST') {
-      const origin = req.headers.origin;
-      if ((origin && origin !== 'http://' + req.headers.host) || req.headers['x-flow-atlas'] !== 'capture') { res.writeHead(403).end(); return; }
+      if (!trustedRequest(req)) { res.writeHead(403).end(); return; }
       if (!connected) { json(res, 409, { error: 'Start Flow Atlas with a project configuration to capture this app.' }); return; }
       const id = url.searchParams.get('flow');
       if (id && !flows.some(f => f.id === id)) { json(res, 400, { error: 'Unknown journey.' }); return; }
@@ -68,7 +87,11 @@ const server = createServer(async (req, res) => {
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
     if (path === '/api/status') { json(res, 200, state); return; }
-    if (path === '/api/report') { json(res, 200, await readReport()); return; }
+    if (path === '/api/report') {
+      const [report, baseline] = await Promise.all([readReport(), readBaseline().catch(() => null)]);
+      json(res, 200, reconcileReportBaseline(report, baseline));
+      return;
+    }
     if (path.startsWith('/target/')) { await serveTarget(req, res, path.slice(8)); return; }
     if (target.demo && path.startsWith('/portfolio/')) { await serveTarget(req, res, path.slice(11)); return; }
     if (/^\/evidence\/images\/[a-f0-9]{24}\.jpg$/.test(path)) {

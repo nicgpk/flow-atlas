@@ -10,7 +10,7 @@ In the production examples, choose **Discard an edit** under **SVG-Edit · Wrong
 
 ## Describe one flow
 
-Run `npx flow-atlas init` in your project to create an editable two-step flow. Point it at a page in your running app and choose a value to observe before and after one action. Here a click changes a draft’s status.
+To generate a visual-first flow without writing JSON, start your app and run `npx flow-atlas record http://localhost:3000/checkout` (pass `--mobile` for `390×844` or `--path <id> --title "<name>"` to record an alternate branch). Or run `npx flow-atlas init` in your project to create an editable two-step flow with DOM checks. Point it at a page in your running app and optionally choose a value to observe before and after one action. Here a click changes a draft’s status.
 
 ```json
 {
@@ -34,9 +34,9 @@ Run `npx flow-atlas init` in your project to create an editable two-step flow. P
 }
 ```
 
-Use selectors and expected text from your app. `root` defaults to `body`. An observation reads the text of a matching element. To read an input, use `{"selector":"input[name=title]","property":"value"}`. Use `checked` for a checkbox. Expected values are strings. The optional `ready` selector identifies a visible control inside the root. It defaults to the first observed selector.
+Use selectors and expected text from your app, or omit `observe` and `expect` for visual-first flows (when `observe` is omitted or `{}`, Flow Atlas waits for `root` visibility, marks successful steps verified, and highlights screenshot changes in **Compare captures**). `root` defaults to `body`. An observation reads the text of a matching element (`textContent`), or use `{"selector":"input[name=title]","property":"value"}` for an input, `"checked"` for a checkbox, or `"visible"` to record `"true"`/`"false"` based on whether the element exists and is visible. Missing elements evaluate to `""` (or `"false"` for `"visible"`) unless `"required": true` is set, so conditional drawers or modals do not fail earlier steps. Expected values in `expect` (optional per step) can be exact strings, `{"contains":"..."}`, or `{"match":"regex"}`. The optional `ready` selector identifies a visible control inside the root and defaults to the first observed selector, or `root` visibility when `observe` is omitted. Optional `timeout` (ms, default `6500`), `checkpointTimeout` (ms), and `viewport` (`{"width":1280,"height":900}`) can be set at top level or overridden per flow.
 
-A step can click, fill, select, check or press a key. For example, `{"fill":"input[name=title]","value":"My draft"}` edits an input and `{"press":"input[name=title]","value":"Enter"}` submits it. Actions run in the order listed.
+A step can click, fill, select, check, press a key, or navigate (`{"goto":"/path"}` on the same origin). For example, `{"fill":"input[name=title]","value":"My draft"}` edits an input and `{"press":"input[name=title]","value":"Enter"}` submits it. Actions run in the order listed.
 
 One path follows the steps in order. To draw a branch, add a `paths` array. List the `main` path first, then the alternate. Each path has an `id`, a `title` and an ordered list of step IDs. Reuse an ID where the paths meet. In the demo, both paths end at `approved`. [Two-path example](../examples/review/flow-atlas.config.json)
 
@@ -47,7 +47,9 @@ One path follows the steps in order. To draw a branch, add a `paths` array. List
 | Running web app | `baseURL` | Start your app’s development server. Chromium opens its URL and follows the configured paths. |
 | Static site | `publicDir` | Point to a published folder relative to the config. Flow Atlas serves its files and also offers interactive recording. Use relative asset links for the embedded recorder. |
 
-After installing the package, run `npx flow-atlas` beside your config. The viewer prints its local URL and captures new flows automatically. Reopen it later to see the saved map. Reports, screenshots and recordings live in `.flow-atlas/` beside the config. [Install in your project](../README.md#map-your-own-project)
+After installing the package, run `npx flow-atlas` beside your config (or record directly into `flow-atlas.config.json` with `npx flow-atlas record <url> [--capture]`). The viewer prints its local URL and captures new flows automatically. Reopen it later to see the saved map. Reports, pinned baselines (`.flow-atlas/evidence/baseline.json`), screenshots and recordings live in `.flow-atlas/` beside the config. [Install in your project](../README.md#map-your-own-project)
+
+To run a headless capture without starting the viewer (exiting with code 1 if any scenario fails verification), run `npx flow-atlas capture [--save-baseline] [flowId...]` (add `--save-baseline` to pin the captured flow(s) as the comparison baseline). Run `npx flow-atlas baseline` to pin the latest saved capture later, or `npx flow-atlas baseline --clear` to remove the pinned baseline. To write a standalone offline HTML walkthrough from the saved report without launching a browser, run `npx flow-atlas export [--out <file>] [--flow <id>] [--case <id>]`.
 
 Commit the package archive, config, `package.json` and lockfile with your project. Teammates can then run `npm ci`, start the app and run `npx flow-atlas`.
 
@@ -61,13 +63,15 @@ For signed-in flows, sign in at the start of each path. Each browser gets fresh 
 
 For a `publicDir` project, choose **More tools → Record a walkthrough** and use the target page. Keep and name the checkpoints, then select **Save & verify**. The recorder and the capture runner use the same observation selectors. A `baseURL` project uses the actions declared in its configuration.
 
-**Compare captures** shows changes in the steps, their order, observed values and verification results. The viewer watches each static flow’s page by default. Use the flow’s optional `source` array to list additional files relative to `publicDir`, or relative to the config for a running app. Set `FLOW_WATCH=0` to turn off file watching. **Recheck live app** runs the selected flow on demand. [Comparison logic](../lib/compare.mjs)
+**Compare captures** shows changes in the steps, their order, observed values, verification results, and—for visual-first flows without `observe`—changed screenshots side by side. By default, each capture is compared against the previous run. To compare later captures against a fixed reference instead, choose **Pin current as baseline** in **Compare captures** (then **Update baseline** or **Clear baseline** in the live viewer), or use `npx flow-atlas capture --save-baseline` and `npx flow-atlas baseline [--clear]` from the CLI. Pinning writes `.flow-atlas/evidence/baseline.json`; clearing it removes that file and returns future runs to previous-run comparisons. [Comparison logic](../lib/compare.mjs)
+
+The viewer watches each static flow’s page by default. Use the flow’s optional `source` array to list additional files relative to `publicDir`, or relative to the config for a running app. Set `FLOW_WATCH=0` to turn off file watching. **Recheck live app** runs the selected flow on demand.
 
 ## Share or edit the film
 
 **Share → Download HTML** exports the displayed map or comparison and embeds its screenshots. Sharing an alternate includes its main path for context. Sharing the main path includes its alternates. **Copy local link** opens the selected step on the machine running that viewer.
 
-To edit the nine-second example film, change its HTML composition. From `demo/film`, run `npm run dev` for the HyperFrames editor, `npm run check` to check the composition and `npm run render` to rebuild the MP4 and README poster. Rendering requires FFmpeg. [Film source](../demo/film/index.html) · [Visual style](../demo/film/DESIGN.md)
+To edit either README film, change its HTML composition. From `demo/film` (nine-second map walkthrough) or `demo/usage-film` (fourteen-second workflow demo), run `npm run dev` for the HyperFrames editor, `npm run check` to check the composition and `npm run render` to rebuild the MP4 and README poster. Rendering requires FFmpeg. [Map film source](../demo/film/index.html) · [Map visual style](../demo/film/DESIGN.md) · [Workflow film source](../demo/usage-film/index.html) · [Workflow visual style](../demo/usage-film/DESIGN.md)
 
 <details>
 <summary>Open the earlier portfolio examples</summary>
