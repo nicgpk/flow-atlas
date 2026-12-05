@@ -1,12 +1,33 @@
 {
   "name": "flow-atlas",
   "version": "0.2.0",
-  "private": true,
+  "license": "MIT",
+  "author": "nicgpk",
   "type": "module",
   "description": "Capture product journeys, exercise edge cases, and review behavior changes.",
+  "homepage": "https://nicgpk.github.io/flow-atlas/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nicgpk/flow-atlas.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nicgpk/flow-atlas/issues"
+  },
+  "keywords": [
+    "flow-atlas",
+    "playwright",
+    "user-flows",
+    "visual-regression",
+    "e2e",
+    "walkthrough",
+    "flowchart",
+    "dagre",
+    "design-review",
+    "cli"
+  ],
   "bin": { "flow-atlas": "bin/flow-atlas.mjs" },
   "files": [
-    "bin/", "lib/", "flows/",
+    "LICENSE", "bin/", "lib/", "flows/",
     "public/*.html", "public/*.js", "public/*.css", "public/*.svg", "public/*.ico",
     "public/fonts/ibm-plex-mono.woff2", "public/fonts/LICENSE.txt",
     "public/vendor/",
