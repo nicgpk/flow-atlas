@@ -40,7 +40,7 @@ npm run test:browser      # Chromium end-to-end tests
 Install Flow Atlas from npm (or download the [offline tarball](releases/flow-atlas-0.2.0.tgz?raw=true)):
 
 ```sh
-npm install -D flow-atlas
+npm install -D @ngweepk/flow-atlas
 ```
 
 #### Designer quick start (no JSON needed)
