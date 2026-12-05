@@ -16,11 +16,11 @@ Record clicks in Chromium with no JSON, capture and pin a baseline, catch change
 
 ## Try the map
 
-Download the example and open it in a browser. Choose **Play walkthrough** or select a step to see its screenshot. This is the same file a teammate gets from **Share → Download HTML**. It works offline. [Download the example map](public/examples/review-walkthrough.html?raw=true)
+Explore the interactive map directly in your browser—choose **Play walkthrough** or select any step to see its screenshot. This is the exact same self-contained file a teammate gets from **Share → Download HTML**, and it works offline too. [Open live example](https://nicgpk.github.io/flow-atlas/) · [Download offline HTML](public/examples/review-walkthrough.html?raw=true)
 
-To explore the live demo, run `npm start` from this checkout with Node.js 22 or newer. [Open the local demo](http://127.0.0.1:4328/)
+To explore the live local viewer, run `npm start` from this checkout with Node.js 22 or newer. [Open the local demo](http://127.0.0.1:4328/)
 
-Try the same map on a real drawing or note-editing flow. Follow a branch, zoom in, or inspect the screenshot from an incorrect save. [Download the production examples](public/examples/graph-preview.html?raw=true) · [Browser app tests](evaluation/production-repos/) · [Signed-in app tests](evaluation/fullstack/)
+Try the same map on a real drawing or note-editing flow. Follow a branch, zoom in, or inspect the screenshot from an incorrect save. [Open production examples](https://nicgpk.github.io/flow-atlas/graph-preview.html) · [Download offline HTML](public/examples/graph-preview.html?raw=true) · [Browser app tests](evaluation/production-repos/) · [Signed-in app tests](evaluation/fullstack/)
 
 ## Quick start
 
@@ -37,10 +37,10 @@ npm run test:browser      # Chromium end-to-end tests
 
 ### Map your own project
 
-Download [Flow Atlas](releases/flow-atlas-0.2.0.tgz?raw=true) into your project folder and install it:
+Install Flow Atlas from npm (or download the [offline tarball](releases/flow-atlas-0.2.0.tgz?raw=true)):
 
 ```sh
-npm install -D ./flow-atlas-0.2.0.tgz
+npm install -D flow-atlas
 ```
 
 #### Designer quick start (no JSON needed)
@@ -140,3 +140,7 @@ Environment variables:
 - **Share → Download HTML:** Exports the current map (or comparison) with embedded screenshots as a single offline HTML file, or use **Copy local link** for this machine.
 
 For configuration details, auth/database guidance, and demo film scripts, see [How Flow Atlas works](docs/how-it-works.md).
+
+## License
+
+[MIT](LICENSE)

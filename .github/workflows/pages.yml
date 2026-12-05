@@ -1,0 +1,47 @@
+name: Deploy live demo to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Assemble live demo site
+        run: |
+          mkdir -p _site
+          cp public/examples/review-walkthrough.html _site/index.html
+          cp public/examples/review-walkthrough.html _site/review-walkthrough.html
+          cp public/examples/graph-preview.html _site/graph-preview.html
+          cp public/examples/promotion-audience-walkthrough.html _site/promotion-audience-walkthrough.html
+          cp public/favicon.ico public/mark.svg _site/
+          cp demo/walkthrough.mp4 demo/walkthrough.jpg demo/usage.mp4 demo/usage.jpg _site/
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
