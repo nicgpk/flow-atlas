@@ -150,20 +150,71 @@ function arrange(model, view) {
   return {width: graph.graph().width, height: graph.graph().height, [extent]: max - min + 2 * margin, nodes, edges};
 }
 
-export function smoothEdge(points, from, to, vertical = false) {
+function pointToSegmentDistance(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const lenSq = dx * dx + dy * dy;
+  if (!lenSq) return Math.hypot(p.x - a.x, p.y - a.y);
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+function cubicPoint(p0, p1, p2, p3, t) {
+  const u = 1 - t;
+  return {
+    x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+    y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y
+  };
+}
+
+function hitsObstacle(sampleFn, from, to, obstacles) {
+  if (!obstacles?.length) return false;
+  for (let i = 1; i < 16; i++) {
+    const p = sampleFn(i / 16);
+    for (const box of obstacles) {
+      if (!box || box === from || box === to) continue;
+      if (p.x > box.x - box.width / 2 + 4 && p.x < box.x + box.width / 2 - 4 &&
+          p.y > box.y - box.height / 2 + 4 && p.y < box.y + box.height / 2 - 4) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function dagreRoutedDetour(points, from, to) {
+  if (!points || points.length < 4) return false;
+  for (let i = 1; i < points.length - 1; i++) {
+    if (pointToSegmentDistance(points[i], from, to) > 36) return true;
+  }
+  return false;
+}
+
+export function smoothEdge(points, from, to, vertical = false, obstacles = null) {
   if (!from || !to) {
     return { d: routeLine(points), mid: routeMidpoint(points), start: points[0], end: points.at(-1) };
   }
   const r = n => Math.round(n * 10) / 10;
-  const cubic = (p0, p1, p2, p3) => ({
+  const fallbackRoute = () => ({
+    d: routeLine(points),
+    mid: routeMidpoint(points),
+    start: points[0],
+    end: points.at(-1)
+  });
+  const finish = (geom, sampleFn) => {
+    if (points?.length >= 3 && (hitsObstacle(sampleFn, from, to, obstacles) || dagreRoutedDetour(points, from, to))) {
+      return fallbackRoute();
+    }
+    return geom;
+  };
+  const cubic = (p0, p1, p2, p3, customMid = null) => finish({
     d: `M${r(p0.x)},${r(p0.y)} C${r(p1.x)},${r(p1.y)} ${r(p2.x)},${r(p2.y)} ${r(p3.x)},${r(p3.y)}`,
-    mid: {
+    mid: customMid || {
       x: r(0.125 * p0.x + 0.375 * p1.x + 0.375 * p2.x + 0.125 * p3.x),
       y: r(0.125 * p0.y + 0.375 * p1.y + 0.375 * p2.y + 0.125 * p3.y)
     },
     start: p0,
     end: p3
-  });
+  }, t => cubicPoint(p0, p1, p2, p3, t));
 
   if (vertical) {
     const p0 = { x: from.x, y: from.y + from.height / 2 };
@@ -175,16 +226,16 @@ export function smoothEdge(points, from, to, vertical = false) {
   const dy = to.y - from.y;
   const dx = to.x - from.x;
 
-  // Same horizontal lane: clean straight connector
+  // Same horizontal lane: clean straight connector (unless Dagre routed a shortcut around intermediate cards)
   if (Math.abs(dy) < 24 && dx > 0) {
     const p0 = { x: from.x + from.width / 2, y: from.y };
     const p3 = { x: to.x - to.width / 2, y: to.y };
-    return {
+    return finish({
       d: `M${r(p0.x)},${r(p0.y)} L${r(p3.x)},${r(p3.y)}`,
       mid: { x: r((p0.x + p3.x) / 2), y: r((p0.y + p3.y) / 2) - 14 },
       start: p0,
       end: p3
-    };
+    }, t => ({ x: p0.x + (p3.x - p0.x) * t, y: p0.y + (p3.y - p0.y) * t }));
   }
 
   // Forking downward onto a branch lane: exit bottom -> enter left cleanly
@@ -192,14 +243,13 @@ export function smoothEdge(points, from, to, vertical = false) {
     const x1 = from.x, y1 = from.y + from.height / 2;
     const x2 = to.x - to.width / 2, y2 = to.y;
     if (x2 > x1 + 14) {
-      const res = cubic(
+      return cubic(
         { x: x1, y: y1 },
         { x: x1, y: y2 },
         { x: x1 + (x2 - x1) * 0.18, y: y2 },
-        { x: x2, y: y2 }
+        { x: x2, y: y2 },
+        { x: r(x1), y: r(y1 + (y2 - y1) * 0.56) }
       );
-      res.mid = { x: r(x1), y: r(y1 + (y2 - y1) * 0.56) };
-      return res;
     }
     const topEnd = { x: to.x, y: to.y - to.height / 2 };
     const midY = (y1 + topEnd.y) / 2;
@@ -211,14 +261,13 @@ export function smoothEdge(points, from, to, vertical = false) {
     const x1 = from.x + from.width / 2, y1 = from.y;
     const x2 = to.x, y2 = to.y + to.height / 2;
     if (x2 > x1 + 14) {
-      const res = cubic(
+      return cubic(
         { x: x1, y: y1 },
         { x: x2, y: y1 },
         { x: x2, y: y1 - (y1 - y2) * 0.18 },
-        { x: x2, y: y2 }
+        { x: x2, y: y2 },
+        { x: r(x2), y: r(y2 + (y1 - y2) * 0.56) }
       );
-      res.mid = { x: r(x2), y: r(y2 + (y1 - y2) * 0.56) };
-      return res;
     }
   }
 

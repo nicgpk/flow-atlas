@@ -148,6 +148,9 @@ function mapContent(context, paths, images) {
       const anchor = document.createElement('a');
       anchor.className = button.className;
       if (button.title) anchor.title = button.title;
+      for (const attr of ['style', 'data-from', 'data-to', 'data-track', 'data-tracks']) {
+        if (button.hasAttribute(attr)) anchor.setAttribute(attr, button.getAttribute(attr));
+      }
       anchor.dataset.jump = '';
       anchor.href = '#step-' + paths.indexOf(track) + '-' + track.frames.findIndex(item => item.id === step);
       if (button.hasAttribute('aria-label')) anchor.setAttribute('aria-label', button.getAttribute('aria-label'));

@@ -14,7 +14,7 @@ import { captureScenario, formatExpected, matchCheck, resolveScenarios } from '.
 import { exportWalkthrough, renderWalkthrough } from '../lib/export.mjs';
 import { readFields } from '../public/read-fields.js';
 import { mapView } from '../public/walkthrough.js';
-import { flowGraph, graphLayouts } from '../public/flow-graph.js';
+import { flowGraph, graphLayouts, smoothEdge } from '../public/flow-graph.js';
 
 const exec = promisify(execFile);
 
@@ -380,6 +380,8 @@ test('exportWalkthrough builds self-contained offline HTML and CLI export/help w
     assert.ok(!/\b(?:src|href)=["'](?:https?:|\/\/|\/[^/])/i.test(html));
     assert.ok(html.includes('<a class="node"'));
     assert.ok(html.includes('<a class="fork-choice"'));
+    assert.match(html, /<a class="edge-pill[^"]*" style="left:[^"]+top:[^"]+"[^>]*data-from="\d+" data-to="\d+" data-track="[^"]+" data-tracks="[^"]+"/);
+    assert.match(html, /<a class="node"[^>]*data-track="[^"]+" data-tracks="[^"]+"/);
 
     const cli = join(project, 'bin', 'flow-atlas.mjs');
     const { stdout: helpOut } = await exec(process.execPath, [cli, '--help'], { windowsHide: true });
@@ -395,4 +397,18 @@ test('exportWalkthrough builds self-contained offline HTML and CLI export/help w
 
     await assert.rejects(() => exportWalkthrough({ out: outPath, flowId: 'missing', evidenceDir: evDir }), /Unknown flow ID/);
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('smoothEdge preserves Dagre bends on shortcuts and mapView encodes whitespace in track IDs', () => {
+  const step = (id, title) => ({ id, title, trigger: 'Go ' + title, status: 'verified', checks: [{ label: 'State', expected: id, passed: true }] });
+  const main = { id: 'main', title: 'Main', frames: [step('a', 'Start'), step('b', 'Middle B'), step('c', 'Middle C'), step('d', 'Finish')] };
+  const shortcut = { id: 'fast track', title: 'Shortcut', frames: [step('a', 'Start'), step('d', 'Finish')] };
+  const model = flowGraph(main, shortcut);
+  const { wide } = graphLayouts(model, { thumbnails: true });
+  const shortcutIndex = model.edges.findIndex(edge => edge.from === 0 && edge.to === 3);
+  assert.ok(shortcutIndex >= 0);
+  const geom = smoothEdge(wide.edges[shortcutIndex], wide.nodes[0], wide.nodes[3], false, wide.nodes);
+  assert.match(geom.d, /Q/, 'shortcut edge should follow Dagre rounded bends around skipped cards');
+  const html = mapView({ id: 'flow', title: 'Flow', scenarios: [main, shortcut] }, main, main.frames[0]);
+  assert.ok(html.includes('data-tracks="main fast%20track"'));
 });

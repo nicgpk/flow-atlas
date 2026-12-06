@@ -93,6 +93,7 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
   const density = hasThumbs && options.density !== 'compact' ? 'screens' : 'compact';
   const showThumbs = density === 'screens';
   const {wide, narrow, compact} = graphLayouts(model, { thumbnails: showThumbs });
+  const encodeTracks = list => escape(list.map(id => encodeURIComponent(id)).join(' '));
   function wires(geometry, direction) {
     const id = mapId + '-' + direction;
     const vertical = direction !== 'wide';
@@ -100,8 +101,8 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
       <path class="arrow-${kind}" d="M1,1.2 L6.8,4 L1,6.8 L2.4,4 Z"/></marker>`).join('');
     const rendered = model.edges.map((edge, i) => {
       const kind = isEdgeActive(edge) ? 'active' : 'other';
-      const tracksAttr = escape(edgeTracks(edge).join(' '));
-      const geom = smoothEdge(geometry.edges[i], geometry.nodes[edge.from], geometry.nodes[edge.to], vertical);
+      const tracksAttr = encodeTracks(edgeTracks(edge));
+      const geom = smoothEdge(geometry.edges[i], geometry.nodes[edge.from], geometry.nodes[edge.to], vertical, geometry.nodes);
       const port = geom.start ? `<circle class="port port-${kind}" data-from="${edge.from}" data-to="${edge.to}" data-tracks="${tracksAttr}" cx="${geom.start.x}" cy="${geom.start.y}" r="3"/>` : '';
       return `<path class="route-edge edge-${kind}" data-from="${edge.from}" data-to="${edge.to}" data-tracks="${tracksAttr}"
         d="${geom.d}" marker-end="url(#${id}-${kind})"/>${port}`;
@@ -119,8 +120,8 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
     const trigger = targetFrame?.trigger;
     if (!trigger) return '';
     const kind = isEdgeActive(edge) ? 'active' : 'other';
-    const { mid } = smoothEdge(wide.edges[i], wide.nodes[edge.from], wide.nodes[edge.to], false);
-    return `<button class="edge-pill edge-pill-${kind}" type="button" data-from="${edge.from}" data-to="${edge.to}" data-frame="${escape(targetFrame.id)}" data-track="${escape(preferredTrack.id)}" data-tracks="${escape(tracks.join(' '))}" style="left:${mid.x}px;top:${mid.y}px" title="${escape(trigger)}" aria-label="Jump via ${escape(trigger)} to ${escape(targetFrame.title)}">${escape(trigger)}</button>`;
+    const { mid } = smoothEdge(wide.edges[i], wide.nodes[edge.from], wide.nodes[edge.to], false, wide.nodes);
+    return `<button class="edge-pill edge-pill-${kind}" type="button" data-from="${edge.from}" data-to="${edge.to}" data-frame="${escape(targetFrame.id)}" data-track="${escape(preferredTrack.id)}" data-tracks="${encodeTracks(tracks)}" style="left:${mid.x}px;top:${mid.y}px" title="${escape(trigger)}" aria-label="Jump via ${escape(trigger)} to ${escape(targetFrame.title)}">${escape(trigger)}</button>`;
   }).filter(Boolean).join('');
   const position = (node, prefix) => ['x','y','width','height'].map(k => '--' + prefix + k + ':' + node[k] + 'px').join(';');
   const nodes = model.nodes.map((point, i) => {
@@ -133,8 +134,8 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
     const thumb = showThumbs ? `<span class="node-thumb${src ? '' : ' is-empty'}" aria-hidden="true">${src ? `<img src="${escape(src)}" alt="" loading="lazy" draggable="false">` : '<span class="thumb-placeholder">No screen</span>'}</span>` : '';
     const branchChip = showThumbs && point.mainIndex === undefined ? '<span class="branch-pill" aria-hidden="true">Branch</span>' : '';
     const numTag = showThumbs ? `<span class="node-num" aria-hidden="true">${stepNum}</span>` : '';
-    return `<li class="vertex${point.mainIndex === undefined ? ' branch-node' : ''}${onActivePath ? '' : ' is-dim'}" data-node-idx="${i}" data-tracks="${escape(tracks.join(' '))}" style="${position(wide.nodes[i], '')};${position(narrow.nodes[i], 'n-')};${position(compact.nodes[i], 'c-')}">
-      <button class="node" type="button" data-frame="${escape(state.id)}" data-track="${escape(track.id)}" data-tracks="${escape(tracks.join(' '))}" aria-pressed="${track === path && state.id === frame.id}"
+    return `<li class="vertex${point.mainIndex === undefined ? ' branch-node' : ''}${onActivePath ? '' : ' is-dim'}" data-node-idx="${i}" data-tracks="${encodeTracks(tracks)}" style="${position(wide.nodes[i], '')};${position(narrow.nodes[i], 'n-')};${position(compact.nodes[i], 'c-')}">
+      <button class="node" type="button" data-frame="${escape(state.id)}" data-track="${escape(track.id)}" data-tracks="${encodeTracks(tracks)}" aria-pressed="${track === path && state.id === frame.id}"
         title="${label}" aria-label="Inspect step ${index + 1}, ${title}, ${label}">${thumb}<span class="node-meta"><span class="state-mark" data-cue="${cue}" aria-hidden="true"></span><span class="node-title">${title}${note}</span><span class="node-right">${branchChip}${numTag}</span></span></button></li>`;
   }).join('');
   const style = `--wide-width:${wide.width}px;--wide-height:${wide.height}px;--narrow-width:${narrow.width}px;--narrow-height:${narrow.height}px;--compact-width:${compact.width}px;--compact-height:${compact.height}px`;

@@ -2,7 +2,7 @@
 
 ## Style Prompt
 
-Show the redesigned Light Monotone Visual Flowboard in nine silent seconds. Screen-thumbnail cards sit on a warm dot-grid canvas beside a synchronized right-hand Inspector drawer. Solid connectors with floating action pills trace the active revision branch, while a dashed connector shows the direct route to approval.
+Show the full-bleed Light Monotone Visual Flowboard in nine silent seconds. Five screen-thumbnail cards sit on an edge-to-edge warm dot-grid canvas with floating FigJam/Linear-style controls (branch pills, Screens/Compact toggle, zoom bar) and a synchronized bottom-right glass Step Dock. Solid connectors with floating action pills trace the active revision branch, while a dashed connector shows the direct route to approval.
 
 ## Colors
 
@@ -12,11 +12,11 @@ Keep status and state indicators semantic and colored: neutral ring (`#9ca3af`) 
 
 ## Typography
 
-Use clean sans-serif UI typography for headings, cards, and inspector copy, reserving `IBM Plex Mono` (`assets/ibm-plex-mono.woff2`) for step numbers (`01`–`05`), state deltas, and kickers.
+Use clean sans-serif UI typography for headings, cards, and dock copy, reserving `IBM Plex Mono` (`assets/ibm-plex-mono.woff2`) for step numbers (`01`–`05`), state deltas, zoom readout, and kickers.
 
 ## Evidence and motion
 
-All five screenshots, titles, transitions, and status checks come from the starter flow's saved capture ([Saved checkpoints](../../examples/review/saved/report.json)). Keep every card anchored in its final position while the active focus ring, inspector drawer, and bottom caption advance together through all five steps.
+All five screenshots, titles, transitions, and status checks come from the starter flow's saved capture ([Saved checkpoints](../../examples/review/saved/report.json)). Keep every card anchored in its final position while the active focus ring, bottom-right glass Step Dock, and bottom caption advance together through all five steps.
 
 ## What NOT to Do
 

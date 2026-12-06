@@ -4,15 +4,15 @@ Flow Atlas turns a journey through your web app into a map. Follow a branch and 
 
 ## See it in nine seconds
 
-[![Flow Atlas visual flowboard showing a draft going into review, branching through Changes requested and Back in review, and rejoining at Approved alongside a synchronized step inspector.](demo/walkthrough.jpg)](demo/walkthrough.mp4)
+[![Flow Atlas full-bleed visual flowboard showing a draft going into review, branching through Changes requested and Back in review, and rejoining at Approved with a synchronized floating Step Dock.](demo/walkthrough.jpg)](demo/walkthrough.mp4)
 
-Screen-thumbnail cards map the full journey—a draft enters review, branches for changes, and rejoins at approval alongside a synchronized step inspector. [Watch the clip](demo/walkthrough.mp4) · [HyperFrames source](demo/film/index.html)
+Screen-thumbnail cards map the full journey on a dot-grid canvas—a draft enters review, branches for changes, and rejoins at approval with a synchronized floating Step Dock. [Watch the clip](demo/walkthrough.mp4) · [HyperFrames source](demo/film/index.html)
 
 ## How you use it
 
-[![Four-step Flow Atlas workflow: record clicks in Chromium, inspect the visual flowboard and pin a baseline, swipe across captures to catch visual and state changes, and export one standalone offline HTML walkthrough.](demo/usage.jpg)](demo/usage.mp4)
+[![Four-step Flow Atlas workflow: record clicks in Chromium, inspect the visual flowboard and save a baseline, compare captures side by side or with swipe against your baseline, and export one standalone offline HTML walkthrough.](demo/usage.jpg)](demo/usage.mp4)
 
-Record clicks in Chromium with no JSON, review the visual flowboard and pin a baseline, swipe across captures to catch regressions, and export one offline HTML walkthrough. [Watch the workflow clip](demo/usage.mp4) · [HyperFrames source](demo/usage-film/index.html)
+Record clicks in Chromium with no JSON, review the visual flowboard and save a baseline, compare captures side by side or with swipe to catch regressions, and export one offline HTML walkthrough. [Watch the workflow clip](demo/usage.mp4) · [HyperFrames source](demo/usage-film/index.html)
 
 ## Try the map
 
@@ -127,16 +127,16 @@ Environment variables:
 | --- | --- |
 | Target (`baseURL` or `publicDir`) | Set **one**: `baseURL` for a running HTTP(S) app, or `publicDir` (relative folder) so Flow Atlas serves the static site and enables interactive recording. Optional per-flow `path` (default `/`), `root` (default `body`), `ready` (default first `observe` selector, or `root` visibility when `observe` is omitted), and `source` files to watch. |
 | Timing & size (top-level or per-flow) | `timeout` (ms, default `6500`), `checkpointTimeout` (ms, overrides how long each step polls before failing `expect`), and `viewport` (`{ "width", "height" }`, default `1280×900`). |
-| `observe` | Optional for visual-first flows (omit or `{}` to verify via screenshot capture and enable visual diffing in **Compare captures**). Selector string (reads `textContent`) or `{ selector, property: "value" \| "checked" \| "textContent" \| "visible", required?: true }`. Missing elements return `""` (or `"false"` for `"visible"`) unless `required: true`. |
+| `observe` | Optional for visual-first flows (omit or `{}` to verify via screenshot capture and enable visual-only diffing in **Compare**). Selector string (reads `textContent`) or `{ selector, property: "value" \| "checked" \| "textContent" \| "visible", required?: true }`. Missing elements return `""` (or `"false"` for `"visible"`) unless `required: true`. |
 | `actions` | Ordered array of `{ "click": "<sel>" }`, `{ "goto": "/path" }`, or `{ "<verb>": "<sel>", "value": ... }` for `fill`, `select`, `check` (boolean), or `press` (key name). |
 | `expect` | Optional for visual-first steps (omit or `{}`). Map of `observe` names to exact strings, `{ "contains": "..." }`, or `{ "match": "regex" }`. |
 | `paths` | Optional list of routes; put `main` first, then alternate branch step-ID lists. Reusing step IDs draws forks and joins (see [two-path example](examples/review/flow-atlas.config.json)). |
 
 ## Using the viewer
 
-- **Visual flowboard & zoom:** Switch between **Screens** (screen-thumbnail cards with connector action pills) and **Compact** density, drag to pan the dot-grid canvas, toggle **Light / Dark** monotone themes in the top bar, pick a route in **Choose a walkthrough**, or use arrow keys (`←`/`↑`/`→`/`↓`) on focused nodes. Use **−** / **Fit** / **+** to resize the board, **Play walkthrough** to step through frames, and click **Expand** on any screenshot to enlarge it.
-- **Status indicators:** Semantic status pills and node markers highlight verified steps (green), intermediate progress (blue), alternate branches/alerts (amber), and failed checks (**Needs review**, rose). Failed steps show the mismatched expectation inline automatically.
-- **Compare & baselines:** Use the top **Flow | Compare** switch to inspect changed values and compare before/after screenshots with **Swipe slider**, **Side-by-side**, or **Onion skin** overlay modes. Use **Pin current as baseline** (then **Update baseline** or **Clear baseline**) to anchor future diffs to a saved baseline instead of only the previous run.
+- **Visual flowboard & canvas controls:** Switch between **Screens** (screen-thumbnail cards with floating connector pills) and **Compact** density, view **All (N)** branches at once or switch individual branches from the top-left pill bar, hover any node or pill to trace its route, and drag cards to rearrange (hold `Shift` to snap to the 20px grid, click **Reset** to restore). Pan with drag, `Space+Drag`, or `Shift+Arrows`; zoom with `−` / `100%` / `+` / `Fit`, `Ctrl+Scroll`, or `+`/`-`/`0`/`1` (click **?** for the full shortcut list). Step through frames with the floating **Step Dock**, `←`/`→`, or **Play**, double-click any card (or click **Expand**) to inspect full-screen, and toggle **Light / Dark** in the top bar.
+- **Status indicators:** Semantic status pills and node markers highlight verified steps (emerald), intermediate progress (blue), alternate branches/alerts (amber), and failed checks (**Needs review**, rose). Failed steps show the mismatched expectation inline in the Step Dock automatically.
+- **Compare & baselines:** Open **Compare** in the top bar for a clear **`Baseline → Latest`** view and three-step loop: click **Save as baseline** to lock a reference snapshot, edit your app, and click **Recheck now** right inside Compare (or use **Update baseline** / **Clear baseline** anytime). Review changed values above full-width **Side-by-side** screenshots or switch to **Swipe** to drag across pixel differences.
 - **Settings & sharing:** Open **Settings** in the top bar to run **Recheck live app**, launch **Record a walkthrough** (for `publicDir` projects), open the target page, or inspect detected source branches. Choose **Share → Download HTML** to export the current visual flowboard (or comparison) with embedded thumbnails and Light/Dark support as a single offline HTML file.
 
 For configuration details, auth/database guidance, and demo film scripts, see [How Flow Atlas works](docs/how-it-works.md).

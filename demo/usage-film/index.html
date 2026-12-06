@@ -19,6 +19,7 @@
       --ink: #111111;
       --muted: #666666;
       --subtle: #8a8a8a;
+      --thumb-mat: #efefed;
       --ok-ink: #047857; --ok-bg: #ecfdf5; --ok-border: #a7f3d0; --ok-dot: #10b981;
       --warn-ink: #b45309; --warn-bg: #fffbeb; --warn-border: #fde68a; --warn-dot: #f59e0b;
       --err-ink: #be123c; --err-bg: #fff1f2; --err-border: #fecdd3; --err-dot: #e11d48;
@@ -36,14 +37,14 @@
     #film { width: 1280px; height: 720px; overflow: hidden; background: var(--canvas); }
     .frame {
       width: 100%; height: 100%;
-      padding: 20px 32px 18px;
-      display: flex; flex-direction: column; gap: 14px;
+      padding: 18px 30px 16px;
+      display: flex; flex-direction: column; gap: 12px;
     }
 
     /* Header & workflow rail */
     header {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 16px;
+      padding: 9px 16px;
       background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
       box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
     }
@@ -61,14 +62,14 @@
 
     /* Command bar + active heading */
     .command-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-    .titles { display: grid; min-width: 340px; }
-    .titles h1 { grid-area: 1 / 1; font-size: 26px; line-height: 1.1; font-weight: 650; letter-spacing: -.03em; }
+    .titles { display: grid; min-width: 310px; }
+    .titles h1 { grid-area: 1 / 1; font-size: 25px; line-height: 1.1; font-weight: 650; letter-spacing: -.03em; }
     .cmd-box {
       flex: 1; display: grid;
       background: #141416; color: #f5f5f5;
       border: 1px solid #27272a; border-radius: 11px;
-      padding: 10px 16px;
-      font-family: var(--font-mono); font-size: 14.5px;
+      padding: 9px 16px;
+      font-family: var(--font-mono); font-size: 14px;
       box-shadow: 0 2px 8px rgba(0,0,0,.08);
     }
     .cmd-line { grid-area: 1 / 1; display: flex; align-items: center; gap: 10px; white-space: nowrap; overflow: hidden; }
@@ -82,8 +83,9 @@
       box-shadow: 0 1px 3px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.04);
       overflow: hidden;
     }
-    .act { position: absolute; inset: 0; padding: 20px; opacity: 0; }
+    .act { position: absolute; inset: 0; padding: 18px; opacity: 0; }
     #act-1 { opacity: 1; }
+    #act-3 { padding: 0; }
 
     /* Act 1: Record in Chromium */
     .record-layout { display: grid; grid-template-columns: 1.32fr 1fr; gap: 18px; height: 100%; }
@@ -151,13 +153,13 @@
       border: 1px solid var(--ok-border); background: var(--ok-bg); color: var(--ok-ink);
     }
 
-    /* Act 2: Visual Flowboard & Pin Baseline */
-    .map-layout { display: flex; flex-direction: column; height: 100%; gap: 12px; }
-    .map-top { display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: var(--muted); }
+    /* Act 2: Visual Flowboard & Save Baseline */
+    .map-layout { display: flex; flex-direction: column; height: 100%; gap: 10px; }
+    .map-top { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; color: var(--muted); }
     .map-top b { color: var(--ink); font-weight: 650; }
     .badge-ok {
       display: inline-flex; align-items: center; gap: 6px;
-      padding: 4px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+      padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
       border: 1px solid var(--ok-border); background: var(--ok-bg); color: var(--ok-ink);
     }
     .routes {
@@ -167,79 +169,172 @@
       background-size: 18px 18px;
       overflow: hidden;
     }
+    .canvas-chip-tl, .canvas-chip-tr, .canvas-chip-bl {
+      position: absolute; z-index: 6;
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 3px; border-radius: 9px;
+      background: rgba(255, 255, 255, .92); border: 1px solid var(--line);
+      font-size: 11px; font-weight: 550; color: var(--muted);
+    }
+    .canvas-chip-tl { top: 10px; left: 10px; }
+    .canvas-chip-tr { top: 10px; right: 10px; }
+    .canvas-chip-bl { bottom: 10px; left: 10px; font-family: var(--font-mono); }
+    .canvas-chip-tl span, .canvas-chip-tr span, .canvas-chip-bl span { padding: 3px 8px; border-radius: 6px; }
+    .canvas-chip-tl .on, .canvas-chip-tr .on { background: var(--ink); color: #ffffff; }
     .routes svg { position: absolute; inset: 0; width: 100%; height: 100%; }
     .routes .edge { fill: none; stroke: var(--ink); stroke-width: 2.1; stroke-linecap: round; }
     .routes .edge.alt { stroke: #c7c7c5; stroke-width: 1.5; stroke-dasharray: 5 5; }
     .edge-pill {
       position: absolute; transform: translate(-50%, -50%);
-      padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      padding: 2px 9px; border-radius: 10px; font-size: 11px; font-weight: 600;
       background: var(--panel); border: 1px solid var(--ink); color: var(--ink);
       box-shadow: 0 1px 3px rgba(0,0,0,.06);
+      z-index: 4;
     }
     .fcard {
       position: absolute; left: var(--x); top: var(--y);
-      width: 186px; height: 136px; transform: translate(-50%, -50%);
-      background: var(--panel); border: 1.5px solid var(--line-strong); border-radius: 13px;
+      width: 192px; height: 146px; transform: translate(-50%, -50%);
+      background: var(--panel); border: 1px solid var(--line-strong); border-radius: 13px;
       padding: 6px 6px 8px; display: flex; flex-direction: column; gap: 6px;
       box-shadow: 0 2px 8px rgba(0,0,0,.06);
+      z-index: 3;
     }
     .fcard.branch { border-style: dashed; }
     .fthumb {
-      position: relative; height: 92px; border-radius: 8px; overflow: hidden;
+      position: relative; height: 102px; border-radius: 8px; overflow: hidden;
       background: #161618; border: 1px solid var(--line);
     }
     .fthumb img { width: 100%; height: 100%; object-fit: cover; object-position: center 65%; display: block; }
-    .fnum {
-      position: absolute; top: 5px; left: 5px;
-      font-family: var(--font-mono); font-size: 9.5px; font-weight: 600;
-      color: #fff; background: rgba(17,17,17,.8); padding: 1px 5px; border-radius: 5px;
+    .fmeta {
+      display: grid; grid-template-columns: 9px minmax(0, 1fr) auto;
+      align-items: center; gap: 6px; padding: 0 3px; font-size: 12px; font-weight: 600;
     }
+    .fright { display: inline-flex; align-items: center; gap: 4px; }
     .fbranch-tag {
-      position: absolute; top: 5px; right: 5px;
-      font-size: 9.5px; font-weight: 600;
+      font-size: 9px; font-weight: 600;
       color: var(--warn-ink); background: var(--warn-bg); border: 1px solid var(--warn-border);
-      padding: 1px 5px; border-radius: 5px;
+      padding: 1px 4px; border-radius: 4px;
     }
-    .fmeta { display: flex; align-items: center; gap: 7px; padding: 0 3px; font-size: 12px; font-weight: 600; }
-    .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--info-dot); flex: none; }
+    .fnum { font-family: var(--font-mono); font-size: 10px; color: var(--subtle); }
+    .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--info-dot); }
     .dot.start { background: transparent; border: 1.75px solid var(--neutral-dot); }
     .dot.branch { background: var(--warn-dot); border-radius: 2px; transform: rotate(45deg) scale(.86); }
     .dot.done { background: var(--ok-dot); box-shadow: 0 0 0 3px rgba(16,185,129,.2); }
 
     .map-foot {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px;
-      background: var(--raised); font-size: 12.5px; color: var(--muted);
+      padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px;
+      background: var(--raised); font-size: 12px; color: var(--muted);
     }
     .map-foot code { font-family: var(--font-mono); color: var(--ink); font-weight: 600; }
 
-    /* Act 3: Swipe Slider Visual Diff */
-    .compare-layout { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; height: 100%; align-items: center; }
+    /* Act 3: Streamlined Compare UI (matches public/app.js + public/atlas.css) */
+    .compare-shell { display: flex; flex-direction: column; height: 100%; }
+    .baseline-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 11px 18px;
+      background: var(--raised); border-bottom: 1px solid var(--line);
+    }
+    .compare-summary { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+    .compare-summary strong { font-weight: 600; color: var(--ink); }
+    .compare-pill {
+      padding: 2px 8px; border-radius: 999px;
+      font-family: var(--font-mono); font-size: 10.5px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .04em;
+      background: var(--ink); color: #ffffff;
+    }
+    .compare-actions { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 550; }
+    .btn-primary {
+      padding: 6px 12px; border-radius: 8px;
+      background: var(--ink); color: #ffffff; font-weight: 600;
+    }
+    .btn-ghost {
+      padding: 6px 11px; border-radius: 8px;
+      background: var(--panel); border: 1px solid var(--line-strong); color: var(--ink);
+    }
+    .btn-text { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; padding: 0 4px; }
+
+    .compare-body {
+      flex: 1; min-height: 0;
+      padding: 14px 20px 16px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .compare-top-row {
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
+    }
+    .eyebrow {
+      font-family: var(--font-mono); font-size: 10.5px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .06em; color: var(--subtle);
+    }
+    .compare-top-row h2 { font-size: 18px; font-weight: 650; letter-spacing: -.02em; margin-top: 2px; }
+    .diff-seg {
+      display: inline-flex; gap: 2px; padding: 3px;
+      background: var(--raised); border: 1px solid var(--line); border-radius: 10px;
+      font-size: 12px; font-weight: 550; color: var(--muted);
+    }
+    .diff-seg span { padding: 5px 12px; border-radius: 7px; }
+    #seg-sbs { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+    .change-grid-row {
+      display: grid; grid-template-columns: 1fr 1fr;
+      border: 1px solid var(--line); border-radius: 11px; overflow: hidden;
+      font-family: var(--font-mono); font-size: 12.5px;
+    }
+    .cg-side {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 8px 14px;
+    }
+    .cg-side.before { background: var(--err-bg); border-right: 1px solid var(--line); }
+    .cg-side.after { background: var(--ok-bg); }
+    .cg-lbl { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+    .cg-side.before .cg-lbl { color: var(--err-ink); }
+    .cg-side.after .cg-lbl { color: var(--ok-ink); }
+    .cg-val { font-weight: 650; color: var(--ink); }
+
+    .diff-panes { position: relative; flex: 1; min-height: 0; }
+    .diff-pane { position: absolute; inset: 0; }
+
+    /* Side-by-side pane */
+    .sbs-grid {
+      height: 100%;
+      display: grid; grid-template-columns: 1fr 1fr;
+      border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+      background: var(--panel);
+    }
+    .sbs-col { display: flex; flex-direction: column; min-height: 0; }
+    .sbs-col + .sbs-col { border-left: 1px solid var(--line); }
+    .sbs-band {
+      padding: 6px 12px; font-size: 11.5px; font-weight: 600;
+      background: var(--raised); color: var(--muted); border-bottom: 1px solid var(--line);
+    }
+    .sbs-band.latest { background: var(--ink); color: #ffffff; border-bottom-color: var(--ink); }
+    .sbs-shot {
+      flex: 1; min-height: 0; padding: 10px;
+      background: #161618; display: flex; align-items: center; justify-content: center;
+    }
+    .sbs-shot img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; display: block; }
+
+    /* Swipe pane */
+    #pane-swipe { opacity: 0; }
     .swipe-stage {
-      height: 100%; border: 1px solid var(--line); border-radius: 13px;
+      height: 100%; border: 1px solid var(--line); border-radius: 12px;
       background-color: var(--canvas);
       background-image: radial-gradient(var(--dot) 1px, transparent 1px);
       background-size: 18px 18px;
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-      padding: 14px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px;
     }
-    .swipe-seg {
-      display: inline-flex; gap: 2px; padding: 3px;
-      background: var(--panel); border: 1px solid var(--line); border-radius: 9px;
-      font-size: 11.5px; font-weight: 550; color: var(--muted);
-    }
-    .swipe-seg span { padding: 3px 10px; border-radius: 6px; }
-    .swipe-seg .on { background: var(--ink); color: #fff; }
     .swipe-frame {
-      position: relative; width: 280px; border-radius: 11px; overflow: hidden;
+      position: relative; height: 274px; border-radius: 11px; overflow: hidden;
       border: 1px solid var(--line-strong); background: #161618;
-      box-shadow: 0 12px 28px rgba(0,0,0,.14);
+      box-shadow: 0 10px 24px rgba(0,0,0,.14);
     }
-    .swipe-frame img { width: 100%; height: auto; display: block; }
-    .swipe-after { position: absolute; inset: 0; clip-path: inset(0 0 0 72%); }
-    .swipe-line { position: absolute; top: 0; bottom: 0; left: 72%; width: 2px; background: #fff; box-shadow: 0 0 10px rgba(0,0,0,.5); }
+    .swipe-frame img { height: 100%; width: auto; display: block; }
+    .swipe-after { position: absolute; inset: 0; clip-path: inset(0 0 0 74%); }
+    .swipe-after img { width: 100%; height: 100%; object-fit: fill; }
+    .swipe-line { position: absolute; top: 0; bottom: 0; left: 74%; width: 2px; background: #fff; box-shadow: 0 0 10px rgba(0,0,0,.5); }
     .swipe-handle {
-      position: absolute; top: 50%; left: 72%; transform: translate(-50%, -50%);
+      position: absolute; top: 50%; left: 74%; transform: translate(-50%, -50%);
       width: 32px; height: 32px; border-radius: 50%;
       background: #fff; color: #111; border: 2px solid #111;
       display: grid; place-items: center; font-size: 12px; font-weight: 700;
@@ -251,29 +346,6 @@
     }
     .tag-b { left: 8px; background: rgba(17,17,17,.85); color: #f5f5f5; }
     .tag-a { right: 8px; background: rgba(255,255,255,.94); color: #111; }
-
-    .compare-info { display: flex; flex-direction: column; gap: 14px; }
-    .diff-badge {
-      display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
-      padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
-      color: var(--err-ink); background: var(--err-bg); border: 1px solid var(--err-border);
-    }
-    .compare-info h2 { font-size: 21px; font-weight: 650; letter-spacing: -.02em; }
-    .compare-info p { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
-    .token-card {
-      border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
-      font-family: var(--font-mono); font-size: 13px;
-    }
-    .token-row { display: flex; justify-content: space-between; padding: 10px 14px; }
-    .token-row.before { background: var(--raised); color: var(--muted); border-bottom: 1px solid var(--line); }
-    .token-row.after { background: var(--err-bg); color: var(--err-ink); font-weight: 600; }
-    .base-pill {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 14px; border-radius: 10px;
-      background: var(--raised); border: 1px solid var(--line);
-      font-size: 12.5px; color: var(--muted);
-    }
-    .base-pill strong { color: var(--ink); }
 
     /* Act 4: Export offline HTML */
     .export-layout { display: grid; grid-template-columns: 1fr 1.25fr; gap: 18px; height: 100%; }
@@ -324,7 +396,7 @@
     .play-chip { padding: 6px 13px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 12.5px; font-weight: 600; }
 
     /* Footer */
-    footer { display: grid; gap: 8px; }
+    footer { display: grid; gap: 7px; }
     .rule { height: 3px; border-radius: 999px; background: var(--line-strong); overflow: hidden; }
     #elapsed { height: 100%; background: var(--ink); transform-origin: left; }
     .captions { display: grid; font-size: 13.5px; }
@@ -349,8 +421,8 @@
       <div class="command-row">
         <div class="titles">
           <h1 id="title-1">Record a journey</h1>
-          <h1 id="title-2" style="opacity:0">Map &amp; pin baseline</h1>
-          <h1 id="title-3" style="opacity:0">Swipe to compare</h1>
+          <h1 id="title-2" style="opacity:0">Map &amp; save baseline</h1>
+          <h1 id="title-3" style="opacity:0">Compare captures</h1>
           <h1 id="title-4" style="opacity:0">Share offline HTML</h1>
         </div>
         <div class="cmd-box" aria-label="CLI command">
@@ -395,77 +467,115 @@
           </div>
         </div>
 
-        <!-- ACT 2: VISUAL FLOWBOARD & PIN BASELINE -->
+        <!-- ACT 2: VISUAL FLOWBOARD & SAVE BASELINE -->
         <div class="act" id="act-2">
           <div class="map-layout">
             <div class="map-top">
               <div><b>Promotion activation</b> · Visual flowboard · 2 paths</div>
-              <div class="badge-ok" id="pin-badge">● 2/2 verified · Baseline pinned</div>
+              <div class="badge-ok" id="pin-badge">● 2/2 verified · Baseline saved</div>
             </div>
             <div class="routes">
-              <svg viewBox="0 0 1172 326" aria-hidden="true">
+              <div class="canvas-chip-tl"><span class="on">↳ Edit after review</span><span>Main path</span></div>
+              <div class="canvas-chip-tr"><span class="on">Screens</span><span>Compact</span></div>
+              <div class="canvas-chip-bl"><span>−</span><span>100%</span><span>+</span><span>Fit</span></div>
+              <svg viewBox="0 0 1180 338" aria-hidden="true">
                 <defs>
-                  <marker id="arr-m" markerWidth="7" markerHeight="7" refX="6.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L7,3.5 L0,7 L1.8,3.5 Z" fill="#111111"/></marker>
-                  <marker id="arr-a" markerWidth="7" markerHeight="7" refX="6.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L7,3.5 L0,7 L1.8,3.5 Z" fill="#c7c7c5"/></marker>
+                  <marker id="arr-m" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M1,1.2 L6.8,4 L1,6.8 L2.4,4 Z" fill="#111111"/></marker>
+                  <marker id="arr-a" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M1,1.2 L6.8,4 L1,6.8 L2.4,4 Z" fill="#c7c7c5"/></marker>
                 </defs>
-                <path class="edge" marker-end="url(#arr-m)" d="M222,102 H336"/>
-                <path class="edge alt" marker-end="url(#arr-a)" d="M524,102 H934"/>
-                <path class="edge" marker-end="url(#arr-m)" d="M430,170 C430,248 470,248 538,248"/>
-                <path class="edge" marker-end="url(#arr-m)" d="M726,248 C880,248 1030,248 1030,172"/>
+                <path class="edge" marker-end="url(#arr-m)" d="M232,118 H344"/>
+                <path class="edge alt" marker-end="url(#arr-a)" d="M536,118 H934"/>
+                <path class="edge" marker-end="url(#arr-m)" d="M440,191 C440,256 476,256 544,256"/>
+                <path class="edge" marker-end="url(#arr-m)" d="M736,256 C890,256 1030,256 1030,192"/>
               </svg>
-              <span class="edge-pill" style="left:279px;top:80px">Review</span>
-              <span class="edge-pill" style="left:450px;top:222px">Switch audience</span>
-              <span class="edge-pill" style="left:905px;top:226px">Confirm</span>
+              <span class="edge-pill" style="left:288px;top:96px">Review</span>
+              <span class="edge-pill" style="left:454px;top:228px">Switch audience</span>
+              <span class="edge-pill" style="left:905px;top:234px">Confirm</span>
 
-              <div class="fcard" id="m-settings" style="--x:128px;--y:102px">
-                <div class="fthumb"><img src="assets/step-settings.jpg" alt=""><span class="fnum">01</span></div>
-                <div class="fmeta"><span class="dot start"></span>Settings</div>
+              <div class="fcard" id="m-settings" style="--x:136px;--y:118px">
+                <div class="fthumb"><img src="assets/step-settings.jpg" alt=""></div>
+                <div class="fmeta"><span class="dot start"></span><span>Settings</span><span class="fright"><span class="fnum">01</span></span></div>
               </div>
-              <div class="fcard" id="m-review" style="--x:430px;--y:102px">
-                <div class="fthumb"><img src="assets/step-review.jpg" alt=""><span class="fnum">02</span></div>
-                <div class="fmeta"><span class="dot"></span>Review terms</div>
+              <div class="fcard" id="m-review" style="--x:440px;--y:118px">
+                <div class="fthumb"><img src="assets/step-review.jpg" alt=""></div>
+                <div class="fmeta"><span class="dot"></span><span>Review terms</span><span class="fright"><span class="fnum">02</span></span></div>
               </div>
-              <div class="fcard branch" id="m-branch" style="--x:632px;--y:248px">
-                <div class="fthumb"><img src="assets/diff-before.jpg" alt=""><span class="fnum">03</span><span class="fbranch-tag">↳ Branch</span></div>
-                <div class="fmeta"><span class="dot branch"></span>Re-review</div>
+              <div class="fcard branch" id="m-branch" style="--x:640px;--y:256px">
+                <div class="fthumb"><img src="assets/diff-before.jpg" alt=""></div>
+                <div class="fmeta"><span class="dot branch"></span><span>Re-review</span><span class="fright"><span class="fbranch-tag">Branch</span><span class="fnum">03</span></span></div>
               </div>
-              <div class="fcard" id="m-done" style="--x:1030px;--y:102px">
-                <div class="fthumb"><img src="assets/step-activated.jpg" alt=""><span class="fnum">04</span></div>
-                <div class="fmeta"><span class="dot done"></span>Activated</div>
+              <div class="fcard" id="m-done" style="--x:1030px;--y:118px">
+                <div class="fthumb"><img src="assets/step-activated.jpg" alt=""></div>
+                <div class="fmeta"><span class="dot done"></span><span>Activated</span><span class="fright"><span class="fnum">04</span></span></div>
               </div>
             </div>
             <div class="map-foot">
-              <div>Pinned <code>.flow-atlas/evidence/baseline.json</code></div>
-              <div>Screens · Compact · Light / Dark</div>
+              <div>Saved <code>.flow-atlas/evidence/baseline.json</code></div>
+              <div>Drag cards · Pan &amp; zoom · Light / Dark</div>
             </div>
           </div>
         </div>
 
-        <!-- ACT 3: SWIPE SLIDER VISUAL DIFF -->
+        <!-- ACT 3: STREAMLINED COMPARE (SIDE-BY-SIDE -> SWIPE) -->
         <div class="act" id="act-3">
-          <div class="compare-layout">
-            <div class="swipe-stage">
-              <div class="swipe-seg"><span class="on">Swipe slider</span><span>Side-by-side</span><span>Onion skin</span></div>
-              <div class="swipe-frame">
-                <span class="tag-b">Baseline</span>
-                <span class="tag-a">Current</span>
-                <img src="assets/diff-before.jpg" alt="">
-                <div class="swipe-after" id="swipe-clip"><img src="assets/diff-after.jpg" alt=""></div>
-                <div class="swipe-line" id="swipe-line"></div>
-                <div class="swipe-handle" id="swipe-handle">↔</div>
+          <div class="compare-shell">
+            <div class="baseline-bar">
+              <div class="compare-summary">
+                <span class="compare-pill">Baseline</span>
+                <span>Dec 5, 10:42 PM</span>
+                <span>→</span>
+                <strong>Latest · Dec 5, 11:05 PM</strong>
+              </div>
+              <div class="compare-actions">
+                <span class="btn-primary">Recheck now</span>
+                <span class="btn-ghost">Update baseline</span>
+                <span class="btn-text">Clear baseline</span>
               </div>
             </div>
-            <div class="compare-info">
-              <span class="diff-badge">● Behavior + visual change</span>
-              <h2>Audience edits skip re-review</h2>
-              <p>Drag the swipe curtain to inspect visual regressions side by side against your pinned baseline.</p>
-              <div class="token-card">
-                <div class="token-row before"><span>Baseline · Action</span><span>Review &amp; go live</span></div>
-                <div class="token-row after"><span>Current · Action</span><span>Confirm activation</span></div>
+
+            <div class="compare-body">
+              <div class="compare-top-row">
+                <div>
+                  <div class="eyebrow">Behavior changed · Visual change</div>
+                  <h2>Edit after review / Audience edits skip re-review</h2>
+                </div>
+                <div class="diff-seg">
+                  <span id="seg-sbs">Side-by-side</span>
+                  <span id="seg-swipe">Swipe</span>
+                </div>
               </div>
-              <div class="base-pill">
-                <span>Anchored to <strong>Pinned baseline</strong></span>
-                <span>Update · Clear</span>
+
+              <div class="change-grid-row">
+                <div class="cg-side before"><span class="cg-lbl">Action · Before</span><span class="cg-val">Review &amp; go live</span></div>
+                <div class="cg-side after"><span class="cg-lbl">Action · Now</span><span class="cg-val">Confirm activation</span></div>
+              </div>
+
+              <div class="diff-panes">
+                <div class="diff-pane" id="pane-sbs">
+                  <div class="sbs-grid">
+                    <div class="sbs-col">
+                      <div class="sbs-band">Baseline</div>
+                      <div class="sbs-shot"><img src="assets/diff-before.jpg" alt=""></div>
+                    </div>
+                    <div class="sbs-col">
+                      <div class="sbs-band latest">Latest</div>
+                      <div class="sbs-shot"><img src="assets/diff-after.jpg" alt=""></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="diff-pane" id="pane-swipe">
+                  <div class="swipe-stage">
+                    <div class="swipe-frame">
+                      <span class="tag-b">Baseline</span>
+                      <span class="tag-a">Latest</span>
+                      <img src="assets/diff-before.jpg" alt="">
+                      <div class="swipe-after" id="swipe-clip"><img src="assets/diff-after.jpg" alt=""></div>
+                      <div class="swipe-line" id="swipe-line"></div>
+                      <div class="swipe-handle" id="swipe-handle">↔</div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -506,8 +616,8 @@
         <div class="rule"><div id="elapsed"></div></div>
         <div class="captions">
           <p id="cap-1"><span>Step 1</span> Record clicks in Chromium — zero JSON required.</p>
-          <p id="cap-2"><span>Step 2</span> Review the visual flowboard and pin a baseline.</p>
-          <p id="cap-3"><span>Step 3</span> Swipe across captures to catch visual and state changes.</p>
+          <p id="cap-2"><span>Step 2</span> Review the visual flowboard and save a baseline.</p>
+          <p id="cap-3"><span>Step 3</span> Compare side by side or swipe against your saved baseline.</p>
           <p id="cap-4"><span>Step 4</span> Export one standalone offline HTML walkthrough.</p>
         </div>
       </footer>
@@ -521,8 +631,8 @@
 
     const pillActive = { backgroundColor: '#111111', color: '#ffffff' };
     const pillIdle = { backgroundColor: 'transparent', color: '#666666' };
-    const cardOn = { borderColor: '#111111', boxShadow: '0 0 0 3px rgba(17,17,17,0.14), 0 12px 26px rgba(0,0,0,0.12)', y: -2, duration: 0.2 };
-    const cardOff = { borderColor: '#d4d4d2', boxShadow: '0 2px 8px rgba(0,0,0,0.06)', y: 0, duration: 0.2 };
+    const cardOn = { borderColor: '#111111', borderWidth: 2, boxShadow: '0 0 0 3px rgba(17,17,17,0.12), 0 12px 26px rgba(0,0,0,0.12)', y: -2, duration: 0.2 };
+    const cardOff = { borderColor: '#d4d4d2', borderWidth: 1, boxShadow: '0 2px 8px rgba(0,0,0,0.06)', y: 0, duration: 0.2 };
 
     timeline.from('#elapsed', { scaleX: 0, duration: 14, ease: 'none' }, 0);
 
@@ -563,12 +673,17 @@
       .to('#m-done', cardOn, 6.1)
       .from('#pin-badge', { opacity: 0, y: -4, duration: 0.25 }, 4.6);
 
-    // Act 3: Swipe Slider Compare (7.0s - 10.5s)
+    // Act 3: Streamlined Compare (Side-by-side 7.0s-8.4s -> Swipe 8.4s-10.5s)
     switchAct(2, 3, 7.0);
-    const wipe = { pct: 72 };
+    timeline
+      .to('#seg-sbs', { backgroundColor: 'transparent', color: '#666666', boxShadow: 'none', duration: 0.14 }, 8.45)
+      .to('#seg-swipe', { backgroundColor: '#ffffff', color: '#111111', boxShadow: '0 1px 2px rgba(0,0,0,0.08)', duration: 0.14 }, 8.45)
+      .to('#pane-sbs', { opacity: 0, duration: 0.18 }, 8.45)
+      .to('#pane-swipe', { opacity: 1, duration: 0.2 }, 8.5);
+    const wipe = { pct: 74 };
     timeline.to(wipe, {
       pct: 22,
-      duration: 1.8,
+      duration: 1.25,
       ease: 'power2.inOut',
       onUpdate() {
         const p = wipe.pct.toFixed(2) + '%';
@@ -576,10 +691,10 @@
         document.getElementById('swipe-line').style.left = p;
         document.getElementById('swipe-handle').style.left = p;
       }
-    }, 7.6);
+    }, 8.7);
     timeline.to(wipe, {
-      pct: 36,
-      duration: 0.7,
+      pct: 38,
+      duration: 0.45,
       ease: 'power2.out',
       onUpdate() {
         const p = wipe.pct.toFixed(2) + '%';
@@ -587,7 +702,7 @@
         document.getElementById('swipe-line').style.left = p;
         document.getElementById('swipe-handle').style.left = p;
       }
-    }, 9.5);
+    }, 10.0);
 
     // Act 4: Export offline HTML (10.5s - 14.0s)
     switchAct(3, 4, 10.5);

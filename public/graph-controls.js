@@ -11,7 +11,7 @@ export function mountFlowMap(map) {
   let panX = 0, panY = 0, spaceDown = false, pan = null, drag = null;
   const maximum = 2.6;
 
-  // Store original node positions so "Reset" restores exact Dagre layout
+  // Store original node positions & edge geometry across all layout modes so "Reset" restores exact Dagre layout
   const vertices = [...map.querySelectorAll('.vertex[data-node-idx]')];
   const originals = new Map();
   for (const el of vertices) {
@@ -24,6 +24,9 @@ export function mountFlowMap(map) {
       cy: parseFloat(el.style.getPropertyValue('--c-y'))
     });
   }
+  const originalPaths = [...map.querySelectorAll('.route-edge')].map(el => [el, el.getAttribute('d')]);
+  const originalPorts = [...map.querySelectorAll('.port')].map(el => [el, el.getAttribute('cx'), el.getAttribute('cy')]);
+  const originalPills = [...map.querySelectorAll('.edge-pill')].map(el => [el, el.style.left, el.style.top]);
 
   map.classList.add('is-pannable');
 
@@ -148,7 +151,15 @@ export function mountFlowMap(map) {
       el.style.setProperty('--c-x', orig.cx + 'px');
       el.style.setProperty('--c-y', orig.cy + 'px');
     }
-    updateConnectedEdges(null);
+    for (const [el, d] of originalPaths) if (d !== null) el.setAttribute('d', d);
+    for (const [el, cx, cy] of originalPorts) {
+      if (cx !== null) el.setAttribute('cx', cx);
+      if (cy !== null) el.setAttribute('cy', cy);
+    }
+    for (const [el, left, top] of originalPills) {
+      el.style.left = left;
+      el.style.top = top;
+    }
     if (resetBtn) resetBtn.hidden = true;
   }
 
@@ -406,7 +417,7 @@ export function mountFlowMap(map) {
       fitView();
       return;
     }
-    if (event.key === '1' && !mod && !event.altKey) {
+    if ((event.key === '1' || event.key === '!' || event.code === 'Digit1') && !mod && !event.altKey) {
       event.preventDefault();
       if (event.shiftKey) fitView();
       else actualSize();
@@ -448,17 +459,19 @@ export function mountFlowMap(map) {
     if (!trackId || trackId === tracedTrack) return;
     clearTrace();
     tracedTrack = trackId;
+    const encoded = encodeURIComponent(trackId);
     map.classList.add('has-trace');
     for (const el of map.querySelectorAll('[data-tracks]')) {
       const list = (el.dataset.tracks || '').split(' ');
-      if (list.includes(trackId)) el.classList.add('is-traced');
+      if (list.includes(encoded) || list.includes(trackId)) el.classList.add('is-traced');
     }
   }
   function onPointerOver(event) {
     if (pan || drag?.moved) return;
     const target = event.target.closest('.node, .edge-pill');
     if (!target) return;
-    const trackId = target.dataset.track || (target.dataset.tracks || '').split(' ')[0];
+    const firstEncoded = (target.dataset.tracks || '').split(' ')[0];
+    const trackId = target.dataset.track || (firstEncoded ? decodeURIComponent(firstEncoded) : '');
     if (trackId) setTrace(trackId);
   }
   function onPointerOut(event) {

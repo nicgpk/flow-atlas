@@ -227,19 +227,20 @@ function visualDiffBlock(beforeLabel, beforeSrc, afterLabel, afterSrc, targetTit
     const bLabel = escape(beforeLabel);
     const aLabel = escape(afterLabel);
     const t = escape(targetTitle);
-    return `<div class="visual-diff" data-diff-widget data-diff-mode="slider">
+    return `<div class="visual-diff" data-diff-widget data-diff-mode="sbs">
       <div class="diff-toolbar">
         <div class="diff-seg" role="group" aria-label="Visual comparison mode">
-          <button type="button" data-diff-mode-btn="slider" aria-pressed="true">Swipe slider</button>
-          <button type="button" data-diff-mode-btn="sbs" aria-pressed="false">Side-by-side</button>
-          <button type="button" data-diff-mode-btn="onion" aria-pressed="false">Onion skin</button>
-        </div>
-        <div class="baseline-actions">
-          <button type="button" class="text-button" data-image="${escape(safeBefore)}" data-image-title="${bLabel} — ${t}">Enlarge ${bLabel.toLowerCase()}</button>
-          <button type="button" class="text-button" data-image="${escape(safeAfter)}" data-image-title="${aLabel} — ${t}">Enlarge ${aLabel.toLowerCase()}</button>
+          <button type="button" data-diff-mode-btn="sbs" aria-pressed="true">Side-by-side</button>
+          <button type="button" data-diff-mode-btn="slider" aria-pressed="false">Swipe</button>
         </div>
       </div>
-      <div class="diff-pane" data-diff-pane="slider">
+      <div class="diff-pane" data-diff-pane="sbs">
+        <div class="comparison change-shots">
+          ${comparisonSide(beforeLabel, imageButton(safeBefore, `${beforeLabel} — ${targetTitle}`, `${beforeLabel} of ${targetTitle}`), false)}
+          ${comparisonSide(afterLabel, imageButton(safeAfter, `${afterLabel} — ${targetTitle}`, `${afterLabel} of ${targetTitle}`), true)}
+        </div>
+      </div>
+      <div class="diff-pane" data-diff-pane="slider" hidden>
         <div class="diff-stage">
           <div class="swipe-frame" data-swipe-frame>
             <span class="diff-tag before">${bLabel}</span>
@@ -251,28 +252,7 @@ function visualDiffBlock(beforeLabel, beforeSrc, afterLabel, afterSrc, targetTit
             <div class="swipe-line" data-swipe-line style="left:50%"></div>
             <div class="swipe-handle" data-swipe-handle style="left:50%" aria-hidden="true">↔</div>
           </div>
-          <p class="diff-hint">Drag across the screen to compare <strong>${bLabel}</strong> and <strong>${aLabel}</strong>.</p>
-        </div>
-      </div>
-      <div class="diff-pane" data-diff-pane="sbs" hidden>
-        <div class="comparison change-shots">
-          ${comparisonSide(beforeLabel, imageButton(safeBefore, `${beforeLabel} — ${targetTitle}`, `${beforeLabel} of ${targetTitle}`), false)}
-          ${comparisonSide(afterLabel, imageButton(safeAfter, `${afterLabel} — ${targetTitle}`, `${afterLabel} of ${targetTitle}`), true)}
-        </div>
-      </div>
-      <div class="diff-pane" data-diff-pane="onion" hidden>
-        <div class="diff-stage">
-          <div class="swipe-frame" style="cursor:default">
-            <span class="diff-tag before">${bLabel}</span>
-            <span class="diff-tag after" data-onion-label>${aLabel} 50%</span>
-            <img src="${bUrl}" alt="${bLabel} of ${t}">
-            <img src="${aUrl}" alt="${aLabel} of ${t}" data-onion-img style="position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:.5">
-          </div>
-          <label class="onion-controls">
-            <span>${bLabel}</span>
-            <input type="range" min="0" max="100" value="50" data-onion-range aria-label="Overlay opacity">
-            <span>${aLabel}</span>
-          </label>
+          <p class="diff-hint">Drag handle to compare ${bLabel} and ${aLabel}.</p>
         </div>
       </div>
     </div>`;
@@ -322,68 +302,81 @@ function mountDiffWidgets(root) {
       frame.addEventListener('pointerup', () => { dragging = false; });
       frame.addEventListener('pointercancel', () => { dragging = false; });
     }
-    const range = widget.querySelector('[data-onion-range]');
-    const onionImg = widget.querySelector('[data-onion-img]');
-    const onionLabel = widget.querySelector('[data-onion-label]');
-    if (range && onionImg) {
-      const baseLabel = onionLabel?.textContent.replace(/\s*\d+%$/, '') || 'Current';
-      range.addEventListener('input', () => {
-        const val = Number(range.value);
-        onionImg.style.opacity = String(val / 100);
-        if (onionLabel) onionLabel.textContent = `${baseLabel} ${val}%`;
-      });
-    }
   }
 }
 
-function changeShots(change, fields, pinned = false) {
+function changeShots(change, pinned = false) {
   const target = change.state || change.title;
-  const beforeLabel = pinned ? 'Pinned baseline' : 'Previous capture';
-  const afterLabel = 'Current capture';
-  const block = visualDiffBlock(beforeLabel, change.beforeImage, afterLabel, change.afterImage, target);
-  if (!block) return '';
-  const heading = fields.length ? '<h4 class="change-field">Screenshots</h4>' : '';
-  return `${heading}${block}`;
+  const beforeLabel = pinned ? 'Baseline' : 'Previous';
+  const afterLabel = 'Latest';
+  return visualDiffBlock(beforeLabel, change.beforeImage, afterLabel, change.afterImage, target);
 }
 
-function baselineBar() {
-  const pinned = report?.baseline;
+function baselineBar(flow) {
+  const pinned = 'baseline' in flow ? flow.baseline : report?.baseline;
+  const previous = 'previous' in flow ? flow.previous : report?.previous;
+  const latestTime = formatTime(flow?.captured || report?.captured);
+  const anchorText = pinned
+    ? `<span class="compare-pill is-pinned">Baseline</span> <span>${escape(formatTime(pinned))}</span> <span class="compare-arrow" aria-hidden="true">→</span> <strong>Latest${latestTime ? ' · ' + escape(latestTime) : ''}</strong>`
+    : previous
+      ? `<span class="compare-pill">Previous run</span> <span>${escape(formatTime(previous))}</span> <span class="compare-arrow" aria-hidden="true">→</span> <strong>Latest${latestTime ? ' · ' + escape(latestTime) : ''}</strong>`
+      : `<span class="compare-pill">Latest</span> <span>${escape(latestTime || 'Current capture')}</span> <span class="minor">· No baseline saved yet</span>`;
   if (saved) {
-    return pinned ? `<div class="baseline-bar" role="region" aria-label="Baseline comparison"><span class="minor">Pinned baseline · ${escape(formatTime(pinned))}</span></div>` : '';
+    return `<div class="baseline-bar" role="region" aria-label="Baseline comparison"><div class="compare-summary">${anchorText}</div></div>`;
   }
-  const label = pinned ? `Pinned baseline · ${escape(formatTime(pinned))}` : 'Comparing with previous run';
-  const disabled = updatingBaseline || status.running ? ' disabled' : '';
-  const buttons = pinned
-    ? `<button type="button" data-baseline="pin"${disabled}>Update baseline</button><button type="button" data-baseline="clear"${disabled}>Clear baseline</button>`
-    : `<button type="button" data-baseline="pin"${disabled}>Pin current as baseline</button>`;
-  return `<div class="baseline-bar" role="region" aria-label="Baseline comparison"><span class="minor">${label}</span><div class="baseline-actions">${buttons}</div></div>`;
+  const baseDisabled = updatingBaseline || status.running ? ' disabled' : '';
+  const recheckDisabled = startingCapture || status.running || !status.connected ? ' disabled' : '';
+  const recheckBtn = status.connected
+    ? `<button type="button" class="primary-action" data-recheck${recheckDisabled}>${status.running ? 'Rechecking…' : 'Recheck now'}</button>`
+    : '';
+  const baselineButtons = pinned
+    ? `<button type="button" data-baseline="pin"${baseDisabled}>Update baseline</button><button type="button" class="text-button" data-baseline="clear"${baseDisabled}>Clear baseline</button>`
+    : `<button type="button" data-baseline="pin"${baseDisabled}>Save as baseline</button>`;
+  return `<div class="baseline-bar" role="region" aria-label="Baseline comparison"><div class="compare-summary">${anchorText}</div><div class="baseline-actions">${recheckBtn}${baselineButtons}</div></div>`;
+}
+
+function compareGuide(pinned) {
+  if (saved) return '';
+  return `<ol class="compare-steps" aria-label="How comparison works">
+    <li class="${pinned ? 'is-done' : 'is-active'}"><span class="step-idx">1</span><div><strong>${pinned ? 'Baseline saved' : 'Save a baseline'}</strong><p>${pinned ? 'Future rechecks stay anchored to this snapshot.' : 'Lock this capture as your reference snapshot.'}</p></div></li>
+    <li class="${pinned ? 'is-active' : ''}"><span class="step-idx">2</span><div><strong>Change your app</strong><p>Edit behavior, copy, or states in your project.</p></div></li>
+    <li><span class="step-idx">3</span><div><strong>Recheck now</strong><p>Capture again to review before-and-after diffs here.</p></div></li>
+  </ol>`;
 }
 
 function changesView(flow, changes) {
   const previous = 'previous' in flow ? flow.previous : report.previous;
   const pinned = 'baseline' in flow ? flow.baseline : report?.baseline;
   const exampleLink = example?.flow === flow.id ? '<button class="example-link" data-view="example">View tested example →</button>' : '';
-  const bar = baselineBar();
+  const bar = baselineBar(flow);
   if (!changes.length) {
-    return `${bar}<section class="notice"><h3>${previous ? 'No behavior changes' : 'First capture recorded'}</h3>
-      <p>${previous ? `Observed values and transitions match the ${pinned ? 'pinned baseline' : 'capture'} from ${escape(formatTime(previous))}.` :
-      'Run this journey again to compare its observed values and transitions.'}</p>${exampleLink}</section>`;
+    const heading = previous ? 'No changes detected' : 'Ready to compare';
+    const copy = pinned
+      ? `Latest capture matches your saved baseline from ${escape(formatTime(pinned))}. Edit your app and click Recheck now to catch regressions.`
+      : previous
+        ? `Observed values and transitions match the previous run from ${escape(formatTime(previous))}.`
+        : 'Save this capture as a baseline, make a change in your app, and click Recheck now.';
+    return `${bar}<section class="notice compare-empty"><h3>${heading}</h3><p>${copy}</p>${compareGuide(Boolean(pinned))}${exampleLink}</section>`;
   }
   const heading = pinned ? 'Changes since the pinned baseline' : 'Changes since the previous capture';
   return `${bar}<section class="changes" aria-label="${heading}">
-    <p class="minor">${escape(formatTime(previous))} → ${escape(formatTime(flow.captured))}</p>
     ${changes.map(change => {
       const fields = change.fields || [];
       const eyebrow = change.visualChanged && fields.length ? `${change.label} · Visual change` : change.label;
-      const shots = changeShots(change, fields, Boolean(pinned));
-      const fieldsMarkup = fields.map(field => `<h4 class="change-field">${escape(field.name)}</h4><div class="comparison change-grid">
-          ${comparisonSide('Before', `<p>${escape(field.from || 'empty')}</p>`)}
-          ${comparisonSide('Now', `<p>${escape(field.to || 'empty')}</p>`, true)}</div>`).join('');
-      return `<article class="${shots && fields.length ? 'diff-split' : ''}">
-        <div class="diff-details"><p class="eyebrow">${escape(eyebrow)}</p>
+      const shots = changeShots(change, Boolean(pinned));
+      const fieldsMarkup = fields.length ? `<div class="diff-fields">${fields.map(field => `<div class="diff-field-row">
+          <h4 class="change-field">${escape(field.name)}</h4>
+          <div class="comparison change-grid">
+            ${comparisonSide('Before', `<p>${escape(field.from || 'empty')}</p>`)}
+            ${comparisonSide('Now', `<p>${escape(field.to || 'empty')}</p>`, true)}
+          </div>
+        </div>`).join('')}</div>` : '';
+      return `<article class="change-card">
+        <div class="change-card-head">
+          <p class="eyebrow">${escape(eyebrow)}</p>
           <h3>${escape(change.title)}${change.state ? ' / ' + escape(change.state) : ''}</h3>
-          ${fieldsMarkup}
         </div>
+        ${fieldsMarkup}
         ${shots ? `<div class="diff-visual">${shots}</div>` : ''}
       </article>`;
     }).join('')}${exampleLink}</section>`;
@@ -391,18 +384,25 @@ function changesView(flow, changes) {
 
 function exampleView() {
   const field = example.fields[0];
-  return `<section class="changes example"><div class="path-head"><span class="eyebrow">Tested comparison</span>
-    <button class="text-button" data-view="changes">Current changes</button></div>
-    <div class="diff-split">
-      <div class="diff-visual">${visualDiffBlock('Baseline', example.beforeImage, 'Modified copy', example.afterImage, example.title)}</div>
-      <div class="diff-details">
-        <h3>${escape(example.title)}</h3><p>${escape(example.action)}</p>
-        <div class="comparison change-grid">
-          ${comparisonSide('Baseline', `<p class="example-action"><small>${escape(field.name)}</small><strong>${escape(field.from)}</strong></p>`)}
-          ${comparisonSide('Modified copy', `<p class="example-action"><small>${escape(field.name)}</small><strong>${escape(field.to)}</strong></p>`, true)}
+  return `<section class="changes example">
+    <div class="path-head"><span class="eyebrow">Tested comparison</span>
+      <button class="text-button" data-view="changes">← Back to Compare</button></div>
+    <article class="change-card">
+      <div class="change-card-head">
+        <h3>${escape(example.title)}</h3>
+        <p class="minor">${escape(example.action)}</p>
+      </div>
+      <div class="diff-fields">
+        <div class="diff-field-row">
+          <h4 class="change-field">${escape(field.name)}</h4>
+          <div class="comparison change-grid">
+            ${comparisonSide('Baseline', `<p class="example-action"><small>${escape(field.name)}</small><strong>${escape(field.from)}</strong></p>`)}
+            ${comparisonSide('Modified copy', `<p class="example-action"><small>${escape(field.name)}</small><strong>${escape(field.to)}</strong></p>`, true)}
+          </div>
         </div>
       </div>
-    </div>
+      <div class="diff-visual">${visualDiffBlock('Baseline', example.beforeImage, 'Modified copy', example.afterImage, example.title)}</div>
+    </article>
   </section>`;
 }
 
@@ -422,7 +422,7 @@ function render() {
   const review = $('#review');
   const active = document.activeElement;
   const attr = review.contains(active) && active.getAttributeNames().find(name =>
-    ['id', 'data-frame', 'data-case', 'data-view', 'data-move', 'data-zoom', 'data-image', 'data-map-zoom', 'data-map-density', 'data-map-branches', 'data-baseline'].includes(name));
+    ['id', 'data-frame', 'data-case', 'data-view', 'data-move', 'data-zoom', 'data-image', 'data-map-zoom', 'data-map-density', 'data-map-branches', 'data-baseline', 'data-recheck'].includes(name));
   const focusTarget = attr && '[' + attr + '="' + CSS.escape(active.getAttribute(attr)) + '"]' + (active.dataset.track ? '[data-track="' + CSS.escape(active.dataset.track) + '"]' : '');
   const changes = (report.changes || []).filter(change => change.flow === flow.id);
   const inCompare = view !== 'map';
@@ -562,6 +562,7 @@ $('#review').addEventListener('click', async event => {
   }
   if (button.hasAttribute('data-zoom')) zoom(frame.image, frame.title);
   if (data.image) zoom(data.image, data.imageTitle);
+  if (button.hasAttribute('data-recheck')) await triggerRecheck();
   if (data.baseline) await updateBaseline(data.baseline);
 });
 window.addEventListener('popstate', () => { stopReplay(); render(); });
@@ -594,10 +595,11 @@ $('#share').onclick = () => {
     previous: 'previous' in selection.flow ? selection.flow.previous : report.previous,
     href: new URL(route(selection.flow.id, selection.scenario.id, selection.frame.id, selection.view), location.href).href });
 };
-$('#capture').onclick = async () => {
+async function triggerRecheck() {
+  if (startingCapture || status.running || !status.connected) return;
   if ($('#tools')) $('#tools').open = false;
   startingCapture = true;
-  $('#capture').disabled = true;
+  showStatus(status);
   try {
     const id = selected().flow?.id;
     const res = await fetch('/api/capture' + (id ? '?flow=' + encodeURIComponent(id) : ''), { method: 'POST', headers: { 'x-flow-atlas': 'capture' } });
@@ -605,13 +607,19 @@ $('#capture').onclick = async () => {
     status = data;
   } catch (e) { notify(e.message); }
   finally { startingCapture = false; showStatus(status); }
-};
+}
+$('#capture').onclick = triggerRecheck;
 function showStatus(data) {
   status = data;
   $('.workspace').textContent = data.project || 'Flows';
   $('#connection').textContent = data.watching ? 'Watching project files' : data.connected ? 'Project configured' : 'Saved captures';
-  $('#capture').disabled = startingCapture || data.running || !data.connected;
+  const captureDisabled = startingCapture || data.running || !data.connected;
+  $('#capture').disabled = captureDisabled;
   $('#capture').textContent = data.running ? 'Rechecking…' : 'Recheck live app';
+  for (const button of $('#review').querySelectorAll('[data-recheck]')) {
+    button.disabled = captureDisabled;
+    button.textContent = data.running ? 'Rechecking…' : 'Recheck now';
+  }
   for (const button of $('#review').querySelectorAll('[data-baseline]')) {
     button.disabled = updatingBaseline || Boolean(data.running);
   }
