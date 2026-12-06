@@ -305,9 +305,8 @@ test('pinned baseline workflow works end-to-end through server.mjs and Compare c
     await page.goto(viewerUrl);
     await page.getByRole('heading', { name: 'Release approval' }).waitFor();
 
-    // Open Compare captures and pin current capture as baseline
-    await page.getByText('More tools', { exact: true }).click();
-    await page.getByRole('button', { name: 'Compare captures' }).click();
+    // Open Compare and pin current capture as baseline
+    await page.locator('#compare').click();
     await page.locator('.baseline-bar').getByText('Comparing with previous run').waitFor();
     await page.getByRole('button', { name: 'Pin current as baseline' }).click();
 
@@ -318,8 +317,9 @@ test('pinned baseline workflow works end-to-end through server.mjs and Compare c
     const firstPinned = JSON.parse(await readFile(baselineFile, 'utf8'));
     assert.equal(firstPinned.baseline, firstPinned.captured);
 
-    // Mutate served page and recheck live app via viewer button
+    // Mutate served page and recheck live app via Settings menu
     nextStatus = 'Needs sign-off';
+    await page.locator('#tools > summary').click();
     await page.getByRole('button', { name: 'Recheck live app' }).click();
     await page.locator('section.changes[aria-label="Changes since the pinned baseline"]').waitFor({ timeout: 20000 });
     await page.locator('.change-grid .comparison-side').filter({ hasText: 'Before' })
@@ -330,6 +330,7 @@ test('pinned baseline workflow works end-to-end through server.mjs and Compare c
 
     // Recheck again with same mutated page: diff remains anchored to pinned baseline
     const beforeSecondRecheck = (await latestReport()).id;
+    await page.locator('#tools > summary').click();
     await page.getByRole('button', { name: 'Recheck live app' }).click();
     await waitFor(async () => {
       const [rep, st] = await Promise.all([latestReport(), latestStatus()]);

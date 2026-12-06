@@ -4,15 +4,15 @@ Flow Atlas turns a journey through your web app into a map. Follow a branch and 
 
 ## See it in nine seconds
 
-[![A draft goes into review. The main path leads to approval. A revision branch passes through Changes requested and Back in review before rejoining at Approved.](demo/walkthrough.jpg)](demo/walkthrough.mp4)
+[![Flow Atlas visual flowboard showing a draft going into review, branching through Changes requested and Back in review, and rejoining at Approved alongside a synchronized step inspector.](demo/walkthrough.jpg)](demo/walkthrough.mp4)
 
-A draft goes into review, takes a detour for changes and rejoins the main path at approval. [Watch the clip](demo/walkthrough.mp4) · [HyperFrames source](demo/film/index.html)
+Screen-thumbnail cards map the full journey—a draft enters review, branches for changes, and rejoins at approval alongside a synchronized step inspector. [Watch the clip](demo/walkthrough.mp4) · [HyperFrames source](demo/film/index.html)
 
 ## How you use it
 
-[![Four-step Flow Atlas workflow: record a journey in Chromium with the floating recorder HUD, map and pin a baseline, compare later runs against that pinned baseline, and export a standalone offline HTML walkthrough.](demo/usage.jpg)](demo/usage.mp4)
+[![Four-step Flow Atlas workflow: record clicks in Chromium, inspect the visual flowboard and pin a baseline, swipe across captures to catch visual and state changes, and export one standalone offline HTML walkthrough.](demo/usage.jpg)](demo/usage.mp4)
 
-Record clicks in Chromium with no JSON, capture and pin a baseline, catch changes side by side, and export one offline HTML walkthrough. [Watch the workflow clip](demo/usage.mp4) · [HyperFrames source](demo/usage-film/index.html)
+Record clicks in Chromium with no JSON, review the visual flowboard and pin a baseline, swipe across captures to catch regressions, and export one offline HTML walkthrough. [Watch the workflow clip](demo/usage.mp4) · [HyperFrames source](demo/usage-film/index.html)
 
 ## Try the map
 
@@ -134,10 +134,10 @@ Environment variables:
 
 ## Using the viewer
 
-- **Navigate & zoom:** Pick a route in **Choose a walkthrough**, select nodes on the map, or focus a node and use arrow keys (`←`/`↑`/`→`/`↓`). Use **−** / **Fit** / **+** to resize the map, **Play walkthrough** to step through frames, and click any screenshot to enlarge it.
-- **Status badges:** Paths with failed checks show `[!]` (`[!] Needs review`); incomplete paths show `[?]` (`[?] Unverified`). Open **Inspect evidence** on a step to compare expected vs. observed values.
-- **More tools:** **Compare captures** shows changed values and side-by-side before/after screenshots; use **Pin current as baseline** (then **Update baseline** or **Clear baseline**) to compare future runs against a saved baseline instead of only the previous run. **Record a walkthrough** (available for `publicDir` projects) captures interactive checkpoints and runs **Save & verify**; **Recheck live app** reruns the active flow on demand.
-- **Share → Download HTML:** Exports the current map (or comparison) with embedded screenshots as a single offline HTML file, or use **Copy local link** for this machine.
+- **Visual flowboard & zoom:** Switch between **Screens** (screen-thumbnail cards with connector action pills) and **Compact** density, drag to pan the dot-grid canvas, toggle **Light / Dark** monotone themes in the top bar, pick a route in **Choose a walkthrough**, or use arrow keys (`←`/`↑`/`→`/`↓`) on focused nodes. Use **−** / **Fit** / **+** to resize the board, **Play walkthrough** to step through frames, and click **Expand** on any screenshot to enlarge it.
+- **Status indicators:** Semantic status pills and node markers highlight verified steps (green), intermediate progress (blue), alternate branches/alerts (amber), and failed checks (**Needs review**, rose). Failed steps show the mismatched expectation inline automatically.
+- **Compare & baselines:** Use the top **Flow | Compare** switch to inspect changed values and compare before/after screenshots with **Swipe slider**, **Side-by-side**, or **Onion skin** overlay modes. Use **Pin current as baseline** (then **Update baseline** or **Clear baseline**) to anchor future diffs to a saved baseline instead of only the previous run.
+- **Settings & sharing:** Open **Settings** in the top bar to run **Recheck live app**, launch **Record a walkthrough** (for `publicDir` projects), open the target page, or inspect detected source branches. Choose **Share → Download HTML** to export the current visual flowboard (or comparison) with embedded thumbnails and Light/Dark support as a single offline HTML file.
 
 For configuration details, auth/database guidance, and demo film scripts, see [How Flow Atlas works](docs/how-it-works.md).
 

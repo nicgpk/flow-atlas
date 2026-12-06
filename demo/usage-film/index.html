@@ -8,572 +8,329 @@
   <style>
     @font-face { font-family: Plex; src: url("assets/ibm-plex-mono.woff2") format("woff2"); }
     :root {
-      --bg: #101010;
-      --panel: #191919;
-      --raised: #222222;
-      --ink: #f2f2f2;
-      --muted: #b8b8b8;
-      --line: #777777;
-      --soft: #3d3d3d;
-      --slate: #82878e;
-      --blue: #7188a4;
-      --amber: #a17d48;
-      --sage: #6f8c78;
-      --rose: #c97b84;
-      --gold: #edce89;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: Plex, ui-monospace, Consolas, monospace;
+      --canvas: #f5f5f4;
+      --dot: #d6d3d1;
+      --panel: #ffffff;
+      --raised: #f5f5f4;
+      --line: #e5e5e4;
+      --line-strong: #d4d4d2;
+      --ink: #111111;
+      --muted: #666666;
+      --subtle: #8a8a8a;
+      --ok-ink: #047857; --ok-bg: #ecfdf5; --ok-border: #a7f3d0; --ok-dot: #10b981;
+      --warn-ink: #b45309; --warn-bg: #fffbeb; --warn-border: #fde68a; --warn-dot: #f59e0b;
+      --err-ink: #be123c; --err-bg: #fff1f2; --err-border: #fecdd3; --err-dot: #e11d48;
+      --info-dot: #3b82f6;
+      --neutral-dot: #9ca3af;
     }
     * { box-sizing: border-box; }
-    body, h1, h2, p { margin: 0; }
+    body, h1, h2, h3, p { margin: 0; }
     body {
       color: var(--ink);
-      background: var(--bg);
-      font: 20px/1.3 Plex, Consolas, monospace;
+      background: var(--canvas);
+      font: 15px/1.4 var(--font-sans);
       -webkit-font-smoothing: antialiased;
     }
-    #film {
-      width: 1280px;
-      height: 720px;
-      overflow: hidden;
-      background: var(--bg);
-    }
+    #film { width: 1280px; height: 720px; overflow: hidden; background: var(--canvas); }
     .frame {
-      width: 100%;
-      height: 100%;
-      padding: 28px 46px 26px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
+      width: 100%; height: 100%;
+      padding: 20px 32px 18px;
+      display: flex; flex-direction: column; gap: 14px;
     }
 
     /* Header & workflow rail */
     header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--line);
-      padding-bottom: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 16px;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .04);
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      font-size: 23px;
-      letter-spacing: -.03em;
+    .brand { display: flex; align-items: center; gap: 9px; font-size: 15.5px; font-weight: 650; letter-spacing: -.015em; }
+    .brand img { width: 24px; height: 24px; border-radius: 6px; }
+    .rail {
+      display: flex; gap: 4px; padding: 3px;
+      background: var(--raised); border: 1px solid var(--line); border-radius: 10px;
     }
-    .brand img { width: 32px; height: 32px; }
-    .rail { display: flex; gap: 8px; }
     .pill {
-      padding: 5px 13px;
-      border: 1px solid var(--soft);
-      background: var(--panel);
-      color: var(--muted);
-      font-size: 19px;
-      letter-spacing: -.04em;
+      padding: 5px 13px; border-radius: 7px;
+      color: var(--muted); font-size: 13px; font-weight: 550;
     }
-    #pill-1 {
-      background: var(--ink);
-      color: var(--bg);
-      border-color: var(--ink);
-    }
+    #pill-1 { background: var(--ink); color: #ffffff; }
 
     /* Command bar + active heading */
-    .command-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 20px;
-    }
-    .titles { display: grid; min-width: 390px; }
-    .titles h1 {
-      grid-area: 1 / 1;
-      font-size: 34px;
-      line-height: 1.08;
-      font-weight: 400;
-      letter-spacing: -.05em;
-    }
+    .command-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+    .titles { display: grid; min-width: 340px; }
+    .titles h1 { grid-area: 1 / 1; font-size: 26px; line-height: 1.1; font-weight: 650; letter-spacing: -.03em; }
     .cmd-box {
-      flex: 1;
-      display: grid;
-      border: 1px solid var(--line);
-      background: var(--panel);
+      flex: 1; display: grid;
+      background: #141416; color: #f5f5f5;
+      border: 1px solid #27272a; border-radius: 11px;
       padding: 10px 16px;
-      font-size: 19px;
-      letter-spacing: -.035em;
+      font-family: var(--font-mono); font-size: 14.5px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.08);
     }
-    .cmd-line {
-      grid-area: 1 / 1;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      white-space: nowrap;
-      overflow: hidden;
-    }
-    .prompt { color: var(--gold); }
+    .cmd-line { grid-area: 1 / 1; display: flex; align-items: center; gap: 10px; white-space: nowrap; overflow: hidden; }
+    .prompt { color: #a1a1aa; }
 
     /* Main stage */
     .stage {
-      position: relative;
-      flex: 1;
-      border: 1px solid var(--line);
+      position: relative; flex: 1;
+      border: 1px solid var(--line); border-radius: 16px;
       background: var(--panel);
+      box-shadow: 0 1px 3px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.04);
       overflow: hidden;
     }
-    .act {
-      position: absolute;
-      inset: 0;
-      padding: 20px;
-      opacity: 0;
-    }
+    .act { position: absolute; inset: 0; padding: 20px; opacity: 0; }
     #act-1 { opacity: 1; }
 
     /* Act 1: Record in Chromium */
-    .record-layout {
-      display: grid;
-      grid-template-columns: 1.32fr 1fr;
-      gap: 18px;
-      height: 100%;
-    }
+    .record-layout { display: grid; grid-template-columns: 1.32fr 1fr; gap: 18px; height: 100%; }
     .browser-win {
-      position: relative;
-      border: 1px solid var(--line);
-      background: var(--bg);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
+      position: relative; border: 1px solid var(--line-strong); border-radius: 13px;
+      background: #fafaf9; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 4px 16px rgba(0,0,0,.05);
     }
     .browser-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 14px;
-      border-bottom: 1px solid var(--soft);
-      background: var(--raised);
-      font-size: 19px;
-      color: var(--ink);
-      letter-spacing: -.03em;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 9px 14px; border-bottom: 1px solid var(--line);
+      background: var(--panel); font-size: 13px; font-family: var(--font-mono); color: var(--ink);
     }
-    .browser-bar span { color: var(--muted); }
-    .app-body {
-      padding: 18px 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .app-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .app-head h2 {
-      font-size: 25px;
-      font-weight: 400;
-      letter-spacing: -.03em;
-    }
+    .browser-bar span { color: var(--subtle); font-family: var(--font-sans); font-size: 12px; font-weight: 500; }
+    .app-body { padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; }
+    .app-head { display: flex; align-items: center; justify-content: space-between; }
+    .app-head h2 { font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
     .status-chip {
-      padding: 4px 12px;
-      border: 1px solid var(--blue);
-      color: var(--ink);
-      font-size: 19px;
-      letter-spacing: -.03em;
+      padding: 4px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+      border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8;
     }
     .input-mock {
-      padding: 9px 14px;
-      border: 1px solid var(--line);
-      background: var(--panel);
-      font-size: 19px;
-      color: var(--ink);
-      max-width: 340px;
+      padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: 9px;
+      background: var(--panel); font-family: var(--font-mono); font-size: 14px; max-width: 340px;
     }
     .app-btn {
-      align-self: flex-start;
-      padding: 8px 16px;
-      border: 1px solid var(--ink);
-      background: var(--ink);
-      color: var(--bg);
-      font-size: 19px;
-      letter-spacing: -.02em;
+      align-self: flex-start; padding: 9px 18px; border-radius: 9px;
+      background: var(--ink); color: #fff; font-size: 14px; font-weight: 600;
     }
-
-    /* Floating recorder HUD */
     .hud {
-      position: absolute;
-      right: 12px;
-      bottom: 12px;
-      width: 404px;
-      background: rgba(16, 16, 16, 0.98);
-      border: 1px solid var(--line);
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+      position: absolute; right: 14px; bottom: 14px; width: 390px;
+      background: rgba(17, 17, 17, 0.96); color: #f5f5f5;
+      border: 1px solid #2e2e32; border-radius: 13px;
+      padding: 13px 15px; display: flex; flex-direction: column; gap: 10px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, .28);
     }
-    .hud-status {
-      font-size: 19px;
-      letter-spacing: -.04em;
-      color: var(--gold);
-      display: grid;
-    }
+    .hud-status { font-family: var(--font-mono); font-size: 13px; color: #fbbf24; display: grid; }
     .hud-status span { grid-area: 1 / 1; }
     .hud-btns { display: flex; gap: 8px; }
     .hud-btn {
-      font-size: 19px;
-      letter-spacing: -.04em;
-      padding: 6px 11px;
-      border: 1px solid var(--line);
-      background: #262626;
-      color: var(--ink);
+      font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 8px;
+      border: 1px solid #3f3f46; background: #27272a; color: #f5f5f5;
     }
-    .hud-btn.primary {
-      background: var(--ink);
-      color: var(--bg);
-      border-color: var(--ink);
-    }
+    .hud-btn.primary { background: #ffffff; color: #111111; border-color: #ffffff; }
 
-    /* Config output card */
     .code-pane {
-      border: 1px solid var(--soft);
-      background: var(--bg);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
+      border: 1px solid var(--line); border-radius: 13px; background: var(--raised);
+      display: flex; flex-direction: column; overflow: hidden;
     }
     .pane-head {
-      padding: 8px 14px;
-      border-bottom: 1px solid var(--soft);
-      background: var(--raised);
-      font-size: 19px;
-      letter-spacing: -.03em;
-      color: var(--ink);
-      display: flex;
-      justify-content: space-between;
+      padding: 9px 14px; border-bottom: 1px solid var(--line); background: var(--panel);
+      font-family: var(--font-mono); font-size: 13px; font-weight: 600;
+      display: flex; justify-content: space-between;
     }
-    .pane-head span { color: var(--muted); }
-    .step-list {
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      flex: 1;
-      justify-content: space-between;
-    }
+    .pane-head span { color: var(--subtle); font-weight: 500; }
+    .step-list { padding: 16px; display: flex; flex-direction: column; gap: 12px; flex: 1; justify-content: space-between; }
     .cfg-row {
-      padding: 10px 14px;
-      border: 1px solid var(--soft);
-      background: var(--panel);
-      font-size: 19px;
-      letter-spacing: -.03em;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+      padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px;
+      background: var(--panel); font-size: 14px; font-weight: 600;
+      display: flex; justify-content: space-between; align-items: center;
     }
-    .cfg-row span { color: var(--muted); }
+    .cfg-row span { font-family: var(--font-mono); font-size: 12.5px; font-weight: 500; color: var(--muted); }
     .cfg-done {
-      padding: 10px 14px;
-      border: 1px solid var(--sage);
-      background: rgba(111, 140, 120, 0.14);
-      color: var(--ink);
-      font-size: 19px;
-      letter-spacing: -.03em;
+      padding: 11px 14px; border-radius: 10px; font-size: 13.5px; font-weight: 600;
+      border: 1px solid var(--ok-border); background: var(--ok-bg); color: var(--ok-ink);
     }
 
-    /* Act 2: Map & Pin Baseline */
-    .map-layout {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      gap: 14px;
-    }
-    .map-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 20px;
-      letter-spacing: -.03em;
-      color: var(--muted);
-    }
-    .map-top b { color: var(--ink); font-weight: 400; }
+    /* Act 2: Visual Flowboard & Pin Baseline */
+    .map-layout { display: flex; flex-direction: column; height: 100%; gap: 12px; }
+    .map-top { display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: var(--muted); }
+    .map-top b { color: var(--ink); font-weight: 650; }
     .badge-ok {
-      padding: 5px 13px;
-      border: 1px solid var(--sage);
-      background: rgba(111, 140, 120, 0.16);
-      color: var(--ink);
-      font-size: 19px;
-      letter-spacing: -.03em;
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+      border: 1px solid var(--ok-border); background: var(--ok-bg); color: var(--ok-ink);
     }
     .routes {
-      position: relative;
-      flex: 1;
-      border: 1px solid var(--soft);
-      background-color: var(--bg);
-      background-image: radial-gradient(circle, #333 .9px, transparent 1px);
+      position: relative; flex: 1; border: 1px solid var(--line); border-radius: 13px;
+      background-color: var(--canvas);
+      background-image: radial-gradient(var(--dot) 1px, transparent 1px);
       background-size: 18px 18px;
+      overflow: hidden;
     }
-    .routes svg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
+    .routes svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .routes .edge { fill: none; stroke: var(--ink); stroke-width: 2.1; stroke-linecap: round; }
+    .routes .edge.alt { stroke: #c7c7c5; stroke-width: 1.5; stroke-dasharray: 5 5; }
+    .edge-pill {
+      position: absolute; transform: translate(-50%, -50%);
+      padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: var(--panel); border: 1px solid var(--ink); color: var(--ink);
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
     }
-    .routes .edge {
-      fill: none;
-      stroke: var(--ink);
-      stroke-width: 2;
-      vector-effect: non-scaling-stroke;
+    .fcard {
+      position: absolute; left: var(--x); top: var(--y);
+      width: 186px; height: 136px; transform: translate(-50%, -50%);
+      background: var(--panel); border: 1.5px solid var(--line-strong); border-radius: 13px;
+      padding: 6px 6px 8px; display: flex; flex-direction: column; gap: 6px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.06);
     }
-    .routes .edge.alt {
-      stroke: var(--muted);
-      stroke-dasharray: 5 6;
+    .fcard.branch { border-style: dashed; }
+    .fthumb {
+      position: relative; height: 92px; border-radius: 8px; overflow: hidden;
+      background: #161618; border: 1px solid var(--line);
     }
-    .node {
-      position: absolute;
-      left: var(--x);
-      top: var(--y);
-      width: var(--w);
-      height: 60px;
-      transform: translate(-50%, -50%);
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 0 14px;
-      border: 1px solid var(--muted);
-      background: var(--bg);
-      color: var(--ink);
-      font-size: 20px;
-      letter-spacing: -.04em;
+    .fthumb img { width: 100%; height: 100%; object-fit: cover; object-position: center 65%; display: block; }
+    .fnum {
+      position: absolute; top: 5px; left: 5px;
+      font-family: var(--font-mono); font-size: 9.5px; font-weight: 600;
+      color: #fff; background: rgba(17,17,17,.8); padding: 1px 5px; border-radius: 5px;
     }
-    .node::before {
-      content: "";
-      flex: 0 0 11px;
-      height: 11px;
-      border: 2px solid var(--blue);
-      border-radius: 50%;
-      background: var(--blue);
+    .fbranch-tag {
+      position: absolute; top: 5px; right: 5px;
+      font-size: 9.5px; font-weight: 600;
+      color: var(--warn-ink); background: var(--warn-bg); border: 1px solid var(--warn-border);
+      padding: 1px 5px; border-radius: 5px;
     }
-    .node.start::before { border-color: var(--slate); background: transparent; }
-    .node.branch { border-style: dashed; }
-    .node.branch::before { border-color: var(--amber); border-radius: 0; background: var(--amber); transform: rotate(45deg) scale(.85); }
-    .node.done::before { border-color: var(--sage); border-radius: 1px; background: var(--sage); }
-    .map-foot {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 14px;
-      border: 1px solid var(--soft);
-      background: var(--bg);
-      font-size: 19px;
-      letter-spacing: -.03em;
-      color: var(--muted);
-    }
-    .map-foot strong { color: var(--ink); font-weight: 400; }
+    .fmeta { display: flex; align-items: center; gap: 7px; padding: 0 3px; font-size: 12px; font-weight: 600; }
+    .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--info-dot); flex: none; }
+    .dot.start { background: transparent; border: 1.75px solid var(--neutral-dot); }
+    .dot.branch { background: var(--warn-dot); border-radius: 2px; transform: rotate(45deg) scale(.86); }
+    .dot.done { background: var(--ok-dot); box-shadow: 0 0 0 3px rgba(16,185,129,.2); }
 
-    /* Act 3: Compare against pinned baseline */
-    .compare-layout {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      gap: 14px;
+    .map-foot {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px;
+      background: var(--raised); font-size: 12.5px; color: var(--muted);
     }
-    .baseline-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 16px;
-      border: 1px solid var(--line);
-      background: var(--raised);
-      font-size: 19px;
-      letter-spacing: -.03em;
+    .map-foot code { font-family: var(--font-mono); color: var(--ink); font-weight: 600; }
+
+    /* Act 3: Swipe Slider Visual Diff */
+    .compare-layout { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; height: 100%; align-items: center; }
+    .swipe-stage {
+      height: 100%; border: 1px solid var(--line); border-radius: 13px;
+      background-color: var(--canvas);
+      background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+      background-size: 18px 18px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      padding: 14px;
     }
-    .baseline-bar span { color: var(--muted); }
-    .baseline-bar b { color: var(--ink); font-weight: 400; }
-    .bar-btns { display: flex; gap: 10px; }
-    .bar-btn {
-      padding: 5px 12px;
-      border: 1px solid var(--line);
-      background: var(--bg);
-      color: var(--ink);
-      font-size: 19px;
-      letter-spacing: -.03em;
+    .swipe-seg {
+      display: inline-flex; gap: 2px; padding: 3px;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 9px;
+      font-size: 11.5px; font-weight: 550; color: var(--muted);
     }
-    .diff-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 20px;
-      letter-spacing: -.03em;
+    .swipe-seg span { padding: 3px 10px; border-radius: 6px; }
+    .swipe-seg .on { background: var(--ink); color: #fff; }
+    .swipe-frame {
+      position: relative; width: 280px; border-radius: 11px; overflow: hidden;
+      border: 1px solid var(--line-strong); background: #161618;
+      box-shadow: 0 12px 28px rgba(0,0,0,.14);
     }
-    .diff-tag {
-      color: var(--rose);
-      font-size: 19px;
-      letter-spacing: -.02em;
+    .swipe-frame img { width: 100%; height: auto; display: block; }
+    .swipe-after { position: absolute; inset: 0; clip-path: inset(0 0 0 72%); }
+    .swipe-line { position: absolute; top: 0; bottom: 0; left: 72%; width: 2px; background: #fff; box-shadow: 0 0 10px rgba(0,0,0,.5); }
+    .swipe-handle {
+      position: absolute; top: 50%; left: 72%; transform: translate(-50%, -50%);
+      width: 32px; height: 32px; border-radius: 50%;
+      background: #fff; color: #111; border: 2px solid #111;
+      display: grid; place-items: center; font-size: 12px; font-weight: 700;
+      box-shadow: 0 4px 12px rgba(0,0,0,.3);
     }
-    .compare-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 16px;
-      flex: 1;
+    .tag-b, .tag-a {
+      position: absolute; top: 8px; z-index: 4; font-size: 10px; font-weight: 600;
+      padding: 2px 7px; border-radius: 6px;
     }
-    .side {
-      border: 1px solid var(--line);
-      background: var(--bg);
-      display: flex;
-      flex-direction: column;
+    .tag-b { left: 8px; background: rgba(17,17,17,.85); color: #f5f5f5; }
+    .tag-a { right: 8px; background: rgba(255,255,255,.94); color: #111; }
+
+    .compare-info { display: flex; flex-direction: column; gap: 14px; }
+    .diff-badge {
+      display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+      padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      color: var(--err-ink); background: var(--err-bg); border: 1px solid var(--err-border);
     }
-    .band {
-      padding: 9px 14px;
-      border-bottom: 1px solid var(--soft);
-      background: var(--raised);
-      color: var(--ink);
-      font-size: 19px;
-      letter-spacing: -.03em;
-      display: flex;
-      justify-content: space-between;
+    .compare-info h2 { font-size: 21px; font-weight: 650; letter-spacing: -.02em; }
+    .compare-info p { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+    .token-card {
+      border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+      font-family: var(--font-mono); font-size: 13px;
     }
-    .band.inverse {
-      background: var(--ink);
-      color: var(--bg);
-      border-bottom-color: var(--ink);
+    .token-row { display: flex; justify-content: space-between; padding: 10px 14px; }
+    .token-row.before { background: var(--raised); color: var(--muted); border-bottom: 1px solid var(--line); }
+    .token-row.after { background: var(--err-bg); color: var(--err-ink); font-weight: 600; }
+    .base-pill {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; border-radius: 10px;
+      background: var(--raised); border: 1px solid var(--line);
+      font-size: 12.5px; color: var(--muted);
     }
-    .side-body {
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      flex: 1;
-      justify-content: space-between;
-    }
-    .value-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 10px 14px;
-      border: 1px solid var(--soft);
-      background: var(--panel);
-      font-size: 19px;
-      letter-spacing: -.03em;
-    }
-    .value-row.changed { border-color: var(--rose); }
-    .shot-mock {
-      border: 1px solid var(--soft);
-      background: #141414;
-      padding: 14px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 19px;
-      letter-spacing: -.03em;
-    }
-    .shot-badge {
-      padding: 4px 11px;
-      font-size: 19px;
-      border: 1px solid var(--sage);
-      color: #a9cdb4;
-    }
-    .shot-badge.warn {
-      border-color: var(--rose);
-      color: #ebb0b7;
-    }
+    .base-pill strong { color: var(--ink); }
 
     /* Act 4: Export offline HTML */
-    .export-layout {
-      display: grid;
-      grid-template-columns: 1fr 1.18fr;
-      gap: 18px;
-      height: 100%;
-    }
+    .export-layout { display: grid; grid-template-columns: 1fr 1.25fr; gap: 18px; height: 100%; }
     .terminal-card {
-      border: 1px solid var(--soft);
-      background: var(--bg);
-      display: flex;
-      flex-direction: column;
+      border: 1px solid #27272a; border-radius: 13px; background: #141416; color: #e4e4e7;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .term-head {
+      padding: 9px 14px; border-bottom: 1px solid #27272a; background: #1c1c20;
+      font-family: var(--font-mono); font-size: 12.5px; display: flex; justify-content: space-between;
     }
     .term-body {
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      font-size: 19px;
-      letter-spacing: -.03em;
-      color: var(--muted);
-      flex: 1;
-      justify-content: space-between;
+      padding: 18px; display: flex; flex-direction: column; gap: 14px;
+      font-family: var(--font-mono); font-size: 13.5px; color: #a1a1aa;
+      flex: 1; justify-content: space-between;
     }
     .term-ok {
-      padding: 12px 14px;
-      border: 1px solid var(--sage);
-      background: rgba(111, 140, 120, 0.14);
-      color: var(--ink);
-      font-size: 19px;
+      padding: 11px 14px; border-radius: 9px;
+      border: 1px solid rgba(52,211,153,.35); background: rgba(16,185,129,.14); color: #34d399;
+      font-weight: 600;
     }
     .export-preview {
-      border: 1px solid var(--line);
-      background: var(--bg);
-      display: flex;
-      flex-direction: column;
+      border: 1px solid var(--line-strong); border-radius: 13px; background: var(--panel);
+      display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 6px 20px rgba(0,0,0,.05);
     }
     .mini-map {
-      flex: 1;
-      margin: 16px;
-      padding: 18px;
-      border: 1px solid var(--soft);
-      background-image: radial-gradient(circle, #333 .8px, transparent 1px);
+      flex: 1; margin: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 11px;
+      background-color: var(--canvas);
+      background-image: radial-gradient(var(--dot) 1px, transparent 1px);
       background-size: 16px 16px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
+      display: flex; flex-direction: column; justify-content: space-between;
     }
-    .mini-nodes {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
+    .mini-nodes { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .mini-card {
+      flex: 1; padding: 6px 6px 8px; border-radius: 10px;
+      border: 1.5px solid var(--line-strong); background: var(--panel);
+      font-size: 12px; font-weight: 600;
+      box-shadow: 0 2px 8px rgba(0,0,0,.05);
     }
-    .mini-step {
-      flex: 1;
-      padding: 12px 10px;
-      border: 1px solid var(--muted);
-      background: var(--panel);
-      font-size: 19px;
-      letter-spacing: -.04em;
-      text-align: center;
-    }
-    .mini-step.active {
-      background: var(--ink);
-      color: var(--bg);
-      border-color: var(--ink);
-    }
-    .mini-arrow { color: var(--muted); font-size: 20px; }
+    .mini-card.active { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(17,17,17,.12); }
+    .mini-card img { width: 100%; height: 84px; object-fit: cover; object-position: center 65%; border-radius: 6px; margin-bottom: 6px; display: block; }
     .mini-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-top: 14px;
-      border-top: 1px dashed var(--soft);
-      font-size: 19px;
-      letter-spacing: -.03em;
-      color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center;
+      padding-top: 12px; border-top: 1px solid var(--line);
+      font-size: 12.5px; color: var(--muted);
     }
-    .play-chip {
-      padding: 6px 13px;
-      background: var(--ink);
-      color: var(--bg);
-      font-size: 19px;
-      letter-spacing: -.03em;
-    }
+    .play-chip { padding: 6px 13px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 12.5px; font-weight: 600; }
 
     /* Footer */
-    footer { display: grid; gap: 10px; }
-    .rule { height: 2px; background: var(--line); }
+    footer { display: grid; gap: 8px; }
+    .rule { height: 3px; border-radius: 999px; background: var(--line-strong); overflow: hidden; }
     #elapsed { height: 100%; background: var(--ink); transform-origin: left; }
-    .captions { display: grid; font-size: 20px; letter-spacing: -.03em; }
-    .captions p {
-      grid-area: 1 / 1;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      opacity: 0;
-    }
+    .captions { display: grid; font-size: 13.5px; }
+    .captions p { grid-area: 1 / 1; display: flex; align-items: center; gap: 10px; opacity: 0; }
     #cap-1 { opacity: 1; }
-    .captions span { color: var(--muted); }
+    .captions span { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--subtle); }
   </style>
 </head>
 <body>
@@ -593,14 +350,14 @@
         <div class="titles">
           <h1 id="title-1">Record a journey</h1>
           <h1 id="title-2" style="opacity:0">Map &amp; pin baseline</h1>
-          <h1 id="title-3" style="opacity:0">Compare runs</h1>
+          <h1 id="title-3" style="opacity:0">Swipe to compare</h1>
           <h1 id="title-4" style="opacity:0">Share offline HTML</h1>
         </div>
         <div class="cmd-box" aria-label="CLI command">
           <div class="cmd-line" id="cmd-1"><span class="prompt">$</span> npx flow-atlas record http://localhost:3000/checkout</div>
           <div class="cmd-line" id="cmd-2" style="opacity:0"><span class="prompt">$</span> npx flow-atlas capture --save-baseline</div>
           <div class="cmd-line" id="cmd-3" style="opacity:0"><span class="prompt">$</span> npx flow-atlas</div>
-          <div class="cmd-line" id="cmd-4" style="opacity:0"><span class="prompt">$</span> npx flow-atlas export --flow checkout</div>
+          <div class="cmd-line" id="cmd-4" style="opacity:0"><span class="prompt">$</span> npx flow-atlas export --flow promotion</div>
         </div>
       </div>
 
@@ -609,15 +366,9 @@
         <div class="act" id="act-1">
           <div class="record-layout">
             <div class="browser-win">
-              <div class="browser-bar">
-                <div>localhost:3000/checkout</div>
-                <span>Chromium</span>
-              </div>
+              <div class="browser-bar"><div>localhost:3000/checkout</div><span>Chromium</span></div>
               <div class="app-body">
-                <div class="app-head">
-                  <h2>Checkout</h2>
-                  <div class="status-chip" id="rec-status">Cart ready</div>
-                </div>
+                <div class="app-head"><h2>Checkout</h2><div class="status-chip" id="rec-status">Cart ready</div></div>
                 <div class="input-mock">ada@example.com</div>
                 <div class="app-btn">Pay $42.00</div>
               </div>
@@ -632,7 +383,6 @@
                 </div>
               </div>
             </div>
-
             <div class="code-pane">
               <div class="pane-head"><div>flow-atlas.config.json</div><span>auto</span></div>
               <div class="step-list">
@@ -645,70 +395,77 @@
           </div>
         </div>
 
-        <!-- ACT 2: MAP & PIN BASELINE -->
+        <!-- ACT 2: VISUAL FLOWBOARD & PIN BASELINE -->
         <div class="act" id="act-2">
           <div class="map-layout">
             <div class="map-top">
-              <div><b>Checkout flow</b> · 2 paths</div>
-              <div class="badge-ok" id="pin-badge">✓ 2/2 verified · Pinned</div>
+              <div><b>Promotion activation</b> · Visual flowboard · 2 paths</div>
+              <div class="badge-ok" id="pin-badge">● 2/2 verified · Baseline pinned</div>
             </div>
             <div class="routes">
-              <svg viewBox="0 0 1144 260" preserveAspectRatio="none" aria-hidden="true">
+              <svg viewBox="0 0 1172 326" aria-hidden="true">
                 <defs>
-                  <marker id="arr-main" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L7,3.5 L0,7 L2,3.5 Z" fill="#f2f2f2"/></marker>
-                  <marker id="arr-alt" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L7,3.5 L0,7 L2,3.5 Z" fill="#b8b8b8"/></marker>
+                  <marker id="arr-m" markerWidth="7" markerHeight="7" refX="6.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L7,3.5 L0,7 L1.8,3.5 Z" fill="#111111"/></marker>
+                  <marker id="arr-a" markerWidth="7" markerHeight="7" refX="6.5" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L7,3.5 L0,7 L1.8,3.5 Z" fill="#c7c7c5"/></marker>
                 </defs>
-                <path class="edge" marker-end="url(#arr-main)" d="M242,80 H442"/>
-                <path class="edge" marker-end="url(#arr-main)" d="M666,80 H864"/>
-                <path class="edge alt" marker-end="url(#arr-alt)" d="M554,110 Q610,192 666,192 L696,192"/>
-                <path class="edge alt" marker-end="url(#arr-alt)" d="M936,192 Q974,192 974,132 L974,112"/>
+                <path class="edge" marker-end="url(#arr-m)" d="M222,102 H336"/>
+                <path class="edge alt" marker-end="url(#arr-a)" d="M524,102 H934"/>
+                <path class="edge" marker-end="url(#arr-m)" d="M430,170 C430,248 470,248 538,248"/>
+                <path class="edge" marker-end="url(#arr-m)" d="M726,248 C880,248 1030,248 1030,172"/>
               </svg>
-              <div class="node start" id="m-cart" style="--x: 13.5%; --y: 31%; --w: 16%;">Cart</div>
-              <div class="node" id="m-review" style="--x: 48.5%; --y: 31%; --w: 19.5%;">Review</div>
-              <div class="node done" id="m-done" style="--x: 85%; --y: 31%; --w: 19%;">Confirmed</div>
-              <div class="node branch" id="m-declined" style="--x: 71.5%; --y: 74%; --w: 21%;">Declined</div>
+              <span class="edge-pill" style="left:279px;top:80px">Review</span>
+              <span class="edge-pill" style="left:450px;top:222px">Switch audience</span>
+              <span class="edge-pill" style="left:905px;top:226px">Confirm</span>
+
+              <div class="fcard" id="m-settings" style="--x:128px;--y:102px">
+                <div class="fthumb"><img src="assets/step-settings.jpg" alt=""><span class="fnum">01</span></div>
+                <div class="fmeta"><span class="dot start"></span>Settings</div>
+              </div>
+              <div class="fcard" id="m-review" style="--x:430px;--y:102px">
+                <div class="fthumb"><img src="assets/step-review.jpg" alt=""><span class="fnum">02</span></div>
+                <div class="fmeta"><span class="dot"></span>Review terms</div>
+              </div>
+              <div class="fcard branch" id="m-branch" style="--x:632px;--y:248px">
+                <div class="fthumb"><img src="assets/diff-before.jpg" alt=""><span class="fnum">03</span><span class="fbranch-tag">↳ Branch</span></div>
+                <div class="fmeta"><span class="dot branch"></span>Re-review</div>
+              </div>
+              <div class="fcard" id="m-done" style="--x:1030px;--y:102px">
+                <div class="fthumb"><img src="assets/step-activated.jpg" alt=""><span class="fnum">04</span></div>
+                <div class="fmeta"><span class="dot done"></span>Activated</div>
+              </div>
             </div>
             <div class="map-foot">
-              <div>Pinned <strong>.flow-atlas/evidence/baseline.json</strong></div>
-              <div>1280×900 · 5 screenshots</div>
+              <div>Pinned <code>.flow-atlas/evidence/baseline.json</code></div>
+              <div>Screens · Compact · Light / Dark</div>
             </div>
           </div>
         </div>
 
-        <!-- ACT 3: COMPARE CAPTURES -->
+        <!-- ACT 3: SWIPE SLIDER VISUAL DIFF -->
         <div class="act" id="act-3">
           <div class="compare-layout">
-            <div class="baseline-bar">
-              <div><b>Pinned baseline</b> · 14:02</div>
-              <div class="bar-btns">
-                <div class="bar-btn">Update baseline</div>
-                <div class="bar-btn">Clear baseline</div>
+            <div class="swipe-stage">
+              <div class="swipe-seg"><span class="on">Swipe slider</span><span>Side-by-side</span><span>Onion skin</span></div>
+              <div class="swipe-frame">
+                <span class="tag-b">Baseline</span>
+                <span class="tag-a">Current</span>
+                <img src="assets/diff-before.jpg" alt="">
+                <div class="swipe-after" id="swipe-clip"><img src="assets/diff-after.jpg" alt=""></div>
+                <div class="swipe-line" id="swipe-line"></div>
+                <div class="swipe-handle" id="swipe-handle">↔</div>
               </div>
             </div>
-            <div class="diff-head">
-              <div>Checkout / Confirmed</div>
-              <div class="diff-tag">[!] Behavior + visual change</div>
-            </div>
-            <div class="compare-grid">
-              <div class="side" id="diff-before">
-                <div class="band"><span>[-] Pinned baseline</span><span>Verified</span></div>
-                <div class="side-body">
-                  <div class="value-row"><span>Status</span><span>Confirmed</span></div>
-                  <div class="shot-mock">
-                    <span>Receipt · $42</span>
-                    <span class="shot-badge">[x] OK</span>
-                  </div>
-                </div>
+            <div class="compare-info">
+              <span class="diff-badge">● Behavior + visual change</span>
+              <h2>Audience edits skip re-review</h2>
+              <p>Drag the swipe curtain to inspect visual regressions side by side against your pinned baseline.</p>
+              <div class="token-card">
+                <div class="token-row before"><span>Baseline · Action</span><span>Review &amp; go live</span></div>
+                <div class="token-row after"><span>Current · Action</span><span>Confirm activation</span></div>
               </div>
-              <div class="side" id="diff-after">
-                <div class="band inverse"><span>[+] Current capture</span><span>Changed</span></div>
-                <div class="side-body">
-                  <div class="value-row changed"><span>Status</span><span>Manual hold</span></div>
-                  <div class="shot-mock">
-                    <span>Hold · $42</span>
-                    <span class="shot-badge warn">[!] Review</span>
-                  </div>
-                </div>
+              <div class="base-pill">
+                <span>Anchored to <strong>Pinned baseline</strong></span>
+                <span>Update · Clear</span>
               </div>
             </div>
           </div>
@@ -718,31 +475,26 @@
         <div class="act" id="act-4">
           <div class="export-layout">
             <div class="terminal-card">
-              <div class="pane-head"><div>CLI output</div><span>offline</span></div>
+              <div class="term-head"><div>CLI output</div><span style="color:#71717a">offline</span></div>
               <div class="term-body">
-                <div>Reading report.json…</div>
-                <div>Embedding 5 screenshots…</div>
-                <div class="term-ok" id="exp-ok">✓ checkout-walkthrough.html</div>
-                <div>Share one file — no server.</div>
+                <div>Reading .flow-atlas/evidence/report.json…</div>
+                <div>Embedding flowboard thumbnails &amp; checks…</div>
+                <div class="term-ok" id="exp-ok">✓ promotion-walkthrough.html</div>
+                <div>One self-contained HTML file — no server needed.</div>
               </div>
             </div>
             <div class="export-preview" id="exp-card">
-              <div class="browser-bar">
-                <div>checkout-walkthrough.html</div>
-                <span>Offline</span>
-              </div>
+              <div class="browser-bar"><div>promotion-walkthrough.html</div><span>Offline</span></div>
               <div class="mini-map">
-                <div class="map-top"><b>Checkout flow</b><span>Walkthrough</span></div>
+                <div class="map-top"><b>Promotion activation</b><span>Read-only walkthrough</span></div>
                 <div class="mini-nodes">
-                  <div class="mini-step">Cart</div>
-                  <span class="mini-arrow">→</span>
-                  <div class="mini-step">Review</div>
-                  <span class="mini-arrow">→</span>
-                  <div class="mini-step active">Confirmed</div>
+                  <div class="mini-card"><img src="assets/step-settings.jpg" alt="">01 Settings</div>
+                  <div class="mini-card active"><img src="assets/diff-before.jpg" alt="">02 Re-review</div>
+                  <div class="mini-card"><img src="assets/step-activated.jpg" alt="">03 Activated</div>
                 </div>
                 <div class="mini-meta">
-                  <span>Screenshots embedded</span>
-                  <span class="play-chip">▶ Play</span>
+                  <span>Light / Dark · All screens embedded</span>
+                  <span class="play-chip">▶ Play walkthrough</span>
                 </div>
               </div>
             </div>
@@ -753,10 +505,10 @@
       <footer>
         <div class="rule"><div id="elapsed"></div></div>
         <div class="captions">
-          <p id="cap-1"><span>Step 1</span> Record clicks in Chromium — no JSON.</p>
-          <p id="cap-2"><span>Step 2</span> Capture flows and pin a baseline.</p>
-          <p id="cap-3"><span>Step 3</span> Compare later runs against the baseline.</p>
-          <p id="cap-4"><span>Step 4</span> Export one offline HTML walkthrough.</p>
+          <p id="cap-1"><span>Step 1</span> Record clicks in Chromium — zero JSON required.</p>
+          <p id="cap-2"><span>Step 2</span> Review the visual flowboard and pin a baseline.</p>
+          <p id="cap-3"><span>Step 3</span> Swipe across captures to catch visual and state changes.</p>
+          <p id="cap-4"><span>Step 4</span> Export one standalone offline HTML walkthrough.</p>
         </div>
       </footer>
     </div>
@@ -767,23 +519,23 @@
     window.__timelines = window.__timelines || {};
     window.__timelines['usage-workflow'] = timeline;
 
-    const pillActive = { backgroundColor: '#f2f2f2', color: '#101010', borderColor: '#f2f2f2' };
-    const pillIdle = { backgroundColor: '#191919', color: '#b8b8b8', borderColor: '#3d3d3d' };
-    const nodeActive = { backgroundColor: '#f2f2f2', color: '#101010', borderColor: '#f2f2f2' };
-    const nodeIdle = { backgroundColor: '#101010', color: '#f2f2f2', borderColor: '#b8b8b8' };
+    const pillActive = { backgroundColor: '#111111', color: '#ffffff' };
+    const pillIdle = { backgroundColor: 'transparent', color: '#666666' };
+    const cardOn = { borderColor: '#111111', boxShadow: '0 0 0 3px rgba(17,17,17,0.14), 0 12px 26px rgba(0,0,0,0.12)', y: -2, duration: 0.2 };
+    const cardOff = { borderColor: '#d4d4d2', boxShadow: '0 2px 8px rgba(0,0,0,0.06)', y: 0, duration: 0.2 };
 
     timeline.from('#elapsed', { scaleX: 0, duration: 14, ease: 'none' }, 0);
 
-    // Act 1 micro-interactions (0.0s - 3.5s)
+    // Act 1 (0.0s - 3.5s)
     timeline
       .to('#cfg-step-2', { opacity: 1, duration: 0.2 }, 0.8)
-      .to('#hud-cap', { backgroundColor: '#f2f2f2', color: '#101010', duration: 0.14 }, 1.4)
-      .to('#hud-cap', { backgroundColor: '#262626', color: '#f2f2f2', duration: 0.14 }, 1.65)
+      .to('#hud-cap', { backgroundColor: '#ffffff', color: '#111111', duration: 0.14 }, 1.4)
+      .to('#hud-cap', { backgroundColor: '#27272a', color: '#f5f5f5', duration: 0.14 }, 1.65)
       .set('#hud-s1', { opacity: 0 }, 1.55)
       .set('#hud-s2', { opacity: 1 }, 1.55)
       .to('#cfg-step-3', { opacity: 1, duration: 0.2 }, 1.6)
-      .to('#rec-status', { borderColor: '#6f8c78', duration: 0.2 }, 1.65)
-      .to('#cfg-saved', { opacity: 1, duration: 0.22 }, 1.7);
+      .to('#rec-status', { borderColor: '#a7f3d0', backgroundColor: '#ecfdf5', color: '#047857', duration: 0.2 }, 1.65)
+      .to('#cfg-saved', { opacity: 1, duration: 0.22 }, 1.75);
 
     function switchAct(prev, next, at) {
       timeline
@@ -799,21 +551,43 @@
         .fromTo('#act-' + next, { opacity: 0, y: 5 }, { opacity: 1, y: 0, duration: 0.24, ease: 'power2.out' }, at + 0.06);
     }
 
-    // Act 2: Map & Pin (3.5s - 7.0s)
+    // Act 2: Visual Flowboard (3.5s - 7.0s)
     switchAct(1, 2, 3.5);
     timeline
-      .set('#m-cart', nodeActive, 3.56)
-      .set('#m-cart', nodeIdle, 4.55)
-      .set('#m-review', nodeActive, 4.55)
-      .set('#m-review', nodeIdle, 5.55)
-      .set('#m-done', nodeActive, 5.55)
-      .from('#pin-badge', { opacity: 0, y: -4, duration: 0.25 }, 4.9);
+      .to('#m-settings', cardOn, 3.6)
+      .to('#m-settings', cardOff, 4.4)
+      .to('#m-review', cardOn, 4.4)
+      .to('#m-review', cardOff, 5.2)
+      .to('#m-branch', cardOn, 5.2)
+      .to('#m-branch', cardOff, 6.1)
+      .to('#m-done', cardOn, 6.1)
+      .from('#pin-badge', { opacity: 0, y: -4, duration: 0.25 }, 4.6);
 
-    // Act 3: Compare captures (7.0s - 10.5s)
+    // Act 3: Swipe Slider Compare (7.0s - 10.5s)
     switchAct(2, 3, 7.0);
-    timeline
-      .from('#diff-before', { opacity: 0, y: 6, duration: 0.24, ease: 'power2.out' }, 7.25)
-      .from('#diff-after', { opacity: 0, y: 6, duration: 0.24, ease: 'power2.out' }, 7.55);
+    const wipe = { pct: 72 };
+    timeline.to(wipe, {
+      pct: 22,
+      duration: 1.8,
+      ease: 'power2.inOut',
+      onUpdate() {
+        const p = wipe.pct.toFixed(2) + '%';
+        document.getElementById('swipe-clip').style.clipPath = 'inset(0 0 0 ' + p + ')';
+        document.getElementById('swipe-line').style.left = p;
+        document.getElementById('swipe-handle').style.left = p;
+      }
+    }, 7.6);
+    timeline.to(wipe, {
+      pct: 36,
+      duration: 0.7,
+      ease: 'power2.out',
+      onUpdate() {
+        const p = wipe.pct.toFixed(2) + '%';
+        document.getElementById('swipe-clip').style.clipPath = 'inset(0 0 0 ' + p + ')';
+        document.getElementById('swipe-line').style.left = p;
+        document.getElementById('swipe-handle').style.left = p;
+      }
+    }, 9.5);
 
     // Act 4: Export offline HTML (10.5s - 14.0s)
     switchAct(3, 4, 10.5);

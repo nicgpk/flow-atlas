@@ -52,6 +52,7 @@ test('record, replay and detect a real behavior change in an isolated portfolio 
     const page = await browser.newPage({viewport:{width:1440,height:900}});
     const errors = []; page.on('pageerror', e=>errors.push(e.message));
     await page.goto(url);
+    await page.locator('#tools > summary').click();
     await page.getByRole('link', {name:/Watch the 9s demo/}).click();
     await page.waitForFunction(() => document.querySelector('video')?.readyState >= 1);
     const film = page.locator('video');
@@ -87,7 +88,7 @@ test('record, replay and detect a real behavior change in an isolated portfolio 
     const proof = await page.locator('#state-evidence .shot').boundingBox(), map = await page.locator('#journey-map').boundingBox();
     assert.ok(map.y < 250 && map.y + map.height <= proof.y, 'lead with the open flow map on mobile');
     await page.setViewportSize({width:1440,height:900});
-    await page.getByRole('button',{name:'Back to main path'}).click();
+    await page.getByRole('button',{name:'Main path'}).click();
     assert.equal(await page.locator('.node[aria-pressed=true]').getAttribute('data-frame'),'review');
     const branch = page.getByRole('button',{name:/Edit after review/});
     await branch.focus(); await page.keyboard.press('Enter');
@@ -124,7 +125,7 @@ test('record, replay and detect a real behavior change in an isolated portfolio 
     await recipient.getByRole('button',{name:'Play walkthrough'}).click();
     await recipient.waitForFunction(()=>document.querySelector('[data-step]:not([hidden]) h2')?.textContent === 'Promotion settings');
     await recipient.getByRole('button',{name:'Pause walkthrough'}).click();
-    await recipient.getByRole('link',{name:'Back to main path'}).click();
+    await recipient.getByRole('link',{name:'Main path'}).click();
     await recipient.locator('#path-0').getByRole('link',{name:/Inspect step .*Activation preview/}).click();
     assert.equal(await current.getAttribute('data-path'),'0');
     assert.equal(await recipient.locator('.navigator .path').count(),2);
@@ -135,10 +136,10 @@ test('record, replay and detect a real behavior change in an isolated portfolio 
     await page.getByRole('button',{name:'Enlarge captured screen'}).click();
     assert.equal(await page.locator('#lightbox').evaluate(d=>d.open),true);
     await page.keyboard.press('Escape');
-    await page.getByRole('button',{name:'Play walkthrough',exact:true}).click();
+    await page.getByRole('button',{name:'Play',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('.node[aria-pressed=true]')?.dataset.frame === 'refreshed');
     await picker.selectOption({label:'Activate a promotion'});
-    await page.getByText('More tools',{exact:true}).click();
+    await page.locator('#tools > summary').click();
     await page.locator('[data-record]').click();
     const dialog = page.locator('.recorder');
     await dialog.locator('[name=scenario]').fill('Review promotions for members');
@@ -164,7 +165,7 @@ test('record, replay and detect a real behavior change in an isolated portfolio 
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth), 'page overflow at '+width);
     }
     await picker.selectOption({label:'Use the minimum value'});
-    assert.match(await page.locator('.facts').textContent(),/\$0\.00/);
+    assert.match(await page.locator('#state-evidence').textContent(),/\$0\.00/);
     await recipient.goto(await downloadSnapshot('discount-boundary.html'));
     assert.equal(await recipient.locator('.navigator .path').count(),2);
     await picker.selectOption({label:'Adjust a room rate'});
@@ -188,8 +189,7 @@ test('record, replay and detect a real behavior change in an isolated portfolio 
     },'watching and comparing a portfolio edit');
     assert.equal(change.frame,'edited');
     await picker.selectOption({label:'Activate a promotion'});
-    await page.getByText('More tools',{exact:true}).click();
-    await page.getByRole('button',{name:'Compare captures'}).click();
+    await page.locator('#compare').click();
     await page.locator('.change-grid .comparison-side').filter({hasText:'Now'})
       .getByText('Confirm activation',{exact:true}).first().waitFor();
     const changedReport = await latest();

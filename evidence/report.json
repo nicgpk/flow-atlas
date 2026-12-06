@@ -1,9 +1,10 @@
 {
   "version": 1,
-  "id": "50f05edc-0ef9-4593-9c69-33544a49d824",
-  "captured": "2026-11-28T06:39:19.350Z",
-  "previous": "2026-11-28T06:39:02.127Z",
-  "browser": "Chromium 158.0.8127.38",
+  "id": "177f2a09-43e7-4dba-8af8-5cbe560f1e21",
+  "captured": "2026-12-05T15:43:00.525Z",
+  "previous": "2026-12-05T14:34:09.219Z",
+  "baseline": null,
+  "browser": "Chromium 158.0.8127.108",
   "flows": [
     {
       "id": "deployment",
@@ -15,7 +16,7 @@
         "root": "[data-developer]",
         "ready": "[name=\"environment\"][id]"
       },
-      "captured": "2026-11-28T06:39:10.166Z",
+      "captured": "2026-12-05T15:42:55.179Z",
       "source": {
         "fingerprint": "89792a6804f7",
         "rules": [
@@ -112,7 +113,7 @@
                   "passed": true
                 }
               ],
-              "image": "/evidence/images/16287fcdbd6f593fdb63b6c1.jpg"
+              "image": "/evidence/images/350bde1d3757ae71bba28169.jpg"
             },
             {
               "id": "review",
@@ -243,7 +244,7 @@
                   "passed": true
                 }
               ],
-              "image": "/evidence/images/d5d4ed3d4c1435416a983c68.jpg"
+              "image": "/evidence/images/1df6c717dae52c3e2d493e6b.jpg"
             },
             {
               "id": "recovered",
@@ -279,7 +280,7 @@
                   "passed": true
                 }
               ],
-              "image": "/evidence/images/16287fcdbd6f593fdb63b6c1.jpg"
+              "image": "/evidence/images/350bde1d3757ae71bba28169.jpg"
             }
           ],
           "status": "verified"
@@ -356,7 +357,7 @@
                   "passed": true
                 }
               ],
-              "image": "/evidence/images/d5d4ed3d4c1435416a983c68.jpg"
+              "image": "/evidence/images/1df6c717dae52c3e2d493e6b.jpg"
             },
             {
               "id": "recovered",
@@ -392,7 +393,7 @@
                   "passed": true
                 }
               ],
-              "image": "/evidence/images/16287fcdbd6f593fdb63b6c1.jpg"
+              "image": "/evidence/images/350bde1d3757ae71bba28169.jpg"
             }
           ],
           "status": "verified"
@@ -463,7 +464,7 @@
                   "passed": true
                 }
               ],
-              "image": "/evidence/images/16287fcdbd6f593fdb63b6c1.jpg"
+              "image": "/evidence/images/350bde1d3757ae71bba28169.jpg"
             },
             {
               "id": "rolling-review",
@@ -523,7 +524,7 @@
                   "passed": true
                 }
               ],
-              "image": "/evidence/images/9d5b2d8cfd115fae0146aa39.jpg"
+              "image": "/evidence/images/7404daa4844f43f3e9d18995.jpg"
             }
           ],
           "status": "verified"
@@ -624,7 +625,8 @@
           "status": "verified"
         }
       ],
-      "previous": "2026-11-28T06:38:55.032Z",
+      "baseline": null,
+      "previous": "2026-12-05T14:34:05.263Z",
       "changes": []
     },
     {
@@ -637,7 +639,7 @@
         "root": "[data-receipt]",
         "ready": "[data-receipt-rate]:enabled"
       },
-      "captured": "2026-11-28T06:39:15.020Z",
+      "captured": "2026-12-05T15:42:59.074Z",
       "source": {
         "fingerprint": "78f90c5fdc8a",
         "rules": [
@@ -723,7 +725,7 @@
                   "passed": true
                 }
               ],
-              "image": "/evidence/images/e7d223528e26d6b9aa26c9ce.jpg"
+              "image": "/evidence/images/f61d9eb5dd8c77c3c92c5978.jpg"
             },
             {
               "id": "toggle",
@@ -1145,7 +1147,7 @@
                   "passed": true
                 }
               ],
-              "image": "/evidence/images/de9904b4759e1a86204cce60.jpg"
+              "image": "/evidence/images/b0d73f480964165d16f7e4ac.jpg"
             },
             {
               "id": "restored",
@@ -1174,7 +1176,7 @@
                   "passed": true
                 }
               ],
-              "image": "/evidence/images/52c344df35080786e486abc8.jpg"
+              "image": "/evidence/images/0a535ae97a81fa9326a60ab0.jpg"
             }
           ],
           "status": "verified"
@@ -1272,7 +1274,7 @@
                   "passed": true
                 }
               ],
-              "image": "/evidence/images/52c344df35080786e486abc8.jpg"
+              "image": "/evidence/images/0a535ae97a81fa9326a60ab0.jpg"
             }
           ],
           "status": "verified"
@@ -1347,7 +1349,7 @@
                   "passed": true
                 }
               ],
-              "image": "/evidence/images/5755083b1359e45b55b11fdc.jpg"
+              "image": "/evidence/images/6d4556d45ac14e432b83151d.jpg"
             },
             {
               "id": "restored",
@@ -1376,13 +1378,14 @@
                   "passed": true
                 }
               ],
-              "image": "/evidence/images/52c344df35080786e486abc8.jpg"
+              "image": "/evidence/images/0a535ae97a81fa9326a60ab0.jpg"
             }
           ],
           "status": "verified"
         }
       ],
-      "previous": "2026-11-28T06:38:59.624Z",
+      "baseline": null,
+      "previous": "2026-12-05T14:34:09.219Z",
       "changes": []
     },
     {
@@ -1395,7 +1398,7 @@
         "root": "#pattern-activate .pb-ex-shell",
         "ready": ".pb-ex-actions button.is-primary"
       },
-      "captured": "2026-11-28T06:39:19.350Z",
+      "captured": "2026-12-05T15:43:00.525Z",
       "source": {
         "fingerprint": "0ae72994d5bf",
         "rules": [
@@ -1654,7 +1657,8 @@
           "status": "verified"
         }
       ],
-      "previous": "2026-11-28T06:39:02.126Z",
+      "baseline": null,
+      "previous": "2026-12-05T14:33:59.531Z",
       "changes": []
     }
   ],
