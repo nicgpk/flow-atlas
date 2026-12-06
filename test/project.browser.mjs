@@ -65,7 +65,7 @@ test('record a static project and map a running app on first launch', {timeout:9
       const nodes = await page.locator('.node').all();
       assert.ok(nodes.length && await Promise.all(nodes.map(n=>n.isVisible())).then(all=>all.every(Boolean)));
     }
-    await page.getByText('More tools',{exact:true}).click();
+    await page.locator('#tools > summary').click();
     await page.getByRole('button',{name:'Record a walkthrough'}).click();
     const dialog = page.locator('.recorder');
     await dialog.getByText('Starting state',{exact:true}).waitFor();

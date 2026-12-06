@@ -305,32 +305,37 @@ test('pinned baseline workflow works end-to-end through server.mjs and Compare c
     await page.goto(viewerUrl);
     await page.getByRole('heading', { name: 'Release approval' }).waitFor();
 
-    // Open Compare captures and pin current capture as baseline
-    await page.getByText('More tools', { exact: true }).click();
-    await page.getByRole('button', { name: 'Compare captures' }).click();
-    await page.locator('.baseline-bar').getByText('Comparing with previous run').waitFor();
-    await page.getByRole('button', { name: 'Pin current as baseline' }).click();
+    // Open Compare and save current capture as baseline
+    await page.locator('#compare').click();
+    await page.locator('.baseline-bar').getByText(/No baseline saved yet/).waitFor();
+    await page.getByRole('button', { name: 'Save as baseline' }).click();
 
-    await page.locator('.baseline-bar').getByText(/Pinned baseline/).waitFor();
+    await page.locator('.baseline-bar').getByText('Baseline', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Update baseline' }).waitFor();
     await page.getByRole('button', { name: 'Clear baseline' }).waitFor();
     assert.equal(existsSync(baselineFile), true);
     const firstPinned = JSON.parse(await readFile(baselineFile, 'utf8'));
     assert.equal(firstPinned.baseline, firstPinned.captured);
 
-    // Mutate served page and recheck live app via viewer button
+    // Mutate served page and recheck directly from Compare header
     nextStatus = 'Needs sign-off';
-    await page.getByRole('button', { name: 'Recheck live app' }).click();
+    await page.getByRole('button', { name: 'Recheck now' }).click();
     await page.locator('section.changes[aria-label="Changes since the pinned baseline"]').waitFor({ timeout: 20000 });
     await page.locator('.change-grid .comparison-side').filter({ hasText: 'Before' })
       .getByText('Approved', { exact: true }).first().waitFor();
     await page.locator('.change-grid .comparison-side').filter({ hasText: 'Now' })
       .getByText('Needs sign-off', { exact: true }).first().waitFor();
+    // Side-by-side is default and Swipe toggle switches cleanly
+    await page.getByRole('button', { name: 'Side-by-side' }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Side-by-side' }).getAttribute('aria-pressed'), 'true');
+    await page.getByRole('button', { name: 'Swipe' }).click();
+    assert.equal(await page.locator('[data-diff-pane="slider"]').first().isVisible(), true);
+    await page.getByRole('button', { name: 'Side-by-side' }).click();
     await page.waitForFunction(() => !document.querySelector('#capture')?.disabled, { timeout: 20000 });
 
     // Recheck again with same mutated page: diff remains anchored to pinned baseline
     const beforeSecondRecheck = (await latestReport()).id;
-    await page.getByRole('button', { name: 'Recheck live app' }).click();
+    await page.getByRole('button', { name: 'Recheck now' }).click();
     await waitFor(async () => {
       const [rep, st] = await Promise.all([latestReport(), latestStatus()]);
       return rep && rep.id !== beforeSecondRecheck && st && !st.running ? rep : null;
@@ -344,15 +349,15 @@ test('pinned baseline workflow works end-to-end through server.mjs and Compare c
 
     // Update baseline to the current capture -> changes clear
     await page.getByRole('button', { name: 'Update baseline' }).click();
-    await page.locator('.notice h3').filter({ hasText: 'No behavior changes' }).waitFor();
+    await page.locator('.notice h3').filter({ hasText: 'No changes detected' }).waitFor();
     const updatedBaseline = JSON.parse(await readFile(baselineFile, 'utf8'));
     assert.notEqual(updatedBaseline.captured, firstPinned.captured);
     assert.equal(updatedBaseline.flows[0].scenarios[0].frames[1].facts.Status, 'Needs sign-off');
 
-    // Clear baseline -> baseline.json removed and bar reverts to previous-run mode
+    // Clear baseline -> baseline.json removed and bar reverts to previous-run/latest mode
     await page.getByRole('button', { name: 'Clear baseline' }).click();
-    await page.locator('.baseline-bar').getByText('Comparing with previous run').waitFor();
-    await page.getByRole('button', { name: 'Pin current as baseline' }).waitFor();
+    await page.locator('.baseline-bar').getByText(/No baseline saved yet/).waitFor();
+    await page.getByRole('button', { name: 'Save as baseline' }).waitFor();
     assert.equal(existsSync(baselineFile), false);
     assert.equal((await latestReport()).baseline, null);
     assert.deepEqual(errors, []);

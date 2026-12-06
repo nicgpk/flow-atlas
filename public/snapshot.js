@@ -38,6 +38,16 @@ function captureImage(images, path, title) {
   return src ? `<figure><img src="${src}" alt="${escape(title)}"></figure>` : '<p class="muted">No screenshot was captured for this state.</p>';
 }
 function snapshotReader(mountMap) {
+  const themeBtn = document.querySelector('#theme-toggle');
+  if (themeBtn) {
+    themeBtn.hidden = false;
+    themeBtn.onclick = () => {
+      const dark = document.documentElement.dataset.theme === 'dark';
+      if (dark) delete document.documentElement.dataset.theme;
+      else document.documentElement.dataset.theme = 'dark';
+      themeBtn.textContent = dark ? 'Dark' : 'Light';
+    };
+  }
   const sections = [...document.querySelectorAll('[data-step]')];
   if (!sections.length) return;
   const play = document.querySelector('#play');
@@ -127,13 +137,20 @@ function mapContent(context, paths, images) {
   const { flow, scenario, frame } = context;
   const maps = paths.map((path, index) => {
     const template = document.createElement('template');
-    template.innerHTML = mapView({ ...flow, scenarios: paths }, path, focusFrame(path), 'journey-map-' + index);
+    template.innerHTML = mapView({ ...flow, scenarios: paths }, path, focusFrame(path), 'journey-map-' + index, {
+      assetURL: src => images.get(src) || '',
+      showDensityToggle: false,
+      showAllToggle: false
+    });
     for (const button of template.content.querySelectorAll('button[data-frame], button[data-case]')) {
       const track = paths.find(item => item.id === (button.dataset.track || button.dataset.case));
       const step = button.dataset.frame || (track === paths[0] && mainOrigin(track, path)?.id) || focusFrame(track).id;
       const anchor = document.createElement('a');
       anchor.className = button.className;
       if (button.title) anchor.title = button.title;
+      for (const attr of ['style', 'data-from', 'data-to', 'data-track', 'data-tracks']) {
+        if (button.hasAttribute(attr)) anchor.setAttribute(attr, button.getAttribute(attr));
+      }
       anchor.dataset.jump = '';
       anchor.href = '#step-' + paths.indexOf(track) + '-' + track.frames.findIndex(item => item.id === step);
       if (button.hasAttribute('aria-label')) anchor.setAttribute('aria-label', button.getAttribute('aria-label'));
@@ -143,9 +160,9 @@ function mapContent(context, paths, images) {
     }
     return `<div class="path" data-map="${index}" id="path-${index}"${path === scenario ? '' : ' hidden'}>${template.innerHTML}</div>`;
   }).join('');
-  return `<nav aria-label="Walkthrough paths" id="paths" class="navigator">${maps}</nav>
-    <main id="walkthrough"><button id="play" type="button" hidden>Play walkthrough</button>${paths.flatMap((path, p) =>
-    path.frames.map((item, i) => framePage(path, item, p, i, path === scenario && item.id === frame.id, images))).join('')}</main>`;
+  return `<div class="flow-shell"><nav aria-label="Walkthrough paths" id="paths" class="navigator">${maps}</nav>
+    <main id="walkthrough"><div class="walk-bar"><button id="play" type="button" hidden>Play walkthrough</button></div>${paths.flatMap((path, p) =>
+    path.frames.map((item, i) => framePage(path, item, p, i, path === scenario && item.id === frame.id, images))).join('')}</main></div>`;
 }
 function comparisonContent(context, changes, images) {
   if (!changes.length) return `<main><h2>${context.previous ? 'No behavior changes' : 'First capture recorded'}</h2>
@@ -156,22 +173,34 @@ function comparisonContent(context, changes, images) {
     `<div><h3>${label}</h3>${captureImage(images, path, label + ' capture of ' + change.title)}</div>`).join('')}</div></article>`).join('')}</main>`;
 }
 const sheet = `
-:root{--base:#101010;--panel:#181818;--raised:#242424;--line:#686868;--ink:#f1f1f1;--muted:#b7b7b7;font:15px/1.5 ui-monospace,monospace;color:var(--ink);background:var(--base);color-scheme:dark}
-.brand{display:flex;align-items:center;gap:9px}.brand img{margin:0}
-*{box-sizing:border-box}body{width:min(100% - 32px,1050px);margin:24px auto 64px}a{color:inherit;text-underline-offset:3px}
-button,summary{cursor:pointer;font:inherit}button{padding:7px 14px;color:#151515;background:#ededeb;border:0}
-:focus-visible{outline:2px solid #edce89;outline-offset:3px}header{border-bottom:1px solid #555;padding-bottom:16px;margin-bottom:20px}
-.brand,.kicker,dt,.muted,.trigger,.path p{color:#bebeb8}.brand,.kicker,.pair>span,.navigator h2,h3{font:12px/1.5 ui-monospace,monospace}
-h1,h2,h3,p,figure,dl,dd{margin:0}h1{font-size:clamp(28px,4vw,48px);line-height:1.1;max-width:28ch;margin:12px 0}
-h2{font-size:21px;line-height:1.25;margin:6px 0}p+p{margin-top:8px}.brand{letter-spacing:.07em}.layout{display:grid;grid-template-columns:minmax(165px,1fr) minmax(0,3fr);gap:24px;align-items:start}
-.navigator,.evidence{border:1px solid #555}.navigator{background:var(--panel);margin-bottom:16px}.evidence{padding:12px}
-.state,article{margin:12px 0 24px;scroll-margin-top:12px;overflow-wrap:anywhere}.state h2:focus{outline:0}.trigger{font-size:13px;margin-bottom:12px}
-.pair{background:#252626;border-left:3px solid #edce89;padding:10px 14px;margin:12px 0}.pair>span{color:#ccc}.pair s{color:#b6b6b1}.pair strong{color:#ffdda0}
-figure{background:#1d1e1e;border:1px solid #515151;text-align:center;margin:12px 0;padding:12px}img{display:block;max-width:100%;max-height:500px;margin:auto;object-fit:contain}
-.evidence summary{font-size:14px}.evidence dl>div{display:grid;grid-template-columns:1fr 2fr;gap:10px;border-top:1px dotted #555;padding:5px 0}
-dl,ul{font-size:13px;margin-top:10px}li{margin:3px 0}.moves,.captures{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0}.captures>div{flex:1 1 225px;min-width:0}
-.mobile-paths{display:none}[hidden]{display:none!important}@media(max-width:650px){.mobile-paths{display:inline-block;margin-left:12px;font-size:14px}.layout{display:flex;flex-direction:column}.layout main,.navigator{width:100%}.navigator{order:2}.moves a{padding-block:8px}}
-@media print{.layout{display:block}.navigator,#play,.moves{display:none!important}.state[hidden]{display:block!important}.state,figure{break-inside:avoid}}
+:root{color-scheme:light;--font-sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--base:#f5f5f4;--panel:#ffffff;--raised:#f5f5f4;--hover:#ececeb;--dot:#d6d3d1;--line:#e5e5e4;--line-strong:#d4d4d2;--ink:#111111;--muted:#666666;--subtle:#8a8a8a;--inv-bg:#111111;--inv-ink:#ffffff;--thumb-bg:#161618;--shadow-sm:0 1px 2px rgba(0,0,0,.04),0 2px 8px rgba(0,0,0,.03);--shadow-card:0 1px 3px rgba(0,0,0,.05),0 10px 26px rgba(0,0,0,.06);--shadow-selected:0 0 0 3px rgba(17,17,17,.12),0 14px 32px rgba(0,0,0,.1);--ok-ink:#047857;--ok-bg:#ecfdf5;--ok-border:#a7f3d0;--ok-dot:#10b981;--ok-ring:rgba(16,185,129,.2);--warn-ink:#b45309;--warn-bg:#fffbeb;--warn-border:#fde68a;--warn-dot:#f59e0b;--err-ink:#be123c;--err-bg:#fff1f2;--err-border:#fecdd3;--err-dot:#e11d48;--info-dot:#3b82f6;--neutral-dot:#9ca3af;font:14px/1.5 var(--font-sans);color:var(--ink);background:var(--base)}
+:root[data-theme="dark"]{color-scheme:dark;--base:#0c0c0d;--panel:#151517;--raised:#1d1d20;--hover:#252529;--dot:#262629;--line:#27272a;--line-strong:#3a3a3f;--ink:#f5f5f5;--muted:#a1a1aa;--subtle:#71717a;--inv-bg:#f5f5f5;--inv-ink:#0c0c0d;--thumb-bg:#09090b;--shadow-sm:0 2px 8px rgba(0,0,0,.35);--shadow-card:0 2px 6px rgba(0,0,0,.45),0 14px 30px rgba(0,0,0,.5);--shadow-selected:0 0 0 3px rgba(255,255,255,.18),0 16px 36px rgba(0,0,0,.65);--ok-ink:#34d399;--ok-bg:rgba(16,185,129,.14);--ok-border:rgba(52,211,153,.3);--ok-dot:#34d399;--ok-ring:rgba(52,211,153,.22);--warn-ink:#fbbf24;--warn-bg:rgba(245,158,11,.14);--warn-border:rgba(251,191,36,.3);--warn-dot:#fbbf24;--err-ink:#fda4af;--err-bg:rgba(244,63,94,.16);--err-border:rgba(251,113,133,.32);--err-dot:#fb7185;--info-dot:#60a5fa;--neutral-dot:#71717a}
+*{box-sizing:border-box}body{width:min(100% - 28px,1560px);margin:14px auto 24px;-webkit-font-smoothing:antialiased}a{color:inherit;text-underline-offset:3px}
+button,summary{cursor:pointer;font:inherit}button{padding:6px 12px;border-radius:8px;color:var(--inv-ink);background:var(--inv-bg);border:1px solid var(--inv-bg);font-size:12px;font-weight:600}
+#theme-toggle{background:var(--panel);color:var(--ink);border-color:var(--line-strong);font-weight:500}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding-bottom:11px;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:650;color:var(--ink)}.brand img{margin:0;border-radius:6px}
+.kicker,dt,.muted,.trigger,.path p{color:var(--muted)}.kicker,.pair>span{font:10.5px/1.4 var(--font-mono);text-transform:uppercase;letter-spacing:.05em}
+h1,h2,h3,p,figure,dl,dd{margin:0}h1{font-size:clamp(20px,2.2vw,26px);line-height:1.15;letter-spacing:-.025em;font-weight:650;margin:4px 0 2px}
+h2{font-size:17px;line-height:1.25;font-weight:650;letter-spacing:-.015em;margin:3px 0}p+p{margin-top:5px}
+.flow-shell{display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,31vw,470px);gap:14px;height:calc(100dvh - 118px);min-height:520px;align-items:stretch}
+.navigator,#walkthrough{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-sm);overflow:hidden;height:100%;display:flex;flex-direction:column}
+.navigator .path{flex:1;min-height:0;display:flex;flex-direction:column}
+#walkthrough{overflow-y:auto;scrollbar-width:thin}
+.walk-bar{padding:12px 16px 0;display:flex;justify-content:flex-end;flex:none}
+.state{padding:12px 16px 18px;overflow-wrap:anywhere}.state h2:focus{outline:0}.trigger{font-size:12px;margin:8px 0 10px;padding:8px 11px;border-radius:10px;background:var(--raised);border:1px solid var(--line);color:var(--ink)}
+.pair{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:8px 11px;margin:8px 0}.pair>span{display:block;color:var(--subtle);margin-bottom:3px}.pair s{font-family:var(--font-mono);font-size:11px;color:var(--muted);padding:1px 6px;border-radius:5px;background:var(--panel);border:1px solid var(--line)}.pair strong{font-family:var(--font-mono);font-size:11px;color:var(--inv-ink);background:var(--inv-bg);padding:2px 7px;border-radius:5px}
+figure{background:var(--thumb-bg);border:1px solid var(--line-strong);border-radius:11px;text-align:center;margin:10px 0;padding:8px}img{display:block;max-width:100%;max-height:min(42dvh,380px);margin:auto;object-fit:contain;border-radius:6px}
+.evidence{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--raised)}.evidence summary{font-size:12px;font-weight:550;color:var(--ink)}
+.evidence dl{margin:8px 0 0;border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}.evidence dl>div{display:grid;grid-template-columns:1fr 1.5fr;gap:10px;border-top:1px solid var(--line);padding:6px 10px;font-size:12px}.evidence dl>div:first-child{border-top:0}.evidence dd{font-family:var(--font-mono);font-size:11px;text-align:right}
+ul{font-size:12px;margin:8px 0 0;padding-left:18px}li{margin:3px 0}
+.moves{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.moves a{padding:6px 11px;border-radius:8px;border:1px solid var(--line-strong);background:var(--panel);text-decoration:none;font-size:12px;font-weight:550}.moves a:hover{background:var(--hover)}
+article{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:var(--shadow-sm)}
+.captures{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0}.captures>div{flex:1 1 260px;min-width:0}.captures h3{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
+[hidden]{display:none!important}
+@media(max-width:1040px){.flow-shell{grid-template-columns:minmax(0,1fr);height:auto;min-height:0}.navigator,#walkthrough{height:auto;overflow:visible}}
+@media print{.flow-shell{display:block;height:auto}.navigator,#play,#theme-toggle,.moves{display:none!important}.state[hidden]{display:block!important}.state,figure{break-inside:avoid}}
 `;
 export async function createSnapshot(context) {
   const { flow, scenario, view, example } = context;
@@ -196,8 +225,8 @@ export async function createSnapshot(context) {
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src ${scriptPolicy}; base-uri 'none'; form-action 'none'">
   ${mark ? `<link rel="icon" type="image/svg+xml" href="${mark}">` : ''}
   <title>${escape(title)} · Flow Atlas</title><style>${sheet}\n${mapStyles}</style></head><body>
-  <header><div class="brand">${mark ? `<img src="${mark}" width="24" height="24" alt="">` : ''}Flow Atlas</div><h1>${escape(title)}</h1>
-  <p>${isExample ? 'Tested comparison · ' : ''}Read-only walkthrough${time ? ' · Captured ' + escape(time) : ''}</p></header>
+  <header><div><div class="brand">${mark ? `<img src="${mark}" width="24" height="24" alt="">` : ''}Flow Atlas</div><h1>${escape(title)}</h1>
+  <p class="muted">${isExample ? 'Tested comparison · ' : ''}Read-only walkthrough${time ? ' · Captured ' + escape(time) : ''}</p></div><button id="theme-toggle" type="button" hidden>Dark</button></header>
   ${body}${script ? `<script>${script}</script>` : ''}</body></html>`;
   return { blob: new Blob([html], {type:'text/html;charset=utf-8'}), name: `flow-atlas-${flow.id}-${isMap ? scenario.id : view}.html` };
 }

@@ -7,87 +7,456 @@
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
   <style>
     @font-face { font-family: Plex; src: url("assets/ibm-plex-mono.woff2") format("woff2"); }
-    :root { --bg: #101010; --panel: #191919; --ink: #f2f2f2; --muted: #b8b8b8; --line: #777; }
+    :root {
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: Plex, ui-monospace, Consolas, monospace;
+      --canvas: #f5f5f4;
+      --dot: #d6d3d1;
+      --panel: #ffffff;
+      --raised: #f5f5f4;
+      --hover: #ececeb;
+      --line: #e5e5e4;
+      --line-strong: #d4d4d2;
+      --ink: #111111;
+      --muted: #666666;
+      --subtle: #8a8a8a;
+      --thumb-mat: #efefed;
+      --ok-ink: #047857; --ok-bg: #ecfdf5; --ok-border: #a7f3d0; --ok-dot: #10b981;
+      --warn-ink: #b45309; --warn-bg: #fffbeb; --warn-border: #fde68a; --warn-dot: #f59e0b;
+      --info-dot: #3b82f6;
+      --neutral-dot: #9ca3af;
+    }
     * { box-sizing: border-box; }
-    body, h1, p { margin: 0; }
-    body { color: var(--ink); background: var(--bg); font: 24px/1.3 Plex, Consolas, monospace; }
-    #film { width: 1280px; height: 720px; overflow: hidden; }
-    .scene-content { width: 100%; height: 100%; padding: 42px 58px; display: flex; flex-direction: column; justify-content: center; gap: 24px; }
-    header { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 13px; }
-    header img { width: 36px; height: 36px; }
-    h1 { font-size: 62px; line-height: 1.05; font-weight: 400; letter-spacing: -.055em; }
-    .graph { padding: 20px 18px 22px; border: 1px solid var(--line); background: var(--panel); }
-    .legend { display: flex; align-items: center; justify-content: space-between; font-size: 20px; color: var(--muted); }
-    .legend b { color: var(--ink); font-weight: 400; }
-    .routes { position: relative; height: 250px; margin-top: 18px; background-image: radial-gradient(circle, #333 .8px, transparent 1px); background-size: 18px 18px; }
-    .routes svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .routes .edge { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
-    .routes .other { stroke: var(--muted); stroke-dasharray: 5 6; }
-    .step { position: absolute; left: var(--x); top: var(--y, 26.126%); width: var(--w); height: 27.027%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 7px; padding: 7px; border: 1px solid var(--muted); background: var(--bg); font-size: 19px; letter-spacing: -.05em; line-height: 1.25; }
-    .step::before { content: ""; flex: 0 0 11px; height: 11px; box-sizing: border-box; border: 2px solid #7188a4; border-radius: 50%; background: #7188a4; }
-    #draft::before { border-color: #82878e; background: transparent; }
-    #edits::before { border-color: #a17d48; border-radius: 0; background: #a17d48; transform: rotate(45deg) scale(.85); }
-    #approved::before { border-color: #6f8c78; border-radius: 1px; background: #6f8c78; }
-    #draft { --x: 7.532%; --w: 10.307%; background: var(--ink); color: var(--bg); }
-    #review { --x: 25.322%; --w: 12.190%; } #approved { --x: 91.972%; --w: 11.298%; }
-    #edits, #resubmitted { --y: 73.874%; border-style: dashed; }
-    #edits { --x: 47.423%; --w: 18.930%; } #resubmitted { --x: 71.606%; --w: 16.353%; }
-    footer { display: grid; gap: 14px; }
-    .rule { height: 2px; background: var(--line); } #elapsed { height: 100%; background: var(--ink); transform-origin: left; }
-    .records { display: grid; } .records p { grid-area: 1 / 1; } .records span { color: var(--muted); margin-right: 16px; }
+    body, h1, h2, p { margin: 0; }
+    body {
+      color: var(--ink);
+      background: var(--canvas);
+      font: 14px/1.45 var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+    #film {
+      width: 1280px;
+      height: 720px;
+      overflow: hidden;
+      background: var(--canvas);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Slim Top Bar (matches public/index.html) */
+    header.topbar {
+      height: 52px;
+      flex: none;
+      padding: 0 18px;
+      background: rgba(255, 255, 255, .94);
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .bar-left, .bar-right { display: flex; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; }
+    .brand img { width: 24px; height: 24px; border-radius: 6px; display: block; }
+    h1 { font-size: 15px; font-weight: 650; letter-spacing: -.018em; }
+    .view-switch {
+      display: inline-flex; gap: 2px; padding: 3px;
+      background: var(--raised); border: 1px solid var(--line); border-radius: 9px;
+      font-size: 12px; font-weight: 550; color: var(--muted);
+    }
+    .view-switch span { padding: 3px 10px; border-radius: 6px; }
+    .view-switch .on { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+    .select-mock {
+      display: inline-flex; align-items: center; gap: 18px;
+      height: 30px; padding: 0 10px;
+      border-radius: 8px; border: 1px solid var(--line-strong);
+      background: var(--panel); font-size: 12px; font-weight: 500; color: var(--ink);
+    }
+    .select-mock small { color: var(--muted); font-size: 11px; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      height: 30px; padding: 0 10px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 600;
+      color: var(--ok-ink); background: var(--ok-bg); border: 1px solid var(--ok-border);
+    }
+    .status-pill::before { content: ""; width: 7px; height: 7px; border-radius: 999px; background: var(--ok-dot); }
+    .play-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 30px; padding: 0 11px; border-radius: 8px;
+      background: var(--ink); color: #ffffff;
+      font-size: 12px; font-weight: 600;
+    }
+    .ghost-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      height: 30px; padding: 0 10px; border-radius: 8px;
+      border: 1px solid var(--line-strong); background: var(--panel);
+      font-size: 12px; font-weight: 550; color: var(--ink);
+    }
+    .ghost-muted { border-color: transparent; background: transparent; color: var(--muted); }
+    .bar-sep { width: 1px; height: 18px; background: var(--line); }
+
+    /* Full-Bleed Visual Flowboard Canvas */
+    .canvas-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background-color: var(--canvas);
+      background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+      background-size: 20px 20px;
+      overflow: hidden;
+    }
+
+    /* Floating FigJam / Linear Style Overlays */
+    .float-tl {
+      position: absolute; top: 14px; left: 16px; z-index: 10;
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px; border-radius: 11px;
+      background: rgba(255, 255, 255, .92);
+      border: 1px solid var(--line);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+      font-size: 11.5px; font-weight: 550;
+    }
+    .fork-on {
+      padding: 4px 10px; border-radius: 7px;
+      background: var(--ink); color: #ffffff;
+    }
+    .fork-off {
+      padding: 4px 9px; border-radius: 7px;
+      color: var(--muted);
+    }
+    .float-tr {
+      position: absolute; top: 14px; right: 16px; z-index: 10;
+      display: inline-flex; align-items: center; gap: 2px;
+      padding: 3px; border-radius: 10px;
+      background: rgba(255, 255, 255, .92);
+      border: 1px solid var(--line);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+      font-size: 11.5px; font-weight: 550; color: var(--muted);
+    }
+    .float-tr span { padding: 4px 10px; border-radius: 7px; }
+    .float-tr .on { background: var(--ink); color: #ffffff; }
+
+    .float-bl {
+      position: absolute; bottom: 16px; left: 16px; z-index: 10;
+      display: inline-flex; align-items: center; gap: 2px;
+      padding: 3px; border-radius: 10px;
+      background: rgba(255, 255, 255, .92);
+      border: 1px solid var(--line);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .05);
+      font-family: var(--font-mono); font-size: 11.5px; font-weight: 550; color: var(--muted);
+    }
+    .float-bl span { padding: 4px 8px; border-radius: 7px; }
+    .float-bl .pct { color: var(--ink); }
+    .float-bl .help { border-left: 1px solid var(--line); padding-left: 10px; margin-left: 2px; }
+
+    /* Graph Connectors & Action Pills */
+    .routes { position: absolute; inset: 0; }
+    .routes svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .edge { fill: none; stroke: var(--ink); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+    .edge.other { stroke: #c7c7c5; stroke-width: 1.5; stroke-dasharray: 5 5; opacity: .9; }
+    .port { fill: var(--ink); }
+    .port.other { fill: #c7c7c5; }
+
+    .edge-pill {
+      position: absolute; transform: translate(-50%, -50%);
+      padding: 3px 9px; border-radius: 10px;
+      font-size: 11px; font-weight: 600; white-space: nowrap;
+      background: var(--panel); border: 1px solid var(--ink); color: var(--ink);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+      z-index: 4;
+    }
+    .edge-pill.dim { border-color: var(--line-strong); color: var(--subtle); font-weight: 500; opacity: .68; }
+
+    /* Screen-Thumbnail Step Cards */
+    .step {
+      position: absolute;
+      left: var(--x); top: var(--y);
+      width: 222px; height: 186px;
+      transform: translate(-50%, -50%);
+      background: var(--panel);
+      border: 1px solid var(--line-strong);
+      border-radius: 14px;
+      padding: 6px 6px 9px;
+      display: flex; flex-direction: column; gap: 8px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 22px rgba(0, 0, 0, .05);
+      z-index: 3;
+    }
+    .step.branch { border-style: dashed; }
+    .step.active {
+      border-style: solid;
+      border-width: 2px;
+      border-color: var(--ink);
+      box-shadow: 0 0 0 3px rgba(17, 17, 17, .12), 0 14px 32px rgba(0, 0, 0, .12);
+    }
+    .thumb {
+      position: relative; height: 138px; border-radius: 9px; overflow: hidden;
+      background: var(--thumb-mat); border: 1px solid var(--line);
+      padding: 6px; display: flex; align-items: center; justify-content: center;
+    }
+    .thumb img {
+      max-width: 100%; max-height: 100%; width: auto; height: auto;
+      object-fit: contain; display: block;
+      border-radius: 5px;
+      border: 1px solid rgba(0, 0, 0, .08);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .09);
+    }
+    .meta {
+      display: grid; grid-template-columns: 9px minmax(0, 1fr) auto;
+      align-items: center; gap: 7px; padding: 0 4px;
+      font-size: 12.5px; font-weight: 600;
+    }
+    .meta-right { display: inline-flex; align-items: center; gap: 5px; }
+    .branch-pill {
+      font-size: 9.5px; font-weight: 600;
+      color: var(--warn-ink); background: var(--warn-bg); border: 1px solid var(--warn-border);
+      padding: 1px 5px; border-radius: 5px; line-height: 1.3;
+    }
+    .step-num {
+      font-family: var(--font-mono); font-size: 10px; font-weight: 500; color: var(--subtle);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--info-dot); }
+    .dot.start { background: transparent; border: 1.75px solid var(--neutral-dot); }
+    .dot.branch { background: var(--warn-dot); border-radius: 2px; transform: rotate(45deg) scale(.86); }
+    .dot.finish { background: var(--ok-dot); box-shadow: 0 0 0 3px rgba(16, 185, 129, .22); }
+
+    /* Bottom-Right Floating Glass Step Dock (matches #state-evidence) */
+    .dock-shell {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      z-index: 12;
+      display: grid;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, .95);
+      border: 1px solid var(--line-strong);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, .09), 0 1px 3px rgba(0, 0, 0, .05);
+    }
+    .dock-item {
+      grid-area: 1 / 1;
+      display: flex; align-items: center; gap: 12px;
+      padding: 8px 12px;
+      opacity: 0;
+    }
+    #dock-1 { opacity: 1; }
+    .step-ctrls {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-family: var(--font-mono); font-size: 11px; color: var(--muted);
+    }
+    .ctrl-box {
+      display: inline-grid; place-items: center;
+      width: 26px; height: 26px; border-radius: 7px;
+      background: var(--raised); border: 1px solid var(--line); color: var(--ink);
+      font-size: 12px;
+    }
+    .ctrl-box.off { opacity: .35; }
+    .dock-title { display: flex; align-items: baseline; gap: 6px; }
+    .dock-title h2 { font-size: 13.5px; font-weight: 650; letter-spacing: -.015em; }
+    .dock-title span { font-size: 12px; color: var(--muted); }
+    .change-strip {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 4px 9px; border-radius: 9px;
+      background: var(--raised); border: 1px solid var(--line);
+    }
+    .change-strip .k {
+      font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .05em; color: var(--subtle);
+    }
+    .delta { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: 10.5px; }
+    .delta s { color: var(--muted); background: var(--panel); border: 1px solid var(--line); padding: 1px 6px; border-radius: 5px; }
+    .delta strong { color: #ffffff; background: var(--ink); padding: 2px 7px; border-radius: 5px; font-weight: 600; }
+    .expand-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 10px; border-radius: 8px;
+      background: var(--panel); border: 1px solid var(--line-strong);
+      font-size: 12px; font-weight: 550; color: var(--ink);
+    }
+
+    /* Footer Progress & Captions */
+    footer {
+      flex: none;
+      padding: 10px 18px 12px;
+      background: var(--panel);
+      border-top: 1px solid var(--line);
+      display: grid;
+      gap: 7px;
+    }
+    .rule { height: 3px; border-radius: 999px; background: var(--line); overflow: hidden; }
+    #elapsed { height: 100%; background: var(--ink); transform-origin: left; }
+    .records { display: grid; font-size: 13px; }
+    .records p { grid-area: 1 / 1; display: flex; align-items: center; gap: 10px; opacity: 0; }
+    #open { opacity: 1; }
+    .records span { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--subtle); }
   </style>
 </head>
 <body>
   <main id="film" data-composition-id="review-flow" data-start="0" data-duration="9" data-width="1280" data-height="720">
-    <div class="scene-content">
-      <header><img src="assets/mark.svg" alt="">flow-atlas</header>
-      <h1>Review a change</h1>
-      <section class="graph" aria-label="Review flow with a revision branch">
-        <div class="legend"><b>Flow map</b><span>↳ Request changes</span></div>
-        <div class="routes">
-          <svg viewBox="0 0 1009 222" preserveAspectRatio="none" aria-hidden="true">
-            <defs>
-              <marker id="selected-arrow" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L7,3.5 L0,7 L2,3.5 Z" fill="#f2f2f2"/></marker>
-              <marker id="other-arrow" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L7,3.5 L0,7 L2,3.5 Z" fill="#b8b8b8"/></marker>
-            </defs>
-            <path class="edge" marker-end="url(#selected-arrow)" d="M128,58 H194"/>
-            <path class="edge other" marker-end="url(#other-arrow)" d="M317,58 H871"/>
-            <path class="edge" marker-end="url(#selected-arrow)" d="M282.25,88 Q350,164 366.5,164 L383,164"/>
-            <path class="edge" marker-end="url(#selected-arrow)" d="M574,164 H640"/>
-            <path class="edge" marker-end="url(#selected-arrow)" d="M805,164 Q838,164 870.26,126 L902.53,88"/>
-          </svg>
-          <div class="step" id="draft">Draft</div><div class="step" id="review">In review</div><div class="step" id="approved">Approved</div>
-          <div class="step" id="edits">Changes requested</div><div class="step" id="resubmitted">Back in review</div>
+    <header class="topbar">
+      <div class="bar-left">
+        <div class="brand"><img src="assets/mark.svg" alt=""></div>
+        <h1>Review a change</h1>
+        <div class="view-switch"><span class="on">Flow</span><span>Compare</span></div>
+      </div>
+      <div class="bar-right">
+        <div class="select-mock">Request changes <small>▾</small></div>
+        <span class="status-pill">Verified</span>
+        <span class="play-btn">▶ Play</span>
+        <span class="bar-sep"></span>
+        <span class="ghost-pill ghost-muted">Settings</span>
+        <span class="ghost-pill">Share</span>
+      </div>
+    </header>
+
+    <section class="canvas-wrap" aria-label="Visual flowboard">
+      <div class="float-tl">
+        <span class="fork-on">↳ Request changes</span>
+        <span class="fork-off">Main path</span>
+      </div>
+      <div class="float-tr">
+        <span class="on">Screens</span>
+        <span>Compact</span>
+      </div>
+      <div class="float-bl">
+        <span>−</span><span class="pct">100%</span><span>+</span><span>Fit</span><span class="help">?</span>
+      </div>
+
+      <div class="routes">
+        <svg viewBox="0 0 1280 612" aria-hidden="true">
+          <defs>
+            <marker id="arr-on" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M1,1.2 L6.8,4 L1,6.8 L2.4,4 Z" fill="#111111"/></marker>
+            <marker id="arr-off" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M1,1.2 L6.8,4 L1,6.8 L2.4,4 Z" fill="#c7c7c5"/></marker>
+          </defs>
+          <!-- Draft -> In review -->
+          <path class="edge" marker-end="url(#arr-on)" d="M271,166 L369,166"/>
+          <circle class="port" cx="271" cy="166" r="3.2"/>
+          <!-- Direct shortcut (inactive): In review -> Approved -->
+          <path class="edge other" marker-end="url(#arr-off)" d="M591,166 L969,166"/>
+          <circle class="port other" cx="591" cy="166" r="3"/>
+          <!-- Branch fork: In review -> Changes requested -->
+          <path class="edge" marker-end="url(#arr-on)" d="M480,259 C480,414 495,414 509,414"/>
+          <circle class="port" cx="480" cy="259" r="3.2"/>
+          <!-- Changes requested -> Back in review -->
+          <path class="edge" marker-end="url(#arr-on)" d="M731,414 L819,414"/>
+          <circle class="port" cx="731" cy="414" r="3.2"/>
+          <!-- Rejoin: Back in review -> Approved -->
+          <path class="edge" marker-end="url(#arr-on)" d="M1041,414 C1080,414 1080,388 1080,259"/>
+          <circle class="port" cx="1041" cy="414" r="3.2"/>
+        </svg>
+
+        <span class="edge-pill" style="left:320px;top:144px">Submit for review</span>
+        <span class="edge-pill dim" style="left:780px;top:144px">Approve directly</span>
+        <span class="edge-pill" style="left:450px;top:346px">Request changes</span>
+        <span class="edge-pill" style="left:775px;top:392px">Resubmit</span>
+        <span class="edge-pill" style="left:1080px;top:340px">Approve change</span>
+
+        <div class="step active" id="draft" style="--x:160px;--y:166px">
+          <div class="thumb"><img src="assets/draft.jpg" alt=""></div>
+          <div class="meta"><span class="dot start"></span><span>Draft</span><span class="meta-right"><span class="step-num">01</span></span></div>
         </div>
-      </section>
-      <footer><div class="rule"><div id="elapsed"></div></div>
-        <div class="records">
-          <p id="open"><span>Action</span> Open draft</p>
-          <p id="submit"><span>Action</span> Submit for review</p>
-          <p id="request"><span>Action</span> Request changes</p>
-          <p id="resubmit"><span>Action</span> Resubmit changes</p>
-          <p id="approve"><span>Action</span> Approve change</p>
+        <div class="step" id="review" style="--x:480px;--y:166px">
+          <div class="thumb"><img src="assets/review.jpg" alt=""></div>
+          <div class="meta"><span class="dot"></span><span>In review</span><span class="meta-right"><span class="step-num">02</span></span></div>
         </div>
-      </footer>
-    </div>
+        <div class="step" id="approved" style="--x:1080px;--y:166px">
+          <div class="thumb"><img src="assets/approved.jpg" alt=""></div>
+          <div class="meta"><span class="dot finish"></span><span>Approved</span><span class="meta-right"><span class="step-num">05</span></span></div>
+        </div>
+        <div class="step branch" id="edits" style="--x:620px;--y:414px">
+          <div class="thumb"><img src="assets/edits.jpg" alt=""></div>
+          <div class="meta"><span class="dot branch"></span><span>Changes requested</span><span class="meta-right"><span class="branch-pill">Branch</span><span class="step-num">03</span></span></div>
+        </div>
+        <div class="step branch" id="resubmitted" style="--x:930px;--y:414px">
+          <div class="thumb"><img src="assets/review.jpg" alt=""></div>
+          <div class="meta"><span class="dot"></span><span>Back in review</span><span class="meta-right"><span class="branch-pill">Branch</span><span class="step-num">04</span></span></div>
+        </div>
+      </div>
+
+      <!-- Synchronized Floating Glass Step Dock -->
+      <div class="dock-shell" aria-label="Step evidence dock">
+        <div class="dock-item" id="dock-1">
+          <div class="step-ctrls"><span class="ctrl-box off">‹</span><span>1/5</span><span class="ctrl-box">›</span></div>
+          <div class="dock-title"><h2>Draft</h2><span>· Open draft</span></div>
+          <div class="change-strip"><span class="k">Status</span><span class="delta"><strong>Draft</strong></span></div>
+          <span class="expand-chip">⤢ Expand</span>
+        </div>
+        <div class="dock-item" id="dock-2">
+          <div class="step-ctrls"><span class="ctrl-box">‹</span><span>2/5</span><span class="ctrl-box">›</span></div>
+          <div class="dock-title"><h2>In review</h2><span>· Submit for review</span></div>
+          <div class="change-strip"><span class="k">Status</span><span class="delta"><s>Draft</s><span>→</span><strong>In review</strong></span></div>
+          <span class="expand-chip">⤢ Expand</span>
+        </div>
+        <div class="dock-item" id="dock-3">
+          <div class="step-ctrls"><span class="ctrl-box">‹</span><span>3/5</span><span class="ctrl-box">›</span></div>
+          <div class="dock-title"><h2>Changes requested</h2><span>· Request changes</span></div>
+          <div class="change-strip"><span class="k">Status</span><span class="delta"><s>In review</s><span>→</span><strong>Changes requested</strong></span></div>
+          <span class="expand-chip">⤢ Expand</span>
+        </div>
+        <div class="dock-item" id="dock-4">
+          <div class="step-ctrls"><span class="ctrl-box">‹</span><span>4/5</span><span class="ctrl-box">›</span></div>
+          <div class="dock-title"><h2>Back in review</h2><span>· Resubmit changes</span></div>
+          <div class="change-strip"><span class="k">Status</span><span class="delta"><s>Changes requested</s><span>→</span><strong>In review</strong></span></div>
+          <span class="expand-chip">⤢ Expand</span>
+        </div>
+        <div class="dock-item" id="dock-5">
+          <div class="step-ctrls"><span class="ctrl-box">‹</span><span>5/5</span><span class="ctrl-box off">›</span></div>
+          <div class="dock-title"><h2>Approved</h2><span>· Approve change</span></div>
+          <div class="change-strip"><span class="k">Status</span><span class="delta"><s>In review</s><span>→</span><strong>Approved</strong></span></div>
+          <span class="expand-chip">⤢ Expand</span>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="rule"><div id="elapsed"></div></div>
+      <div class="records">
+        <p id="open"><span>Step 01</span> Open draft — starting screen captured on the flowboard.</p>
+        <p id="submit"><span>Step 02</span> Submit for review — moves into the shared review state.</p>
+        <p id="request"><span>Step 03</span> Request changes — forks onto the alternate revision branch.</p>
+        <p id="resubmit"><span>Step 04</span> Resubmit changes — updates draft and returns for review.</p>
+        <p id="approve"><span>Step 05</span> Approve change — rejoins the main path at verified finish.</p>
+      </div>
+    </footer>
   </main>
   <script>
     const timeline = gsap.timeline({ paused: true });
     window.__timelines = window.__timelines || {};
     window.__timelines['review-flow'] = timeline;
-    const active = { backgroundColor: '#f2f2f2', color: '#101010' };
-    const idle = { backgroundColor: '#101010', color: '#f2f2f2' };
-    timeline.from('#elapsed', { scaleX: 0, duration: 9, ease: 'none' }, 0)
-      .from('.graph', { y: 5, duration: .28, ease: 'power2.out' }, .12);
-    function advance(previous, next, previousAction, nextAction, at) {
-      timeline.set(previous, idle, at).set(next, active, at)
-        .set(previousAction, { opacity: 0 }, at)
-        .from(nextAction, { opacity: 0, duration: .18, ease: 'sine.out' }, at);
+
+    const cardActive = {
+      borderColor: '#111111',
+      borderWidth: 2,
+      borderStyle: 'solid',
+      boxShadow: '0 0 0 3px rgba(17, 17, 17, 0.12), 0 14px 32px rgba(0, 0, 0, 0.12)',
+      y: -3,
+      duration: 0.22,
+      ease: 'power2.out'
+    };
+    const cardIdleSolid = {
+      borderColor: '#d4d4d2',
+      borderWidth: 1,
+      borderStyle: 'solid',
+      boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 22px rgba(0, 0, 0, 0.05)',
+      y: 0,
+      duration: 0.2,
+      ease: 'power2.out'
+    };
+    const cardIdleBranch = { ...cardIdleSolid, borderStyle: 'dashed' };
+
+    timeline.from('#elapsed', { scaleX: 0, duration: 9, ease: 'none' }, 0);
+
+    function advance(prevCard, prevBranch, nextCard, prevDock, nextDock, prevCap, nextCap, at) {
+      timeline
+        .to(prevCard, prevBranch ? cardIdleBranch : cardIdleSolid, at)
+        .to(nextCard, cardActive, at)
+        .to(prevDock, { opacity: 0, duration: 0.14 }, at)
+        .fromTo(nextDock, { opacity: 0, y: 4 }, { opacity: 1, y: 0, duration: 0.2, ease: 'power2.out' }, at + 0.06)
+        .set(prevCap, { opacity: 0 }, at)
+        .fromTo(nextCap, { opacity: 0 }, { opacity: 1, duration: 0.18 }, at);
     }
-    advance('#draft', '#review', '#open', '#submit', 1.6);
-    advance('#review', '#edits', '#submit', '#request', 3.2);
-    advance('#edits', '#resubmitted', '#request', '#resubmit', 5.4);
-    advance('#resubmitted', '#approved', '#resubmit', '#approve', 6.8);
+
+    advance('#draft', false, '#review', '#dock-1', '#dock-2', '#open', '#submit', 1.6);
+    advance('#review', false, '#edits', '#dock-2', '#dock-3', '#submit', '#request', 3.2);
+    advance('#edits', true, '#resubmitted', '#dock-3', '#dock-4', '#request', '#resubmit', 5.4);
+    advance('#resubmitted', true, '#approved', '#dock-4', '#dock-5', '#resubmit', '#approve', 7.0);
   </script>
 </body>
 </html>
