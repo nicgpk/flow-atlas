@@ -64,16 +64,25 @@ export function flowGraphAll(main, scenarios = []) {
     let prefix = 0, suffix = 0;
     while (prefix < limit && sharedState(frames[prefix], alternate[prefix])) prefix++;
     while (prefix + suffix < limit && sharedState(frames.at(-1 - suffix), alternate.at(-1 - suffix))) suffix++;
+    let prevKey = -1;
     const route = alternate.map((frame, i) => {
       let key;
       if (i < prefix) key = i;
       else if (i >= alternate.length - suffix) key = frames.length - (alternate.length - i);
       else {
-        key = nodes.length;
-        nodes.push({ frame, branchId: alt.id, branchIndex: i, isEntry: i === prefix, tracks: {} });
+        const existing = prevKey >= 0 ? [...edges.values()].find(edge =>
+          edge.from === prevKey && nodes[edge.to]?.mainIndex === undefined && sharedState(nodes[edge.to].frame, frame)
+        )?.to : undefined;
+        if (existing !== undefined) {
+          key = existing;
+        } else {
+          key = nodes.length;
+          nodes.push({ frame, branchId: alt.id, branchIndex: i, isEntry: i === prefix, tracks: {} });
+        }
       }
       nodes[key].tracks[alt.id] = i;
       if (frame.title !== nodes[key].frame.title) nodes[key].alternateTitle = frame.title;
+      prevKey = key;
       return key;
     });
     for (let i = 1; i < route.length; i++) connect(route[i - 1], route[i], alt.id, false);

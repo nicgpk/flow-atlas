@@ -14,7 +14,7 @@ import { captureScenario, formatExpected, matchCheck, resolveScenarios } from '.
 import { exportWalkthrough, renderWalkthrough } from '../lib/export.mjs';
 import { readFields } from '../public/read-fields.js';
 import { mapView } from '../public/walkthrough.js';
-import { flowGraph, graphLayouts, smoothEdge } from '../public/flow-graph.js';
+import { flowGraph, flowGraphAll, graphLayouts, smoothEdge } from '../public/flow-graph.js';
 
 const exec = promisify(execFile);
 
@@ -411,4 +411,15 @@ test('smoothEdge preserves Dagre bends on shortcuts and mapView encodes whitespa
   assert.match(geom.d, /Q/, 'shortcut edge should follow Dagre rounded bends around skipped cards');
   const html = mapView({ id: 'flow', title: 'Flow', scenarios: [main, shortcut] }, main, main.frames[0]);
   assert.ok(html.includes('data-tracks="main fast%20track"'));
+});
+
+test('flowGraphAll merges shared verified mid-branch steps across sibling branches', () => {
+  const step = (id, title) => ({ id, title, trigger: title, status: 'verified', checks: [{ label: 'S', expected: id, passed: true }] });
+  const main = { id: 'main', title: 'Main', frames: [step('pay', 'Payment'), step('ok', 'Confirmed')] };
+  const otpPass = { id: 'otp-pass', title: '3DS pass', frames: [step('pay', 'Payment'), step('otp', '3DS OTP'), step('done', '3DS confirmed')] };
+  const otpFail = { id: 'otp-fail', title: '3DS fail', frames: [step('pay', 'Payment'), step('otp', '3DS OTP'), step('fail', '3DS failed')] };
+  const model = flowGraphAll(main, [main, otpPass, otpFail]);
+  const otpNodes = model.nodes.filter(node => node.frame.id === 'otp');
+  assert.equal(otpNodes.length, 1, 'shared 3DS OTP node should be merged once across sibling branches');
+  assert.deepEqual(Object.keys(otpNodes[0].tracks).sort(), ['otp-fail', 'otp-pass']);
 });

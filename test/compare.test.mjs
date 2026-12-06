@@ -92,3 +92,12 @@ test('handles missing images cleanly without false-positive visual changes', () 
   assert.equal(behaviorMissingImg[0].label, 'Behavior changed');
   assert.equal('visualChanged' in behaviorMissingImg[0], false);
 });
+
+test('does not emit empty-to-empty diffs when a field changes between empty string and undefined', () => {
+  const before = report([frame('step', { Status: 'Payment', Alert: '' }, IMG_A)]);
+  const after = report([{ id: 'step', title: 'step', trigger: 'step', status: 'unverified', facts: {}, image: undefined }]);
+  const [change] = compareCaptures(before, after);
+  assert.ok(change, 'expected status/field change');
+  assert.equal(change.fields.some(field => field.name === 'Alert'), false);
+  assert.equal(change.fields.some(field => field.from === '' && field.to === ''), false);
+});

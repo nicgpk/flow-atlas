@@ -574,21 +574,21 @@ a:hover { color: var(--ink); }
 .comparison.change-grid .comparison-side {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   padding: 8px 12px;
-  background: var(--err-bg);
+  background: var(--raised);
 }
 .comparison.change-grid .comparison-side + .comparison-side {
   border-left: 0;
   border-top: 1px solid var(--line);
-  background: var(--ok-bg);
+  background: var(--warn-bg);
 }
 .comparison.change-grid .band {
   padding: 0; background: transparent; border: 0;
   font-family: var(--font-mono); font-size: 10.5px; font-weight: 600;
   text-transform: uppercase; letter-spacing: .05em;
-  color: var(--err-ink); flex: none;
+  color: var(--muted); flex: none;
 }
 .comparison.change-grid .band.inverse {
-  background: transparent; color: var(--ok-ink);
+  background: transparent; color: var(--warn-ink);
 }
 .comparison.change-grid p {
   padding: 0; text-align: right; font-weight: 600; color: var(--ink);
