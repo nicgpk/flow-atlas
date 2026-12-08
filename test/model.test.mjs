@@ -412,3 +412,63 @@ test('smoothEdge preserves Dagre bends on shortcuts and mapView encodes whitespa
   const html = mapView({ id: 'flow', title: 'Flow', scenarios: [main, shortcut] }, main, main.frames[0]);
   assert.ok(html.includes('data-tracks="main fast%20track"'));
 });
+
+test('complex flows use compact searchable path switcher, deduplicate images, and clamp long text', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'flow-atlas-complex-'));
+  try {
+    const evDir = join(dir, '.flow-atlas', 'evidence');
+    const imgDir = join(evDir, 'images');
+    await mkdir(imgDir, { recursive: true });
+    const imgA = 'aaaaaaaaaaaaaaaaaaaaaaaa.jpg';
+    const bytesA = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x01, 0x02]);
+    await writeFile(join(imgDir, imgA), bytesA);
+    const longBefore = 'Row header '.repeat(25) + 'old table content';
+    const longAfter = 'Row header '.repeat(20) + 'Action required pending verification ' + 'trailing text '.repeat(15);
+    const mkFrame = (id, title, extra = {}) => ({
+      id, title, trigger: title, status: 'verified',
+      facts: { Rows: longBefore, FlagA: 'false', FlagB: 'false' },
+      checks: [], image: '/evidence/images/' + imgA, ...extra
+    });
+    const start = mkFrame('start', 'Open wallet');
+    const step2 = mkFrame('step2', 'Filter transactions', {
+      facts: { Rows: longAfter, FlagA: 'false', FlagB: 'false', Active: 'true' },
+      checks: [{ label: 'Rows', actual: longAfter, expected: 'contains "Action required"', passed: true }]
+    });
+    const scenarios = [
+      { id: 'main', title: 'Main checkout flow', status: 'verified', focus: 'start', frames: [start, step2] },
+      { id: 'tx-filters', title: 'Transaction history · Type and Status filters', status: 'verified', focus: 'step2', frames: [start, step2] },
+      { id: 'tx-dates', title: 'Transaction history · custom date range and no matches', status: 'verified', focus: 'step2', frames: [start, step2] },
+      { id: 'invoices', title: 'Invoices · not paid, verifying, paid, cancelled and rejected', status: 'verified', focus: 'step2', frames: [start, step2] },
+      { id: 'wallet', title: 'Wallet tour · learn, track and top up', status: 'verified', focus: 'step2', frames: [start, step2] }
+    ];
+    const reportData = {
+      version: 1, id: 'rep-complex', captured: '2026-12-08T10:00:00.000Z',
+      flows: [{ id: 'complex', title: 'Complex journey', scenarios }]
+    };
+
+    const { html } = await renderWalkthrough({ report: reportData, flowId: 'complex', caseId: 'main', evidenceDir: evDir });
+    // Compact path switcher with search & grouping
+    assert.match(html, /class="fork-options is-compact"/);
+    assert.match(html, /data-path-menu-toggle/);
+    assert.match(html, /data-path-search/);
+    assert.match(html, /class="path-group-label">Transaction history<\/div>/);
+    // Duplicate trigger === title suppressed in both step panel and edge pills
+    assert.doesNotMatch(html, /<p class="trigger">/);
+    assert.doesNotMatch(html, /class="edge-pill/);
+    // Long diff clamped around contains hint with full-diff toggle
+    assert.match(html, /Action required/);
+    assert.match(html, /Show full diff/);
+    // Inactive false flags separated behind toggle
+    assert.match(html, /Show 2 inactive flags \(false\)/);
+    // Single deduplicated base64 image copy in #atlas-images + lightbox present
+    const b64 = 'data:image/jpeg;base64,' + bytesA.toString('base64');
+    assert.equal(html.split(b64).length - 1, 1);
+    assert.match(html, /id="atlas-images"/);
+    assert.match(html, /id="lightbox"/);
+    // readFields prefers whitespace-normalized innerText when available
+    const mockRoot = {
+      querySelector: () => ({ innerText: 'synthetic-bank-receipt.pdf\n0.0 MB · File attached\nReplace\nRemove', textContent: 'synthetic-bank-receipt.pdf0.0 MB · File attachedReplaceRemove' })
+    };
+    assert.equal(readFields(mockRoot, { Attachment: { selector: '.box', property: 'textContent' } }).Attachment, 'synthetic-bank-receipt.pdf 0.0 MB · File attached Replace Remove');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

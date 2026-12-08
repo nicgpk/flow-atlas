@@ -7,6 +7,11 @@ export function mountFlowMap(map) {
   const resetBtn = map.querySelector('[data-map-reset]');
   const helpBtn = map.querySelector('[data-zoom-help]');
   const helpPop = map.querySelector('[data-zoom-help-pop]');
+  const pathMenuBtn = map.querySelector('[data-path-menu-toggle]');
+  const pathMenuPop = map.querySelector('[data-path-menu-pop]');
+  const pathSearch = map.querySelector('[data-path-search]');
+  const pathMatchCount = map.querySelector('[data-path-match-count]');
+  const pathEmpty = map.querySelector('[data-path-empty]');
   let factor = 1, fitted = false, fitFactor = 1, minimum = .45, currentScale = 1, initialScale = 1;
   let panX = 0, panY = 0, spaceDown = false, pan = null, drag = null;
   const maximum = 2.6;
@@ -215,7 +220,8 @@ export function mountFlowMap(map) {
     const selected = map.querySelector('.node[aria-pressed=true], .node[aria-current=step]');
     if (!selected || !plot.clientWidth) return;
     const node = selected.getBoundingClientRect(), area = plot.getBoundingClientRect();
-    const marginX = 24, marginTop = 58, marginBottom = 76;
+    const topBar = map.querySelector('.fork-options');
+    const marginX = 24, marginTop = Math.max(58, (topBar ? topBar.offsetHeight + 24 : 58)), marginBottom = 76;
     let dx = 0, dy = 0;
     if (node.left < area.left + marginX) dx = (area.left + marginX) - node.left;
     else if (node.right > area.right - marginX) dx = (area.right - marginX) - node.right;
@@ -251,7 +257,51 @@ export function mountFlowMap(map) {
     reveal();
   }
 
+  function filterPathMenu(query = '') {
+    if (!pathMenuPop) return;
+    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const items = [...pathMenuPop.querySelectorAll('[data-path-item]')];
+    let shown = 0;
+    for (const item of items) {
+      const hay = item.dataset.searchText || item.textContent.toLowerCase();
+      const match = !terms.length || terms.every(t => hay.includes(t));
+      item.hidden = !match;
+      if (match) shown++;
+    }
+    for (const group of pathMenuPop.querySelectorAll('[data-path-group]')) {
+      group.hidden = !group.querySelector('[data-path-item]:not([hidden])');
+    }
+    if (pathMatchCount) pathMatchCount.textContent = `${shown}/${items.length}`;
+    if (pathEmpty) pathEmpty.hidden = shown > 0;
+  }
+
+  function setPathMenuOpen(open, restoreFocus = false) {
+    if (!pathMenuPop || !pathMenuBtn) return;
+    pathMenuPop.hidden = !open;
+    pathMenuBtn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      if (pathSearch) {
+        pathSearch.value = '';
+        filterPathMenu('');
+        pathSearch.focus({ preventScroll: true });
+      }
+      const activeItem = pathMenuPop.querySelector('[aria-pressed="true"], [aria-current="true"]');
+      activeItem?.scrollIntoView?.({ block: 'nearest' });
+    } else if (restoreFocus) {
+      pathMenuBtn.focus({ preventScroll: true });
+    }
+  }
+
   function onMapClick(event) {
+    if (event.target.closest('[data-path-menu-toggle]')) {
+      setPathMenuOpen(Boolean(pathMenuPop?.hidden));
+      return;
+    }
+    if (event.target.closest('[data-path-item]')) {
+      setPathMenuOpen(false);
+    } else if (pathMenuPop && !pathMenuPop.hidden && !event.target.closest('[data-path-menu-pop]')) {
+      setPathMenuOpen(false);
+    }
     if (event.target.closest('[data-map-reset]')) {
       resetNodes();
       fitView();
@@ -303,7 +353,7 @@ export function mountFlowMap(map) {
       }
     }
 
-    if (!isMiddle && !spaceDown && event.target.closest('button, a, input, select')) return;
+    if (!isMiddle && !spaceDown && event.target.closest('button, a, input, select, .fork-options, .path-menu-pop, .canvas-float-tr, .canvas-float-bl')) return;
     if (isMiddle || spaceDown) event.preventDefault();
     pan = { id: event.pointerId, x: event.clientX, y: event.clientY, startX: panX, startY: panY, moved: false };
     plot.classList.add('is-panning');
@@ -366,6 +416,7 @@ export function mountFlowMap(map) {
 
   // Trackpad pinch / Ctrl+wheel zooms to cursor; regular wheel pans smoothly
   function onWheel(event) {
+    if (event.target.closest('.path-menu-pop, .zoom-help-pop')) return;
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault();
       zoomBy(event.deltaY < 0 ? .18 : -.18, { clientX: event.clientX, clientY: event.clientY });
@@ -394,7 +445,25 @@ export function mountFlowMap(map) {
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
   }
   function onKeyDown(event) {
-    if (map.closest('[hidden]') || !map.isConnected || isEditable(event.target)) return;
+    if (map.closest('[hidden]') || !map.isConnected) return;
+    if (event.key === 'Escape' && pathMenuPop && !pathMenuPop.hidden) {
+      event.preventDefault();
+      setPathMenuOpen(false, true);
+      return;
+    }
+    if (pathMenuPop && !pathMenuPop.hidden && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      const visible = [...pathMenuPop.querySelectorAll('[data-path-item]:not([hidden])')];
+      if (visible.length) {
+        event.preventDefault();
+        const currentIdx = visible.indexOf(document.activeElement);
+        const nextIdx = currentIdx < 0
+          ? (event.key === 'ArrowDown' ? 0 : visible.length - 1)
+          : (currentIdx + (event.key === 'ArrowDown' ? 1 : -1) + visible.length) % visible.length;
+        visible[nextIdx].focus();
+      }
+      return;
+    }
+    if (isEditable(event.target)) return;
     if (event.code === 'Space' && !event.repeat && !event.target.closest('button, a')) {
       event.preventDefault();
       spaceDown = true;
@@ -481,7 +550,20 @@ export function mountFlowMap(map) {
     clearTrace();
   }
 
+  function onDocClick(event) {
+    if (pathMenuPop && !pathMenuPop.hidden && !map.contains(event.target)) setPathMenuOpen(false);
+    if (helpPop && !helpPop.hidden && !map.contains(event.target)) {
+      helpPop.hidden = true;
+      helpBtn?.setAttribute('aria-expanded', 'false');
+    }
+  }
+  function onSearchInput() {
+    filterPathMenu(pathSearch?.value || '');
+  }
+
   map.addEventListener('click', onMapClick);
+  pathSearch?.addEventListener('input', onSearchInput);
+  document.addEventListener('click', onDocClick);
   plot.addEventListener('pointerdown', onDown);
   plot.addEventListener('pointermove', onMove);
   plot.addEventListener('pointerup', onUp);
@@ -503,6 +585,8 @@ export function mountFlowMap(map) {
       observer.disconnect();
       clearTrace();
       map.removeEventListener('click', onMapClick);
+      pathSearch?.removeEventListener('input', onSearchInput);
+      document.removeEventListener('click', onDocClick);
       plot.removeEventListener('pointerdown', onDown);
       plot.removeEventListener('pointermove', onMove);
       plot.removeEventListener('pointerup', onUp);

@@ -1,4 +1,4 @@
-import { escape, safeImage, primaryPath, focusFrame, mainOrigin, mapView, checkLabel, keyChange } from './walkthrough.js';
+import { escape, safeImage, primaryPath, focusFrame, mainOrigin, mapView, checkLabel, keyChange, normalizeText, summarizeValue, splitPathTitle } from './walkthrough.js';
 import { mountFlowMap } from './graph-controls.js';
 
 function includedPaths({ flow, scenario }) {
@@ -15,7 +15,15 @@ function scopeText(context) {
   return `Opens at “${frame.title}”. Includes ${scope}, with screenshots and check results.`;
 }
 const when = timestamp => timestamp ? new Date(timestamp).toLocaleString() : '';
-const pair = field => `<div class="pair"><span>${escape(field.name)}</span><div><s>${escape(field.from || 'Empty')}</s><b aria-hidden="true"> → </b><strong>${escape(field.to || 'Empty')}</strong></div></div>`;
+
+function pair(field, interactive = true) {
+  const from = summarizeValue(field.from, { maxLen: 84 });
+  const to = summarizeValue(field.to, { maxLen: 84, matchHint: field.hint || '' });
+  const extra = interactive && (from.truncated || to.truncated)
+    ? `<button type="button" class="inline-toggle" data-toggle-next aria-expanded="false">Show full diff</button><div class="pair-full" hidden><div><small>Before</small><p>${escape(from.full || 'Empty')}</p></div><div><small>After</small><p>${escape(to.full || 'Empty')}</p></div></div>`
+    : '';
+  return `<div class="pair"><span>${escape(field.name)}</span><div class="pair-row"><s${from.truncated ? ` title="${escape(from.full)}"` : ''}>${escape(from.text)}</s><b aria-hidden="true"> → </b><strong${to.truncated ? ` title="${escape(to.full)}"` : ''}>${escape(to.text)}</strong></div>${extra}</div>`;
+}
 
 async function embedImage(path, type) {
   if (path.startsWith('data:' + type + ';base64,')) return path;
@@ -33,11 +41,37 @@ async function embedImages(paths, assetURL) {
   const unique = [...new Set(paths.map(safeImage).filter(Boolean))];
   return new Map(await Promise.all(unique.map(async path => [path, await embedImage(assetURL(path), 'image/jpeg')])));
 }
+function buildImageStore(images) {
+  const imageIds = new Map();
+  const store = {};
+  let nextId = 0;
+  for (const [key, dataUri] of images) {
+    const id = 'img-' + nextId++;
+    imageIds.set(key, id);
+    store[id] = dataUri;
+  }
+  return { imageIds, storeJson: JSON.stringify(store).replace(/</g, '\\u003c') };
+}
 function captureImage(images, path, title) {
   const src = images.get(path);
   return src ? `<figure><img src="${src}" alt="${escape(title)}"></figure>` : '<p class="muted">No screenshot was captured for this state.</p>';
 }
+function captureStepImage(imageIds, path, title) {
+  const id = imageIds.get(path);
+  return id
+    ? `<figure class="shot-figure" data-zoom-figure tabindex="0" role="button" aria-label="Expand screenshot: ${escape(title)}" title="Click to expand screenshot"><img data-img="${escape(id)}" alt="${escape(title)}"><span class="shot-expand-hint" aria-hidden="true">Expand</span></figure>`
+    : '<p class="muted">No screenshot was captured for this state.</p>';
+}
 function snapshotReader(mountMap) {
+  const imgStore = JSON.parse(document.querySelector('#atlas-images')?.textContent || '{}');
+  function hydrate(scope) {
+    if (!scope) return;
+    for (const img of scope.querySelectorAll('img[data-img]')) {
+      const src = imgStore[img.dataset.img];
+      if (src) img.src = src;
+      delete img.dataset.img;
+    }
+  }
   const themeBtn = document.querySelector('#theme-toggle');
   if (themeBtn) {
     themeBtn.hidden = false;
@@ -48,20 +82,48 @@ function snapshotReader(mountMap) {
       themeBtn.textContent = dark ? 'Dark' : 'Light';
     };
   }
+  const lightbox = document.querySelector('#lightbox');
+  const largeImg = document.querySelector('#large-image');
+  const dialogTitle = document.querySelector('#dialog-title');
+  const closeDialog = document.querySelector('#close-dialog');
+  function openZoom(src, title) {
+    if (!lightbox || !largeImg || !src) return;
+    stop();
+    largeImg.src = src;
+    largeImg.alt = title || 'Captured screen';
+    if (dialogTitle) dialogTitle.textContent = title || 'State capture';
+    lightbox.showModal();
+    closeDialog?.focus();
+  }
+  closeDialog?.addEventListener('click', () => lightbox?.close());
+  lightbox?.addEventListener('click', event => { if (event.target === lightbox) lightbox.close(); });
+
   const sections = [...document.querySelectorAll('[data-step]')];
   if (!sections.length) return;
   const play = document.querySelector('#play');
+  const playLbl = play?.querySelector('.play-lbl');
+  const playIco = play?.querySelector('.play-ico');
   const links = [...document.querySelectorAll('[data-jump].node, .moves [data-jump]')];
   const maps = [...document.querySelectorAll('[data-map]')];
   const graphs = new Map();
   let active, timer;
+  function setPlayState(playing) {
+    if (!play) return;
+    const label = playing ? 'Pause walkthrough' : 'Play walkthrough';
+    if (playLbl) playLbl.textContent = label;
+    else play.textContent = label;
+    if (playIco) playIco.textContent = playing ? '❚❚' : '▶';
+  }
   function stop() {
     clearTimeout(timer); timer = undefined;
-    play.textContent = 'Play walkthrough';
+    setPlayState(false);
   }
   function show(id, focus) {
     active = sections.find(section => section.id === id) || sections.find(section => section.hasAttribute('data-start')) || sections[0];
-    for (const section of sections) section.hidden = section !== active;
+    for (const section of sections) {
+      section.hidden = section !== active;
+      if (section.dataset.path === active.dataset.path) hydrate(section);
+    }
     for (const link of links) {
       if (link.hash === '#' + active.id) link.setAttribute('aria-current', 'step');
       else link.removeAttribute('aria-current');
@@ -69,6 +131,7 @@ function snapshotReader(mountMap) {
     for (const map of maps) {
       map.hidden = map.dataset.map !== active.dataset.path;
       if (!map.hidden) {
+        hydrate(map);
         if (!graphs.has(map)) graphs.set(map, mountMap(map.querySelector('.map')));
         graphs.get(map).reveal();
       }
@@ -84,61 +147,133 @@ function snapshotReader(mountMap) {
     const id = location.hash.slice(1);
     if (id !== active?.id && (!id || sections.some(section => section.id === id))) show(id, true);
   });
+  window.addEventListener('beforeprint', () => hydrate(document));
   for (const link of document.querySelectorAll('[data-jump]')) link.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault(); stop(); go(link.hash.slice(1), true);
   });
-  document.addEventListener('keydown', event => {
-    const node = event.target.closest('.node[data-jump]');
-    if (!node || !['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(event.key)) return;
-    event.preventDefault();
-    const current = document.getElementById(node.hash.slice(1));
-    const track = sections.filter(s => s.dataset.path === current.dataset.path);
-    const delta = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
-    const next = track[track.indexOf(current) + delta];
-    if (next) {
-      stop(); go(next.id, false);
-      document.querySelector('[data-map]:not([hidden]) .node[aria-current=step]')?.focus({preventScroll:true});
+  document.addEventListener('click', event => {
+    const toggle = event.target.closest('[data-toggle-next]');
+    if (toggle) {
+      const panel = toggle.nextElementSibling;
+      if (panel) {
+        panel.hidden = !panel.hidden;
+        toggle.setAttribute('aria-expanded', String(!panel.hidden));
+        const closed = toggle.dataset.labelClosed || 'Show full diff';
+        const open = toggle.dataset.labelOpen || 'Hide full diff';
+        toggle.textContent = panel.hidden ? closed : open;
+      }
+      return;
+    }
+    const fig = event.target.closest('[data-zoom-figure]');
+    if (fig) {
+      const img = fig.querySelector('img');
+      if (img?.src) openZoom(img.src, active?.querySelector('h2')?.textContent || img.alt);
     }
   });
-  play.hidden = false;
-  play.onclick = () => {
-    if (timer !== undefined) { stop(); return; }
-    const frames = sections.filter(section => section.dataset.path === active.dataset.path && section.querySelector('img'));
-    if (!frames.length) return;
-    let index = 0;
-    function next() {
-      show(frames[index++].id, false);
-      if (index < frames.length) { play.textContent = 'Pause walkthrough'; timer = setTimeout(next, 1600); }
-      else stop();
+  document.addEventListener('dblclick', event => {
+    const node = event.target.closest('.node[data-jump]');
+    if (!node) return;
+    const step = document.getElementById(node.hash.slice(1));
+    if (!step) return;
+    hydrate(step);
+    const img = step.querySelector('figure img');
+    if (img?.src) openZoom(img.src, step.querySelector('h2')?.textContent || img.alt);
+  });
+  document.addEventListener('keydown', event => {
+    const fig = event.target.closest('[data-zoom-figure]');
+    if (fig && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      const img = fig.querySelector('img');
+      if (img?.src) openZoom(img.src, active?.querySelector('h2')?.textContent || img.alt);
+      return;
     }
-    next();
-  };
+    const node = event.target.closest('.node[data-jump]');
+    if (node && ['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(event.key)) {
+      event.preventDefault();
+      const current = document.getElementById(node.hash.slice(1));
+      const track = sections.filter(s => s.dataset.path === current.dataset.path);
+      const delta = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
+      const next = track[track.indexOf(current) + delta];
+      if (next) {
+        stop(); go(next.id, false);
+        document.querySelector('[data-map]:not([hidden]) .node[aria-current=step]')?.focus({preventScroll:true});
+      }
+      return;
+    }
+    if (event.defaultPrevented || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+    if (event.target.closest('input, textarea, select, [contenteditable], dialog[open], .path-menu-pop')) return;
+    const track = sections.filter(s => s.dataset.path === active?.dataset.path);
+    const delta = event.key === 'ArrowLeft' ? -1 : 1;
+    const next = track[track.indexOf(active) + delta];
+    if (next) { event.preventDefault(); stop(); go(next.id, false); }
+  });
+  if (play) {
+    play.hidden = false;
+    play.onclick = () => {
+      if (timer !== undefined) { stop(); return; }
+      const frames = sections.filter(section => section.dataset.path === active.dataset.path && section.querySelector('figure img'));
+      if (!frames.length) return;
+      let index = 0;
+      function next() {
+        show(frames[index++].id, false);
+        if (index < frames.length) { setPlayState(true); timer = setTimeout(next, 1600); }
+        else stop();
+      }
+      next();
+    };
+  }
   show(location.hash.slice(1), false);
+  if (window.innerWidth > 1040) window.scrollTo(0, 0);
 }
-function framePage(path, frame, pathIndex, index, start, images) {
+function factRows(entries) {
+  return `<dl>${entries.map(([name, value]) => {
+    const clean = normalizeText(value);
+    const isLong = clean.length > 140;
+    const summary = isLong ? summarizeValue(clean, { maxLen: 140 }) : { text: clean };
+    return `<div class="${isLong ? 'is-long' : ''}"><dt>${escape(name)}</dt><dd>${escape(summary.text)}${isLong ? `<button type="button" class="inline-toggle" data-toggle-next data-label-closed="Expand" data-label-open="Collapse" aria-expanded="false">Expand</button><div class="dd-full" hidden>${escape(clean)}</div>` : ''}</dd></div>`;
+  }).join('')}</dl>`;
+}
+function framePage(path, frame, pathIndex, index, start, imageIds) {
   const prior = path.frames[index - 1], change = keyChange(prior, frame);
   const outcome = change ? '' : frame.facts?.Feedback;
-  const facts = Object.entries(frame.facts || {}).filter(([, value]) => value !== '');
+  const checkedLabels = new Set((frame.checks || []).map(c => c.label));
+  const priorFacts = prior?.facts || {};
+  const allFacts = Object.entries(frame.facts || {}).filter(([, value]) => value !== '');
+  const activeFacts = [];
+  const quietFacts = [];
+  for (const entry of allFacts) {
+    const [name, value] = entry;
+    const isRelevant = checkedLabels.has(name) || value !== 'false' || (Object.hasOwn(priorFacts, name) && priorFacts[name] !== value);
+    if (isRelevant) activeFacts.push(entry);
+    else quietFacts.push(entry);
+  }
   const target = step => `step-${pathIndex}-${step}`;
   const move = (step, label) => `<a data-jump href="#${target(step)}">${label}</a>`;
+  const distinctTrigger = normalizeText(frame.trigger) && normalizeText(frame.trigger) !== normalizeText(frame.title) ? normalizeText(frame.trigger) : '';
+  const pathParts = splitPathTitle(path.title);
+  const quietBlock = quietFacts.length
+    ? `<button type="button" class="inline-toggle quiet-toggle" data-toggle-next data-label-closed="Show ${quietFacts.length} inactive flags (false)" data-label-open="Hide ${quietFacts.length} inactive flags" aria-expanded="false">Show ${quietFacts.length} inactive flags (false)</button><div class="quiet-facts" hidden>${factRows(quietFacts)}</div>`
+    : '';
   return `<section class="state" data-step data-path="${pathIndex}" id="${target(index)}"${start ? ' data-start' : ''}>
-    <p class="kicker">${escape(path.title)} · State ${index + 1} of ${path.frames.length}</p>
-    <h2 tabindex="-1">${escape(frame.title)}</h2><p class="trigger">${escape(frame.trigger)}</p>${outcome ? `<p>${escape(outcome)}</p>` : ''}${change ? pair(change) : ''}
-    ${captureImage(images, frame.image, 'Captured screen for ' + frame.title)}
+    <p class="kicker" title="${escape(path.title)}">${escape(pathParts.primary)} · State ${index + 1} of ${path.frames.length}</p>
+    ${pathParts.detail ? `<p class="path-sub">${escape(pathParts.detail)}</p>` : ''}
+    <h2 tabindex="-1">${escape(frame.title)}</h2>${distinctTrigger ? `<p class="trigger">${escape(distinctTrigger)}</p>` : ''}${outcome ? `<p>${escape(summarizeValue(outcome, { maxLen: 160 }).text)}</p>` : ''}${change ? pair(change) : ''}
+    ${captureStepImage(imageIds, frame.image, 'Captured screen for ' + frame.title)}
     <details class="evidence"><summary>${escape(checkLabel(frame))} · Inspect evidence</summary>
-      ${frame.reason ? `<p>${escape(frame.reason)}</p>` : ''}<dl>${facts.map(([name,value]) =>
-        `<div><dt>${escape(name)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>
-      ${frame.checks?.length ? `<ul>${frame.checks.map(check => `<li>${check.passed ? 'Matched' : 'Did not match'} · ${escape(check.label)}. Expected ${escape(check.expected)}. Observed ${escape(check.actual || 'empty')}.</li>`).join('')}</ul>` : ''}
+      ${frame.reason ? `<p>${escape(frame.reason)}</p>` : ''}${activeFacts.length ? factRows(activeFacts) : ''}${quietBlock}
+      ${frame.checks?.length ? `<ul>${frame.checks.map(check => `<li>${check.passed ? 'Matched' : 'Did not match'} · ${escape(check.label)}. Expected ${escape(check.expected)}. Observed ${escape(summarizeValue(check.actual || 'empty', { maxLen: 120 }).text)}.</li>`).join('')}</ul>` : ''}
+      ${!frame.reason && !allFacts.length && !frame.checks?.length ? '<p class="muted">No observed fields or checks configured for this step.</p>' : ''}
     </details><nav class="moves" aria-label="Step through ${escape(path.title)}">
       ${index > 0 ? move(index - 1, '← Previous state') : ''}${index + 1 < path.frames.length ? move(index + 1, 'Next state →') : ''}</nav></section>`;
 }
-function mapContent(context, paths, images) {
+function mapContent(context, paths, imageIds) {
   const { flow, scenario, frame } = context;
   const maps = paths.map((path, index) => {
     const template = document.createElement('template');
     template.innerHTML = mapView({ ...flow, scenarios: paths }, path, focusFrame(path), 'journey-map-' + index, {
-      assetURL: src => images.get(src) || '',
+      imageRef: src => imageIds.get(src) || '',
       showDensityToggle: false,
       showAllToggle: false
     });
@@ -148,9 +283,10 @@ function mapContent(context, paths, images) {
       const anchor = document.createElement('a');
       anchor.className = button.className;
       if (button.title) anchor.title = button.title;
-      for (const attr of ['style', 'data-from', 'data-to', 'data-track', 'data-tracks']) {
+      for (const attr of ['style', 'data-from', 'data-to', 'data-track', 'data-tracks', 'data-search-text']) {
         if (button.hasAttribute(attr)) anchor.setAttribute(attr, button.getAttribute(attr));
       }
+      if (button.hasAttribute('data-path-item')) anchor.setAttribute('data-path-item', '');
       anchor.dataset.jump = '';
       anchor.href = '#step-' + paths.indexOf(track) + '-' + track.frames.findIndex(item => item.id === step);
       if (button.hasAttribute('aria-label')) anchor.setAttribute('aria-label', button.getAttribute('aria-label'));
@@ -161,46 +297,59 @@ function mapContent(context, paths, images) {
     return `<div class="path" data-map="${index}" id="path-${index}"${path === scenario ? '' : ' hidden'}>${template.innerHTML}</div>`;
   }).join('');
   return `<div class="flow-shell"><nav aria-label="Walkthrough paths" id="paths" class="navigator">${maps}</nav>
-    <main id="walkthrough"><div class="walk-bar"><button id="play" type="button" hidden>Play walkthrough</button></div>${paths.flatMap((path, p) =>
-    path.frames.map((item, i) => framePage(path, item, p, i, path === scenario && item.id === frame.id, images))).join('')}</main></div>`;
+    <main id="walkthrough">${paths.flatMap((path, p) =>
+    path.frames.map((item, i) => framePage(path, item, p, i, path === scenario && item.id === frame.id, imageIds))).join('')}</main></div>`;
 }
 function comparisonContent(context, changes, images) {
   if (!changes.length) return `<main><h2>${context.previous ? 'No behavior changes' : 'First capture recorded'}</h2>
     <p>${context.previous ? 'The observed values and transitions match the previous capture.' : 'This is the first available capture for this journey.'}</p></main>`;
   return `<main>${changes.map(change => `<article><h2>${escape(change.title)}${change.state ? ' / ' + escape(change.state) : ''}</h2>
-    ${change.fields.map(pair).join('')}<div class="captures">${[[context.view === 'example' ? 'Baseline' : 'Before', change.beforeImage],
+    ${change.fields.map(field => pair(field, false)).join('')}<div class="captures">${[[context.view === 'example' ? 'Baseline' : 'Before', change.beforeImage],
     [context.view === 'example' ? 'Modified copy' : 'After', change.afterImage]].filter(([, path]) => path).map(([label, path]) =>
     `<div><h3>${label}</h3>${captureImage(images, path, label + ' capture of ' + change.title)}</div>`).join('')}</div></article>`).join('')}</main>`;
 }
 const sheet = `
 :root{color-scheme:light;--font-sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--base:#f5f5f4;--panel:#ffffff;--raised:#f5f5f4;--hover:#ececeb;--dot:#d6d3d1;--line:#e5e5e4;--line-strong:#d4d4d2;--ink:#111111;--muted:#666666;--subtle:#8a8a8a;--inv-bg:#111111;--inv-ink:#ffffff;--thumb-bg:#161618;--shadow-sm:0 1px 2px rgba(0,0,0,.04),0 2px 8px rgba(0,0,0,.03);--shadow-card:0 1px 3px rgba(0,0,0,.05),0 10px 26px rgba(0,0,0,.06);--shadow-selected:0 0 0 3px rgba(17,17,17,.12),0 14px 32px rgba(0,0,0,.1);--ok-ink:#047857;--ok-bg:#ecfdf5;--ok-border:#a7f3d0;--ok-dot:#10b981;--ok-ring:rgba(16,185,129,.2);--warn-ink:#b45309;--warn-bg:#fffbeb;--warn-border:#fde68a;--warn-dot:#f59e0b;--err-ink:#be123c;--err-bg:#fff1f2;--err-border:#fecdd3;--err-dot:#e11d48;--info-dot:#3b82f6;--neutral-dot:#9ca3af;font:14px/1.5 var(--font-sans);color:var(--ink);background:var(--base)}
 :root[data-theme="dark"]{color-scheme:dark;--base:#0c0c0d;--panel:#151517;--raised:#1d1d20;--hover:#252529;--dot:#262629;--line:#27272a;--line-strong:#3a3a3f;--ink:#f5f5f5;--muted:#a1a1aa;--subtle:#71717a;--inv-bg:#f5f5f5;--inv-ink:#0c0c0d;--thumb-bg:#09090b;--shadow-sm:0 2px 8px rgba(0,0,0,.35);--shadow-card:0 2px 6px rgba(0,0,0,.45),0 14px 30px rgba(0,0,0,.5);--shadow-selected:0 0 0 3px rgba(255,255,255,.18),0 16px 36px rgba(0,0,0,.65);--ok-ink:#34d399;--ok-bg:rgba(16,185,129,.14);--ok-border:rgba(52,211,153,.3);--ok-dot:#34d399;--ok-ring:rgba(52,211,153,.22);--warn-ink:#fbbf24;--warn-bg:rgba(245,158,11,.14);--warn-border:rgba(251,191,36,.3);--warn-dot:#fbbf24;--err-ink:#fda4af;--err-bg:rgba(244,63,94,.16);--err-border:rgba(251,113,133,.32);--err-dot:#fb7185;--info-dot:#60a5fa;--neutral-dot:#71717a}
-*{box-sizing:border-box}body{width:min(100% - 28px,1560px);margin:14px auto 24px;-webkit-font-smoothing:antialiased}a{color:inherit;text-underline-offset:3px}
+*{box-sizing:border-box}body{width:min(100% - 28px,1560px);height:100dvh;margin:0 auto;padding:10px 0 12px;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}a{color:inherit;text-underline-offset:3px}
 button,summary{cursor:pointer;font:inherit}button{padding:6px 12px;border-radius:8px;color:var(--inv-ink);background:var(--inv-bg);border:1px solid var(--inv-bg);font-size:12px;font-weight:600}
 #theme-toggle{background:var(--panel);color:var(--ink);border-color:var(--line-strong);font-weight:500}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding-bottom:11px;margin-bottom:14px}
-.brand{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:650;color:var(--ink)}.brand img{margin:0;border-radius:6px}
-.kicker,dt,.muted,.trigger,.path p{color:var(--muted)}.kicker,.pair>span{font:10.5px/1.4 var(--font-mono);text-transform:uppercase;letter-spacing:.05em}
-h1,h2,h3,p,figure,dl,dd{margin:0}h1{font-size:clamp(20px,2.2vw,26px);line-height:1.15;letter-spacing:-.025em;font-weight:650;margin:4px 0 2px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:12px;flex:none}
+.header-actions{display:flex;align-items:center;gap:8px;flex:none}
+#play{display:inline-flex;align-items:center;gap:6px}
+.play-ico{font-size:10px;line-height:1}
+.brand{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:650;color:var(--ink)}.brand img{margin:0;border-radius:7px}
+.kicker,dt,.muted,.trigger,.path p,.path-sub{color:var(--muted)}.kicker,.pair>span{font:10.5px/1.4 var(--font-mono);text-transform:uppercase;letter-spacing:.05em}
+.path-sub{font-size:11.5px;margin:2px 0 4px}
+h1,h2,h3,p,figure,dl,dd{margin:0}h1{font-size:clamp(18px,2vw,23px);line-height:1.18;letter-spacing:-.025em;font-weight:650;margin:3px 0 1px}
 h2{font-size:17px;line-height:1.25;font-weight:650;letter-spacing:-.015em;margin:3px 0}p+p{margin-top:5px}
-.flow-shell{display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,31vw,470px);gap:14px;height:calc(100dvh - 118px);min-height:520px;align-items:stretch}
+.flow-shell{display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,31vw,470px);gap:14px;flex:1;min-height:0;align-items:stretch}
 .navigator,#walkthrough{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-sm);overflow:hidden;height:100%;display:flex;flex-direction:column}
 .navigator .path{flex:1;min-height:0;display:flex;flex-direction:column}
 #walkthrough{overflow-y:auto;scrollbar-width:thin}
-.walk-bar{padding:12px 16px 0;display:flex;justify-content:flex-end;flex:none}
-.state{padding:12px 16px 18px;overflow-wrap:anywhere}.state h2:focus{outline:0}.trigger{font-size:12px;margin:8px 0 10px;padding:8px 11px;border-radius:10px;background:var(--raised);border:1px solid var(--line);color:var(--ink)}
-.pair{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:8px 11px;margin:8px 0}.pair>span{display:block;color:var(--subtle);margin-bottom:3px}.pair s{font-family:var(--font-mono);font-size:11px;color:var(--muted);padding:1px 6px;border-radius:5px;background:var(--panel);border:1px solid var(--line)}.pair strong{font-family:var(--font-mono);font-size:11px;color:var(--inv-ink);background:var(--inv-bg);padding:2px 7px;border-radius:5px}
-figure{background:var(--thumb-bg);border:1px solid var(--line-strong);border-radius:11px;text-align:center;margin:10px 0;padding:8px}img{display:block;max-width:100%;max-height:min(42dvh,380px);margin:auto;object-fit:contain;border-radius:6px}
+.state{padding:16px 18px 18px;overflow-wrap:anywhere}.state h2:focus{outline:0}.trigger{font-size:12px;margin:8px 0 10px;padding:8px 11px;border-radius:10px;background:var(--raised);border:1px solid var(--line);color:var(--ink)}
+.pair{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:8px 11px;margin:8px 0}.pair>span{display:block;color:var(--subtle);margin-bottom:4px}.pair-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 5px}.pair s{font-family:var(--font-mono);font-size:11px;color:var(--muted);padding:1px 6px;border-radius:5px;background:var(--panel);border:1px solid var(--line)}.pair strong{font-family:var(--font-mono);font-size:11px;color:var(--inv-ink);background:var(--inv-bg);padding:2px 7px;border-radius:5px}
+.inline-toggle{display:inline-block;margin-top:6px;padding:2px 7px;border-radius:6px;border:1px solid var(--line-strong);background:var(--panel);color:var(--muted);font-size:11px;font-weight:500}.inline-toggle:hover{color:var(--ink);background:var(--hover)}
+.pair-full{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);display:grid;gap:6px}.pair-full small{display:block;font:10px/1.3 var(--font-mono);text-transform:uppercase;color:var(--subtle);margin-bottom:2px}.pair-full p{font-family:var(--font-mono);font-size:11px;line-height:1.45;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 8px;max-height:150px;overflow-y:auto}
+figure{position:relative;background:var(--thumb-bg);border:1px solid var(--line-strong);border-radius:11px;text-align:center;margin:10px 0;padding:8px}
+.shot-figure{cursor:zoom-in;transition:border-color .15s ease}.shot-figure:hover{border-color:var(--ink)}
+.shot-expand-hint{position:absolute;right:10px;bottom:10px;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:550;color:#fff;background:rgba(17,17,17,.8);border:1px solid rgba(255,255,255,.16);opacity:.82;pointer-events:none;transition:opacity .15s ease}.shot-figure:hover .shot-expand-hint{opacity:1}
+img{display:block;max-width:100%;max-height:min(44dvh,400px);margin:auto;object-fit:contain;border-radius:6px}
 .evidence{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--raised)}.evidence summary{font-size:12px;font-weight:550;color:var(--ink)}
-.evidence dl{margin:8px 0 0;border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}.evidence dl>div{display:grid;grid-template-columns:1fr 1.5fr;gap:10px;border-top:1px solid var(--line);padding:6px 10px;font-size:12px}.evidence dl>div:first-child{border-top:0}.evidence dd{font-family:var(--font-mono);font-size:11px;text-align:right}
+.evidence dl{margin:8px 0 0;border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}.evidence dl>div{display:grid;grid-template-columns:minmax(84px,.75fr) minmax(0,1.6fr);gap:8px 10px;border-top:1px solid var(--line);padding:6px 10px;font-size:12px}.evidence dl>div:first-child{border-top:0}.evidence dl>div.is-long{grid-template-columns:minmax(0,1fr);gap:3px}.evidence dd{font-family:var(--font-mono);font-size:11px;text-align:right;overflow-wrap:anywhere}.evidence dl>div.is-long dd{text-align:left}.dd-full{margin-top:6px;padding:6px 8px;border-radius:6px;background:var(--raised);border:1px solid var(--line);max-height:160px;overflow-y:auto;line-height:1.45}
+.quiet-toggle{margin-top:8px}.quiet-facts dl{margin-top:6px;opacity:.85}
 ul{font-size:12px;margin:8px 0 0;padding-left:18px}li{margin:3px 0}
 .moves{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.moves a{padding:6px 11px;border-radius:8px;border:1px solid var(--line-strong);background:var(--panel);text-decoration:none;font-size:12px;font-weight:550}.moves a:hover{background:var(--hover)}
 article{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:var(--shadow-sm)}
 .captures{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0}.captures>div{flex:1 1 260px;min-width:0}.captures h3{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
+dialog{width:fit-content;max-width:94vw;max-height:92dvh;padding:0;border-radius:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line-strong);box-shadow:0 24px 60px rgba(0,0,0,.3);overflow:hidden}
+dialog::backdrop{background:rgba(0,0,0,.58);backdrop-filter:blur(4px)}
+.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}.dialog-head h2{font-size:15px;font-weight:600;margin:0}.dialog-head button{min-width:30px;min-height:30px;padding:0;border-radius:8px;font-size:16px;background:var(--panel);color:var(--ink);border:1px solid var(--line-strong)}
+dialog img{display:block;max-height:80dvh;max-width:92vw;width:auto;height:auto;margin:auto;background:var(--thumb-bg);border-radius:0}
 [hidden]{display:none!important}
-@media(max-width:1040px){.flow-shell{grid-template-columns:minmax(0,1fr);height:auto;min-height:0}.navigator,#walkthrough{height:auto;overflow:visible}}
-@media print{.flow-shell{display:block;height:auto}.navigator,#play,#theme-toggle,.moves{display:none!important}.state[hidden]{display:block!important}.state,figure{break-inside:avoid}}
+@media(max-width:1040px){body{height:auto;display:block}.flow-shell{grid-template-columns:minmax(0,1fr);height:auto;min-height:0}.navigator,#walkthrough{height:auto;overflow:visible}}
+@media print{.flow-shell{display:block;height:auto}.navigator,#play,#theme-toggle,.moves,.shot-expand-hint,.inline-toggle{display:none!important}.state[hidden]{display:block!important}.state,figure{break-inside:avoid}}
 `;
 export async function createSnapshot(context) {
   const { flow, scenario, view, example } = context;
@@ -217,17 +366,21 @@ export async function createSnapshot(context) {
     }) : '']);
   const title = isMap ? flow.title : isExample ? example.title : 'What changed in ' + flow.title + '?';
   const time = when(isExample ? example.captured : flow.captured);
-  const body = isMap ? mapContent(context, paths, images) : comparisonContent(context, changes, images);
+  const { imageIds, storeJson } = isMap ? buildImageStore(images) : { imageIds: null, storeJson: '' };
+  const body = isMap ? mapContent(context, paths, imageIds) : comparisonContent(context, changes, images);
   const script = isMap ? `(${snapshotReader.toString()})(${mountFlowMap.toString()});`.replace(/\r\n?/g, '\n') : '';
   const digest = script ? await crypto.subtle.digest('SHA-256', new TextEncoder().encode(script)) : null;
   const scriptPolicy = digest ? "'sha256-" + btoa(String.fromCharCode(...new Uint8Array(digest))) + "'" : "'none'";
+  const mapExtras = isMap
+    ? `<dialog id="lightbox" aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title">State capture</h2><button id="close-dialog" type="button" aria-label="Close screenshot">×</button></div><img id="large-image" alt=""></dialog><script type="application/json" id="atlas-images">${storeJson}</script>`
+    : '';
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src ${scriptPolicy}; base-uri 'none'; form-action 'none'">
   ${mark ? `<link rel="icon" type="image/svg+xml" href="${mark}">` : ''}
   <title>${escape(title)} · Flow Atlas</title><style>${sheet}\n${mapStyles}</style></head><body>
   <header><div><div class="brand">${mark ? `<img src="${mark}" width="24" height="24" alt="">` : ''}Flow Atlas</div><h1>${escape(title)}</h1>
-  <p class="muted">${isExample ? 'Tested comparison · ' : ''}Read-only walkthrough${time ? ' · Captured ' + escape(time) : ''}</p></div><button id="theme-toggle" type="button" hidden>Dark</button></header>
-  ${body}${script ? `<script>${script}</script>` : ''}</body></html>`;
+  <p class="muted">${isExample ? 'Tested comparison · ' : ''}Read-only walkthrough${time ? ' · Captured ' + escape(time) : ''}</p></div><div class="header-actions">${isMap ? '<button id="play" type="button" hidden><span class="play-ico" aria-hidden="true">▶</span><span class="play-lbl">Play walkthrough</span></button>' : ''}<button id="theme-toggle" type="button" hidden>Dark</button></div></header>
+  ${body}${mapExtras}${script ? `<script>${script}</script>` : ''}</body></html>`;
   return { blob: new Blob([html], {type:'text/html;charset=utf-8'}), name: `flow-atlas-${flow.id}-${isMap ? scenario.id : view}.html` };
 }
 

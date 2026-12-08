@@ -24,16 +24,62 @@ export function checkLabel(frame) {
   if (frame.checks?.length) return `Matched ${frame.checks.filter(check => check.passed).length} of ${frame.checks.length} checks`;
   return frame.status === 'mismatch' ? 'Needs review' : 'Observed in browser';
 }
+export function normalizeText(value) {
+  return String(value ?? '').replace(/\s+/g, ' ').trim();
+}
+export function checkContainsHint(frame, label) {
+  const match = (frame?.checks || []).find(c => c.label === label && typeof c.expected === 'string');
+  const quoted = match?.expected.match(/^contains "(.+)"$/);
+  return quoted ? quoted[1] : '';
+}
+export function summarizeValue(value, { maxLen = 88, matchHint = '' } = {}) {
+  const clean = normalizeText(value);
+  if (!clean) return { text: 'Empty', full: '', truncated: false };
+  if (clean.length <= maxLen) return { text: clean, full: clean, truncated: false };
+  const hint = normalizeText(matchHint);
+  if (hint) {
+    const idx = clean.toLowerCase().indexOf(hint.toLowerCase());
+    if (idx >= 0) {
+      if (hint.length >= maxLen - 4) {
+        return { text: '…' + hint.slice(0, maxLen - 2).trimEnd() + '…', full: clean, truncated: true };
+      }
+      const pad = Math.floor((maxLen - hint.length) / 2);
+      let start = Math.max(0, idx - pad);
+      let end = Math.min(clean.length, start + maxLen);
+      if (end - start < maxLen) start = Math.max(0, end - maxLen);
+      let slice = clean.slice(start, end).trim();
+      if (start > 0) slice = '…' + slice;
+      if (end < clean.length) slice = slice + '…';
+      return { text: slice, full: clean, truncated: true };
+    }
+  }
+  const cut = clean.slice(0, maxLen);
+  const space = cut.lastIndexOf(' ');
+  const clipped = (space > maxLen * 0.55 ? cut.slice(0, space) : cut).trimEnd();
+  return { text: clipped + '…', full: clean, truncated: true };
+}
+export function splitPathTitle(title) {
+  const clean = normalizeText(title);
+  const sep = clean.indexOf(' · ');
+  if (sep > 0 && sep < clean.length - 3) {
+    return { primary: clean.slice(0, sep), detail: clean.slice(sep + 3) };
+  }
+  return { primary: clean, detail: '' };
+}
 export function keyChange(previous, current) {
   if (!previous || !current || current.status === 'unverified' || previous.status === 'unverified') return null;
   const facts = current.facts || {}, prior = previous.facts || {};
   const keys = ['Action', ...(current.checks || []).map(check => check.label), ...Object.keys(facts)];
   const key = keys.find(name => name !== 'Feedback' && Object.hasOwn(facts, name) && Object.hasOwn(prior, name) && facts[name] !== prior[name]);
-  return key ? { name: key === 'Action' ? 'Available action' : key, from: prior[key], to: facts[key] } : null;
+  return key ? { name: key === 'Action' ? 'Available action' : key, from: prior[key], to: facts[key], hint: checkContainsHint(current, key) } : null;
 }
-export function changeStrip(change) {
+export function changeStrip(change, maxLen = 56) {
   if (!change) return '';
-  return `<div class="change-strip"><span>${escape(change.name)}</span><div><s aria-label="Before">${escape(change.from || 'Empty')}</s><span aria-hidden="true">→</span><strong aria-label="After">${escape(change.to || 'Empty')}</strong></div></div>`;
+  const from = summarizeValue(change.from, { maxLen });
+  const to = summarizeValue(change.to, { maxLen, matchHint: change.hint || '' });
+  const fromTitle = from.truncated ? ` title="${escape(from.full)}"` : '';
+  const toTitle = to.truncated ? ` title="${escape(to.full)}"` : '';
+  return `<div class="change-strip"><span>${escape(change.name)}</span><div><s aria-label="Before"${fromTitle}>${escape(from.text)}</s><span aria-hidden="true">→</span><strong aria-label="After"${toTitle}>${escape(to.text)}</strong></div></div>`;
 }
 
 const cueLabels = {
@@ -86,9 +132,10 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
   };
   const isEdgeActive = edge => multi ? edge.tracks.includes(path.id) : (path === main ? edge.main : edge.branch);
   const resolveAsset = typeof options.assetURL === 'function' ? options.assetURL : null;
-  const hasThumbs = Boolean(resolveAsset && model.nodes.some(point => {
+  const resolveImageRef = typeof options.imageRef === 'function' ? options.imageRef : null;
+  const hasThumbs = Boolean((resolveAsset || resolveImageRef) && model.nodes.some(point => {
     const { state } = nodeMeta(point);
-    return Boolean(safeImage(state?.image) && resolveAsset(state.image));
+    return Boolean(safeImage(state?.image) && (resolveImageRef ? resolveImageRef(state.image) : resolveAsset(state.image)));
   }));
   const density = hasThumbs && options.density !== 'compact' ? 'screens' : 'compact';
   const showThumbs = density === 'screens';
@@ -117,8 +164,8 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
     const preferredTrack = scenarioById.get(preferredTrackId) || targetInfo.track;
     const targetIdx = multi ? targetPoint.tracks[preferredTrack.id] : (preferredTrack === branch ? targetPoint.branchIndex : targetPoint.mainIndex);
     const targetFrame = preferredTrack.frames[targetIdx] || targetInfo.state;
-    const trigger = targetFrame?.trigger;
-    if (!trigger) return '';
+    const trigger = normalizeText(targetFrame?.trigger);
+    if (!trigger || trigger === normalizeText(targetFrame?.title)) return '';
     const kind = isEdgeActive(edge) ? 'active' : 'other';
     const { mid } = smoothEdge(wide.edges[i], wide.nodes[edge.from], wide.nodes[edge.to], false, wide.nodes);
     return `<button class="edge-pill edge-pill-${kind}" type="button" data-from="${edge.from}" data-to="${edge.to}" data-frame="${escape(targetFrame.id)}" data-track="${escape(preferredTrack.id)}" data-tracks="${encodeTracks(tracks)}" style="left:${mid.x}px;top:${mid.y}px" title="${escape(trigger)}" aria-label="Jump via ${escape(trigger)} to ${escape(targetFrame.title)}">${escape(trigger)}</button>`;
@@ -129,9 +176,16 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
     const cue = stateCue(state.status, index, track.frames.length, enters);
     const label = cueLabels[cue], title = escape(state.title);
     const note = cue === 'mismatch' || cue === 'unverified' ? '<small class="node-note">' + label + '</small>' : '';
-    const src = showThumbs && safeImage(state.image) ? resolveAsset(state.image) : '';
+    const safeSrc = showThumbs ? safeImage(state.image) : '';
+    const imgRef = safeSrc && resolveImageRef ? resolveImageRef(safeSrc) : '';
+    const src = safeSrc && !imgRef && resolveAsset ? resolveAsset(safeSrc) : '';
     const stepNum = String(index + 1).padStart(2, '0');
-    const thumb = showThumbs ? `<span class="node-thumb${src ? '' : ' is-empty'}" aria-hidden="true">${src ? `<img src="${escape(src)}" alt="" loading="lazy" draggable="false">` : '<span class="thumb-placeholder">No screen</span>'}</span>` : '';
+    const thumbImg = imgRef
+      ? `<img data-img="${escape(imgRef)}" alt="" loading="lazy" draggable="false">`
+      : src
+        ? `<img src="${escape(src)}" alt="" loading="lazy" draggable="false">`
+        : '<span class="thumb-placeholder">No screen</span>';
+    const thumb = showThumbs ? `<span class="node-thumb${imgRef || src ? '' : ' is-empty'}" aria-hidden="true">${thumbImg}</span>` : '';
     const branchChip = showThumbs && point.mainIndex === undefined ? '<span class="branch-pill" aria-hidden="true">Branch</span>' : '';
     const numTag = showThumbs ? `<span class="node-num" aria-hidden="true">${stepNum}</span>` : '';
     return `<li class="vertex${point.mainIndex === undefined ? ' branch-node' : ''}${onActivePath ? '' : ' is-dim'}" data-node-idx="${i}" data-tracks="${encodeTracks(tracks)}" style="${position(wide.nodes[i], '')};${position(narrow.nodes[i], 'n-')};${position(compact.nodes[i], 'c-')}">
@@ -141,9 +195,82 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
   const style = `--wide-width:${wide.width}px;--wide-height:${wide.height}px;--narrow-width:${narrow.width}px;--narrow-height:${narrow.height}px;--compact-width:${compact.width}px;--compact-height:${compact.height}px`;
   const densityToggle = hasThumbs && options.showDensityToggle !== false ? `<div class="density-toggle" role="group" aria-label="Card density"><button type="button" data-map-density="screens" aria-pressed="${showThumbs}">Screens</button><button type="button" data-map-density="compact" aria-pressed="${!showThumbs}">Compact</button></div>` : '';
   const allToggle = alternatives.length > 1 && options.showAllToggle !== false ? `<button type="button" class="fork-choice all-branches-btn" data-map-branches="toggle" aria-pressed="${multi}">All (${flow.scenarios.length})</button>` : '';
-  const branchBar = alternatives.length ? `<div class="fork-options">${allToggle}${alternatives.map(item =>
-      `<button class="fork-choice" type="button" data-case="${escape(item.id)}" aria-pressed="${item === path}"><span aria-hidden="true">↳</span> ${escape(item.title)}</button>`).join('')}
-      ${path !== main ? `<button type="button" class="text-button" data-case="${escape(main.id)}">Main path</button>` : ''}</div>` : '';
+  const useCompactSwitcher = alternatives.length > 3 || alternatives.some(item => item.title.length > 36);
+  let branchBar = '';
+  if (alternatives.length) {
+    if (useCompactSwitcher) {
+      const scenarios = flow.scenarios;
+      const activeIdx = Math.max(0, scenarios.indexOf(path));
+      const prevScenario = scenarios[(activeIdx - 1 + scenarios.length) % scenarios.length];
+      const nextScenario = scenarios[(activeIdx + 1) % scenarios.length];
+      const activeParts = splitPathTitle(path.title);
+      const activeStatus = path.status === 'mismatch' ? 'mismatch' : path.status === 'unverified' ? 'unverified' : 'verified';
+      const groupCounts = new Map();
+      for (const item of scenarios) {
+        if (item === main) continue;
+        const { primary, detail } = splitPathTitle(item.title);
+        if (detail) groupCounts.set(primary, (groupCounts.get(primary) || 0) + 1);
+      }
+      const renderedItems = [];
+      const emittedGroups = new Set();
+      const renderItem = (item, stripGroup = false) => {
+        const parts = splitPathTitle(item.title);
+        const itemStatus = item.status === 'mismatch' ? 'mismatch' : item.status === 'unverified' ? 'unverified' : 'verified';
+        const isMain = item === main;
+        const heading = stripGroup && parts.detail ? parts.detail : parts.primary;
+        const sub = stripGroup ? '' : parts.detail;
+        const stepsCount = item.frames?.length || 0;
+        const searchText = escape(`${item.title} ${item.id} ${isMain ? 'main path' : ''}`.toLowerCase());
+        return `<button class="fork-choice path-menu-item" type="button" data-case="${escape(item.id)}" data-path-item data-search-text="${searchText}" aria-pressed="${item === path}" title="${escape(item.title)}"><span class="path-status-dot" data-status="${itemStatus}" aria-hidden="true"></span><span class="path-item-copy"><span class="path-item-main">${escape(heading)}${isMain ? ' <span class="path-main-tag">Main</span>' : ''}</span>${sub ? `<span class="path-item-sub">${escape(sub)}</span>` : ''}</span><span class="path-item-steps">${stepsCount}</span></button>`;
+      };
+      renderedItems.push(`<div class="path-group" data-path-group>${renderItem(main, false)}</div>`);
+      let currentUngrouped = [];
+      const flushUngrouped = () => {
+        if (!currentUngrouped.length) return;
+        renderedItems.push(`<div class="path-group" data-path-group>${currentUngrouped.map(m => renderItem(m, false)).join('')}</div>`);
+        currentUngrouped = [];
+      };
+      for (const item of alternatives) {
+        const { primary, detail } = splitPathTitle(item.title);
+        if (detail && groupCounts.get(primary) >= 2) {
+          if (emittedGroups.has(primary)) continue;
+          flushUngrouped();
+          emittedGroups.add(primary);
+          const members = alternatives.filter(alt => {
+            const p = splitPathTitle(alt.title);
+            return p.detail && p.primary === primary;
+          });
+          renderedItems.push(`<div class="path-group" data-path-group><div class="path-group-label">${escape(primary)}</div>${members.map(m => renderItem(m, true)).join('')}</div>`);
+        } else {
+          currentUngrouped.push(item);
+        }
+      }
+      flushUngrouped();
+      branchBar = `<div class="fork-options is-compact">
+        ${allToggle}
+        <button type="button" class="path-nav-btn" data-case="${escape(prevScenario.id)}" aria-label="Previous path: ${escape(prevScenario.title)}" title="Previous path: ${escape(prevScenario.title)}">‹</button>
+        <button type="button" class="path-menu-trigger" data-path-menu-toggle aria-expanded="false" aria-haspopup="true" title="${escape(path.title)}">
+          <span class="path-status-dot" data-status="${activeStatus}" aria-hidden="true"></span>
+          <span class="path-trigger-label">${escape(activeParts.primary)}</span>
+          <span class="path-count">${activeIdx + 1}/${scenarios.length}</span>
+          <span class="path-chevron" aria-hidden="true">▾</span>
+        </button>
+        <button type="button" class="path-nav-btn" data-case="${escape(nextScenario.id)}" aria-label="Next path: ${escape(nextScenario.title)}" title="Next path: ${escape(nextScenario.title)}">›</button>
+        ${path !== main ? `<button type="button" class="text-button" data-case="${escape(main.id)}">Main path</button>` : ''}
+        <div class="path-menu-pop" data-path-menu-pop hidden>
+          <div class="path-search-row">
+            <input type="search" class="path-search" data-path-search placeholder="Filter ${scenarios.length} paths…" aria-label="Filter paths" autocomplete="off">
+            <span class="path-match-count" data-path-match-count>${scenarios.length}/${scenarios.length}</span>
+          </div>
+          <div class="path-menu-list" data-path-menu-list>${renderedItems.join('')}<p class="path-empty" data-path-empty hidden>No matching paths.</p></div>
+        </div>
+      </div>`;
+    } else {
+      branchBar = `<div class="fork-options">${allToggle}${alternatives.map(item =>
+        `<button class="fork-choice" type="button" data-case="${escape(item.id)}" aria-pressed="${item === path}" title="${escape(item.title)}"><span aria-hidden="true">↳</span> ${escape(item.title)}</button>`).join('')}
+        ${path !== main ? `<button type="button" class="text-button" data-case="${escape(main.id)}">Main path</button>` : ''}</div>`;
+    }
+  }
   return `<section class="map${showThumbs ? ' map-screens' : ' map-compact'}${multi ? ' map-multi' : ''}" id="${mapId}" aria-label="Flow map">
     ${branchBar}
     ${densityToggle ? `<div class="canvas-float-tr">${densityToggle}</div>` : ''}

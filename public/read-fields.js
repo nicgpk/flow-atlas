@@ -18,7 +18,11 @@ export function readFields(root, fields) {
       }
       return [name, String(Boolean(visible))];
     }
-    const value = spec.property ? node[spec.property] : node.textContent;
-    return [name, String(value ?? '').trim()];
+    const readsText = !spec.property || spec.property === 'textContent';
+    const value = readsText
+      ? (typeof node.innerText === 'string' && node.innerText.trim() ? node.innerText : node.textContent)
+      : node[spec.property];
+    const text = String(value ?? '');
+    return [name, (readsText ? text.replace(/\s+/g, ' ') : text).trim()];
   }));
 }

@@ -1,6 +1,6 @@
 import { openRecorder } from './recorder.js';
 const $ = selector => document.querySelector(selector);
-import { escape, safeImage, mapView, focusFrame, primaryPath, mainOrigin, keyChange, changeStrip, checkLabel } from './walkthrough.js';
+import { escape, safeImage, mapView, focusFrame, primaryPath, mainOrigin, keyChange, changeStrip, checkLabel, checkContainsHint, normalizeText, summarizeValue } from './walkthrough.js';
 import { openShare } from './snapshot.js';
 import { mountFlowMap } from './graph-controls.js';
 
@@ -165,7 +165,7 @@ function changedFacts(previous, current) {
     if (seen.has(name) || name === 'Feedback') continue;
     seen.add(name);
     if (Object.hasOwn(facts, name) && Object.hasOwn(prior, name) && facts[name] !== prior[name]) {
-      out.push({ name: name === 'Action' ? 'Available action' : name, from: prior[name], to: facts[name] });
+      out.push({ name: name === 'Action' ? 'Available action' : name, from: prior[name], to: facts[name], hint: checkContainsHint(current, name) });
     }
   }
   return out;
@@ -176,25 +176,28 @@ function evidenceView(scenario, frame) {
   const previous = scenario.frames[index - 1];
   const deltas = changedFacts(previous, frame);
   const primaryChange = deltas[0] || keyChange(previous, frame);
-  const allDeltas = deltas.length ? deltas.slice(0, 3) : (primaryChange ? [primaryChange] : []);
+  const allDeltas = deltas.length ? deltas.slice(0, 2) : (primaryChange ? [primaryChange] : []);
   const failedChecks = (frame.checks || []).filter(c => !c.passed);
   const hasFailure = frame.status === 'mismatch' || Boolean(frame.reason) || failedChecks.length > 0;
-  const stepNum = String(index + 1).padStart(2, '0');
   const changeCard = allDeltas.length === 1
-    ? changeStrip(allDeltas[0])
+    ? changeStrip(allDeltas[0], 48)
     : allDeltas.length > 1
-      ? `<div class="change-strip">${allDeltas.map(d =>
-          `<div class="change-item"><small>${escape(d.name)}</small><div><s aria-label="Before">${escape(d.from || 'Empty')}</s><span aria-hidden="true">→</span><strong aria-label="After">${escape(d.to || 'Empty')}</strong></div></div>`).join('')}</div>`
+      ? `<div class="change-strip">${allDeltas.map(d => {
+          const from = summarizeValue(d.from, { maxLen: 36 });
+          const to = summarizeValue(d.to, { maxLen: 36, matchHint: d.hint || '' });
+          return `<div class="change-item"><small>${escape(d.name)}</small><div><s aria-label="Before"${from.truncated ? ` title="${escape(from.full)}"` : ''}>${escape(from.text)}</s><span aria-hidden="true">→</span><strong aria-label="After"${to.truncated ? ` title="${escape(to.full)}"` : ''}>${escape(to.text)}</strong></div></div>`;
+        }).join('')}</div>`
       : '';
   const failureBlock = hasFailure ? `<div class="failure-card" role="alert">
     <div class="failure-card-head"><span>Needs review</span><span>${escape(checkLabel(frame))}</span></div>
     ${frame.reason ? `<p class="reason">${escape(frame.reason)}</p>` : ''}
     ${failedChecks.length ? `<ul class="checks">${failedChecks.map(c =>
-      `<li class="is-fail"><strong>! ${escape(c.label)}</strong> · Expected ${escape(c.expected)} · Observed ${escape(c.actual || 'empty')}</li>`).join('')}</ul>` : ''}
+      `<li class="is-fail"><strong>! ${escape(c.label)}</strong> · Expected ${escape(c.expected)} · Observed ${escape(summarizeValue(c.actual || 'empty', { maxLen: 120 }).text)}</li>`).join('')}</ul>` : ''}
   </div>` : '';
   const expandBtn = safeImage(frame.image)
     ? `<button class="shot dock-zoom-btn" type="button" data-zoom aria-label="Enlarge captured screen" title="Open fullscreen (double-click any card)">${ZOOM_SVG}<span>Expand</span></button>`
     : '';
+  const distinctTrigger = normalizeText(frame.trigger) && normalizeText(frame.trigger) !== normalizeText(frame.title) ? normalizeText(frame.trigger) : '';
   return `<section class="evidence" id="state-evidence" tabindex="-1" aria-label="State evidence">
     <div class="dock-row">
       <div class="dock-main">
@@ -202,9 +205,8 @@ function evidenceView(scenario, frame) {
           <span aria-live="polite">${index + 1}/${scenario.frames.length}</span>
           <button data-move="1" aria-label="Next state" ${index === scenario.frames.length - 1 ? 'disabled' : ''}>${NEXT_SVG}</button></div>
         <div class="dock-title-group">
-          <h2>${escape(frame.title)}</h2>
-          <span class="dock-dot" aria-hidden="true">·</span>
-          <span class="dock-trigger">${escape(frame.trigger)}</span>
+          <h2 title="${escape(frame.title)}">${escape(frame.title)}</h2>
+          ${distinctTrigger ? `<span class="dock-dot" aria-hidden="true">·</span><span class="dock-trigger" title="${escape(distinctTrigger)}">${escape(distinctTrigger)}</span>` : ''}
         </div>
         ${changeCard ? `<div class="dock-changes">${changeCard}</div>` : ''}
       </div>
