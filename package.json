@@ -1,6 +1,6 @@
 {
   "name": "@ngweepk/flow-atlas",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publishConfig": { "access": "public" },
   "license": "MIT",
   "author": "nicgpk",

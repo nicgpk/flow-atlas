@@ -37,7 +37,7 @@ npm run test:browser      # Chromium end-to-end tests
 
 ### Map your own project
 
-Install Flow Atlas from npm (or download the [offline tarball](releases/flow-atlas-0.2.0.tgz?raw=true)):
+Install Flow Atlas from npm (or download the [offline tarball](releases/flow-atlas-0.2.1.tgz?raw=true)):
 
 ```sh
 npm install -D @ngweepk/flow-atlas
