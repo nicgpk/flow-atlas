@@ -6,8 +6,8 @@
   <meta name="description" content="Trace a product flow, explore alternate paths and inspect what happened at each step.">
   <meta name="theme-color" content="#f5f5f4">
   <title>Flow Atlas</title>
-  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
-  <link rel="icon" href="/mark.svg?v=3" type="image/svg+xml" sizes="any">
+  <link rel="icon" href="/favicon.ico?v=4" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/mark.svg?v=4" type="image/svg+xml" sizes="any">
   <link rel="preload" href="/fonts/ibm-plex-mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/atlas.css">
   <link rel="stylesheet" href="/flow-map.css">
@@ -17,7 +17,7 @@
   <header class="topbar">
     <div class="top-inner">
       <div class="bar-left">
-        <a class="brand" href="/" aria-label="Flow Atlas home"><img src="/mark.svg?v=3" width="24" height="24" alt=""></a>
+        <a class="brand" href="/" aria-label="Flow Atlas home"><img src="/mark.svg?v=4" width="24" height="24" alt=""></a>
         <h1 id="flow-title">Flow map</h1>
         <div class="view-switch" role="group" aria-label="View mode">
           <button id="view-flow" type="button" aria-pressed="true">Flow</button>
@@ -35,10 +35,11 @@
           <span id="play-icon" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg></span>
           <span id="play-label">Play</span>
         </button>
+        <button id="feedback-btn" class="ghost-btn feedback-btn" type="button" aria-expanded="false" aria-controls="feedback-drawer" disabled>Feedback</button>
+        <button id="share" class="copy-link" type="button" aria-label="Share walkthrough" disabled>Share</button>
         <span class="bar-sep" aria-hidden="true"></span>
-        <button id="theme-toggle" class="ghost-btn" type="button" aria-label="Switch to dark mode" title="Toggle light or dark mode"></button>
         <details class="settings-menu" id="tools">
-          <summary aria-label="More settings"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></summary>
+          <summary aria-label="More settings" title="Settings"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></summary>
           <div class="settings-popover">
             <div class="settings-project"><span class="workspace"></span></div>
             <div class="tool-actions">
@@ -56,7 +57,7 @@
             </div>
           </div>
         </details>
-        <button id="share" class="copy-link" type="button" aria-label="Share walkthrough" disabled>Share</button>
+        <button id="theme-toggle" class="ghost-btn" type="button" aria-label="Switch to dark mode" title="Toggle light or dark mode"></button>
       </div>
     </div>
   </header>
@@ -77,12 +78,71 @@
       <button id="copy" class="text-button" type="button">Copy local link</button><small>Opens on this machine.</small>
     </div>
   </dialog>
+  <aside id="feedback-drawer" class="feedback-drawer" aria-label="Design feedback pins" hidden>
+    <div class="feedback-drawer-head">
+      <div>
+        <h2>Feedback</h2>
+        <p id="feedback-drawer-sub" class="minor"></p>
+      </div>
+      <button id="feedback-drawer-close" type="button" aria-label="Close feedback drawer">×</button>
+    </div>
+    <div class="feedback-tabs" role="tablist" aria-label="Filter pins">
+      <button type="button" id="feedback-tab-open" data-feedback-filter="open" aria-pressed="true">Open (0)</button>
+      <button type="button" id="feedback-tab-resolved" data-feedback-filter="resolved" aria-pressed="false">Resolved (0)</button>
+    </div>
+    <div id="feedback-drawer-list" class="feedback-drawer-list"></div>
+    <div class="feedback-drawer-foot">
+      <button id="feedback-copy-all" type="button" class="primary-action" disabled>Copy for Agent</button>
+      <button id="feedback-download-json" type="button" class="text-button" disabled>Download JSON</button>
+    </div>
+  </aside>
   <dialog id="lightbox" aria-labelledby="dialog-title">
     <div class="dialog-head">
-      <h2 id="dialog-title">State capture</h2>
-      <button id="close-dialog" type="button" aria-label="Close screenshot">×</button>
+      <div class="dialog-title-group">
+        <h2 id="dialog-title">State capture</h2>
+        <span id="dialog-path" class="dialog-path" hidden></span>
+      </div>
+      <div class="dialog-head-actions">
+        <div id="lightbox-step-nav" class="lightbox-step-nav" hidden>
+          <button id="lightbox-step-prev" type="button" aria-label="Previous step">‹</button>
+          <span id="lightbox-step-pos">1/1</span>
+          <button id="lightbox-step-next" type="button" aria-label="Next step">›</button>
+        </div>
+        <button id="lightbox-pin-toggle" type="button" class="pin-toggle-btn" aria-pressed="true" hidden>Pin mode: On</button>
+        <button id="close-dialog" type="button" aria-label="Close screenshot">×</button>
+      </div>
     </div>
-    <img id="large-image" alt="">
+    <div class="lightbox-body">
+      <div id="lightbox-stage" class="lightbox-stage" data-pin-mode="off">
+        <div id="lightbox-img-wrap" class="lightbox-img-wrap">
+          <img id="large-image" alt="">
+          <div id="pin-hover-box" class="pin-hover-box" hidden aria-hidden="true"></div>
+          <div id="pin-hover-tip" class="pin-hover-tip" hidden aria-hidden="true"></div>
+          <div id="pin-markers" class="pin-markers"></div>
+        </div>
+        <p id="pin-mode-hint" class="pin-mode-hint"></p>
+      </div>
+      <aside id="pin-rail" class="pin-rail" hidden aria-label="Screen pins">
+        <div class="pin-rail-head">
+          <span id="pin-rail-context" class="pin-rail-context"></span>
+          <span id="pin-rail-count" class="pin-rail-count">0 pins</span>
+        </div>
+        <div id="pin-composer" class="pin-composer" hidden>
+          <div class="pin-composer-target-row"><span class="pin-composer-label">Pinned</span><span id="pin-composer-target" class="pin-el-pill"></span></div>
+          <textarea id="pin-note-input" rows="3" placeholder="Describe what to change for your coding agent or engineer…"></textarea>
+          <div class="pin-composer-actions">
+            <span class="pin-shortcut-hint">Ctrl+Enter to save</span>
+            <button id="pin-cancel-btn" type="button" class="text-button">Cancel</button>
+            <button id="pin-save-btn" type="button" class="primary-action">Save pin</button>
+          </div>
+        </div>
+        <div id="pin-list" class="pin-list"></div>
+        <p id="pin-rail-status" class="pin-rail-status" role="status" hidden></p>
+        <div class="pin-rail-foot">
+          <button id="pin-copy-all" type="button" class="primary-action" disabled>Copy for Agent</button>
+        </div>
+      </aside>
+    </div>
   </dialog>
   <div id="toast" role="status" hidden></div>
   <noscript>Enable JavaScript to explore the captured journeys.</noscript>

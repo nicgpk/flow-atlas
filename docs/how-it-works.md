@@ -67,6 +67,18 @@ For a `publicDir` project, choose **Settings → Record a walkthrough** and use 
 
 The viewer watches each static flow’s page by default. Use the flow’s optional `source` array to list additional files relative to `publicDir`, or relative to the config for a running app. Set `FLOW_WATCH=0` to turn off file watching. **Recheck now** (in **Compare**) and **Settings → Recheck live app** run the selected flow on demand.
 
+## Pin feedback for coding agents
+
+Expand any step screenshot (in **Flow** or **Compare**, or inside an exported offline HTML file) to hover over captured UI elements and drop numbered pins with comments.
+
+- **Local viewer:** Pins save to `.flow-atlas/feedback.json` and appear as count badges on canvas cards and in the top-bar **Feedback** drawer.
+- **Offline HTML exports:** Existing pins are embedded in the file; reviewers can also drop new pins offline (persisted in `localStorage`) and click **Copy for Agent** or **Download JSON**.
+- **Harness-agnostic agent loop:** Paste **Copy for Agent** into any coding agent, or add this snippet to your project’s `AGENTS.md`:
+
+```md
+When asked to fix Flow Atlas feedback, run `npx flow-atlas feedback` (or read `.flow-atlas/feedback.json`), apply the requested UI fixes, run `npx flow-atlas feedback --resolve <pinId>` for each addressed pin, and run `npx flow-atlas capture` to update the visual comparison.
+```
+
 ## Share or edit the film
 
 **Share → Download HTML** exports the displayed map or comparison and embeds its screenshots. Sharing an alternate includes its main path for context. Sharing the main path includes its alternates. **Copy local link** opens the selected step on the machine running that viewer.

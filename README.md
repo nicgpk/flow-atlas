@@ -10,9 +10,9 @@ Screen-thumbnail cards map the full journey on a dot-grid canvas—a draft enter
 
 ## How you use it
 
-[![Four-step Flow Atlas workflow: record clicks in Chromium, inspect the visual flowboard and save a baseline, compare captures side by side or with swipe against your baseline, and export one standalone offline HTML walkthrough.](demo/usage.jpg)](demo/usage.mp4)
+[![Five-step Flow Atlas workflow: record clicks in Chromium, inspect the visual flowboard and save a baseline, hover-snap elements to pin feedback for any coding agent, compare captures side by side or with swipe, and export one interactive offline HTML walkthrough.](demo/usage.jpg)](demo/usage.mp4)
 
-Record clicks in Chromium with no JSON, review the visual flowboard and save a baseline, compare captures side by side or with swipe to catch regressions, and export one offline HTML walkthrough. [Watch the workflow clip](demo/usage.mp4) · [HyperFrames source](demo/usage-film/index.html)
+Record clicks in Chromium with no JSON, map branches and save a baseline, hover-snap UI elements to drop pins and copy feedback straight to any coding agent, compare side by side or with swipe after recapturing, and export one interactive offline HTML walkthrough. [Watch the workflow clip](demo/usage.mp4) · [HyperFrames source](demo/usage-film/index.html)
 
 ## Try the map
 
@@ -79,6 +79,7 @@ Open the printed URL (`http://127.0.0.1:4328/` by default) to explore your map.
 | `flow-atlas capture [--config <file>] [--save-baseline] [flowId...]` | Run headless capture for all or listed flows (exits `1` if any scenario is not verified). Pass `--save-baseline` to pin the captured flow(s) in `.flow-atlas/evidence/baseline.json`. |
 | `flow-atlas baseline [--config <file>] [--clear]` | Pin the latest capture as the comparison baseline (`.flow-atlas/evidence/baseline.json`), or remove it with `--clear` to compare with the previous run. |
 | `flow-atlas export [--config <file>] [--out <file>] [--flow <id>] [--case <id>]` | Write a self-contained offline HTML walkthrough from `.flow-atlas/evidence/report.json` (defaults to `<flowId>-walkthrough.html`). |
+| `flow-atlas feedback [--config <file>] [--flow <id>] [--json] [--all] [--resolve <pinId>]` | Print open design feedback pins (Markdown or JSON) for any coding agent, or mark a pin resolved. |
 | `flow-atlas --help` (`-h`) | Print CLI usage and flags. |
 
 Environment variables:

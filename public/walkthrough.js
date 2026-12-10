@@ -188,9 +188,13 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
     const thumb = showThumbs ? `<span class="node-thumb${imgRef || src ? '' : ' is-empty'}" aria-hidden="true">${thumbImg}</span>` : '';
     const branchChip = showThumbs && point.mainIndex === undefined ? '<span class="branch-pill" aria-hidden="true">Branch</span>' : '';
     const numTag = showThumbs ? `<span class="node-num" aria-hidden="true">${stepNum}</span>` : '';
+    const pinCount = options.pinCounts instanceof Map
+      ? tracks.reduce((sum, trackId) => sum + (options.pinCounts.get(`${trackId}::${state.id}`) || 0), 0)
+      : 0;
+    const pinBadge = `<span class="node-pin-badge" data-pin-badge${pinCount ? '' : ' hidden'} aria-label="${pinCount} open ${pinCount === 1 ? 'pin' : 'pins'}" title="${pinCount} open ${pinCount === 1 ? 'pin' : 'pins'}">${pinCount || ''}</span>`;
     return `<li class="vertex${point.mainIndex === undefined ? ' branch-node' : ''}${onActivePath ? '' : ' is-dim'}" data-node-idx="${i}" data-tracks="${encodeTracks(tracks)}" style="${position(wide.nodes[i], '')};${position(narrow.nodes[i], 'n-')};${position(compact.nodes[i], 'c-')}">
       <button class="node" type="button" data-frame="${escape(state.id)}" data-track="${escape(track.id)}" data-tracks="${encodeTracks(tracks)}" aria-pressed="${track === path && state.id === frame.id}"
-        title="${label}" aria-label="Inspect step ${index + 1}, ${title}, ${label}">${thumb}<span class="node-meta"><span class="state-mark" data-cue="${cue}" aria-hidden="true"></span><span class="node-title">${title}${note}</span><span class="node-right">${branchChip}${numTag}</span></span></button></li>`;
+        title="${title} · ${label}" aria-label="Inspect step ${index + 1}, ${title}, ${label}">${thumb}<span class="node-meta"><span class="state-mark" data-cue="${cue}" aria-hidden="true"></span><span class="node-title"><span class="node-label">${title}</span>${note}</span><span class="node-right">${pinBadge}${branchChip}${numTag}</span></span></button></li>`;
   }).join('');
   const style = `--wide-width:${wide.width}px;--wide-height:${wide.height}px;--narrow-width:${narrow.width}px;--narrow-height:${narrow.height}px;--compact-width:${compact.width}px;--compact-height:${compact.height}px`;
   const densityToggle = hasThumbs && options.showDensityToggle !== false ? `<div class="density-toggle" role="group" aria-label="Card density"><button type="button" data-map-density="screens" aria-pressed="${showThumbs}">Screens</button><button type="button" data-map-density="compact" aria-pressed="${!showThumbs}">Compact</button></div>` : '';

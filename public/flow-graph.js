@@ -90,16 +90,16 @@ export function flowGraphAll(main, scenarios = []) {
 }
 
 const wide = { rankdir: 'LR', ranksep: 82, nodesep: 80, edgesep: 72, marginx: 24, marginy: 28,
-  minWidth: 112, maxWidth: 212, minHeight: 62, charWidth: 8.2, inset: 46, lineHeight: 19, padding: 24, thumbHeight: 0 };
+  minWidth: 112, maxWidth: 212, minHeight: 46, charWidth: 8.2, inset: 46, lineHeight: 17, padding: 24, thumbHeight: 0, maxLines: 2 };
 const narrow = { rankdir: 'TB', ranksep: 38, nodesep: 34, edgesep: 40, marginx: 14, marginy: 20,
-  minWidth: 104, maxWidth: 158, minHeight: 50, charWidth: 7.7, inset: 38, lineHeight: 17, padding: 18, thumbHeight: 0 };
+  minWidth: 104, maxWidth: 172, minHeight: 42, charWidth: 7.7, inset: 38, lineHeight: 16, padding: 20, thumbHeight: 0, maxLines: 2 };
 const compact = { ...narrow, ranksep: 32, nodesep: 20, edgesep: 28, marginx: 8, marginy: 16,
-  minWidth: 90, maxWidth: 116, inset: 34, thumbHeight: 0 };
+  minWidth: 90, maxWidth: 128, minHeight: 38, inset: 34, thumbHeight: 0, maxLines: 2 };
 
 const wideThumb = { rankdir: 'LR', ranksep: 132, nodesep: 84, edgesep: 76, marginx: 36, marginy: 36,
-  minWidth: 232, maxWidth: 256, minHeight: 218, charWidth: 7.4, inset: 88, lineHeight: 17, padding: 26, thumbHeight: 164 };
+  minWidth: 224, maxWidth: 256, minHeight: 204, charWidth: 7.4, inset: 72, branchInset: 46, lineHeight: 17, padding: 26, thumbHeight: 160, maxLines: 2 };
 const narrowThumb = { rankdir: 'TB', ranksep: 52, nodesep: 34, edgesep: 38, marginx: 16, marginy: 22,
-  minWidth: 180, maxWidth: 212, minHeight: 156, charWidth: 7.4, inset: 74, lineHeight: 17, padding: 20, thumbHeight: 104 };
+  minWidth: 184, maxWidth: 224, minHeight: 142, charWidth: 7.4, inset: 66, branchInset: 44, lineHeight: 16, padding: 24, thumbHeight: 102, maxLines: 2 };
 
 function wrappedLines(title, columns) {
   let rows = 1, used = 0;
@@ -112,13 +112,16 @@ function wrappedLines(title, columns) {
   return rows;
 }
 
-function nodeBox({frame, alternateTitle}, view) {
+function nodeBox({frame, alternateTitle, mainIndex}, view) {
   const titles = alternateTitle ? [frame.title, alternateTitle] : [frame.title];
+  const isBranch = view.thumbHeight > 0 && mainIndex === undefined;
+  const inset = view.inset + (isBranch ? (view.branchInset || 0) : 0);
   const titleWidth = Math.ceil(Math.max(...titles.map(title => title.length)) * view.charWidth);
   const noteWidth = frame.status === 'verified' ? 0 : 80;
-  const width = Math.min(view.maxWidth, Math.max(view.minWidth, view.inset + Math.max(titleWidth, noteWidth)));
-  const columns = Math.max(1, Math.floor((width - view.inset) / view.charWidth));
-  const rows = Math.max(...titles.map(title => wrappedLines(title, columns)));
+  const width = Math.min(view.maxWidth, Math.max(view.minWidth, inset + Math.max(titleWidth, noteWidth)));
+  const columns = Math.max(1, Math.floor((width - inset) / view.charWidth));
+  const rawRows = Math.max(...titles.map(title => wrappedLines(title, columns)));
+  const rows = Math.min(view.maxLines || 2, rawRows);
   const thumb = view.thumbHeight || 0;
   return {width, height: Math.max(view.minHeight, thumb + rows * view.lineHeight + view.padding + (noteWidth ? 16 : 0))};
 }

@@ -191,11 +191,16 @@ export function mountFlowMap(map) {
     const padY = (parseFloat(plotStyle.paddingTop) || 0) + (parseFloat(plotStyle.paddingBottom) || 0);
     const maxH = parseFloat(plotStyle.maxHeight);
     const boxHeight = plot.clientHeight > 40 ? plot.clientHeight - padY : (Number.isFinite(maxH) ? maxH - padY : 480);
-    const availableWidth = Math.max(120, plot.clientWidth - padX - 4) / width;
-    const availableHeight = Math.max(120, boxHeight - 4) / height;
-    initialScale = Math.min(1.08, Math.max(.55, Math.min(availableWidth, availableHeight * 1.12)));
+    const availableWidth = Math.max(120, plot.clientWidth - padX - 8) / width;
+    const availableHeight = Math.max(120, boxHeight - 8) / height;
+    const mode = activeLayoutMode();
+    if (mode.vertical) {
+      initialScale = Math.min(1, Math.max(.74, availableWidth * .94));
+    } else {
+      initialScale = Math.min(1.08, Math.max(.38, Math.min(availableWidth, availableHeight * 1.12)));
+    }
     fitFactor = Math.min(initialScale, availableWidth, availableHeight) / initialScale;
-    minimum = Math.min(.45, fitFactor);
+    minimum = Math.min(.42, fitFactor);
     if (fitted) {
       factor = fitFactor;
       panX = 0;

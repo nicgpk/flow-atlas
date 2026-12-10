@@ -4,7 +4,8 @@ import { mkdir } from 'node:fs/promises';
 import { dirname, join, basename } from 'node:path';
 import { capture, inspectSources, pinBaseline, readBaseline, readReport, reconcileReportBaseline, unpinBaseline } from './lib/capture.mjs';
 import { openTarget, sendFile, serveTarget, targetAvailable } from './lib/local.mjs';
-import { evidence, project, target } from './lib/config.mjs';
+import { evidence, feedback, project, target } from './lib/config.mjs';
+import { addPin, deletePin, readFeedback, updatePin } from './lib/feedback.mjs';
 import { saveRecording, validRecording } from './lib/recordings.mjs';
 
 const port = Number(process.env.PORT || 4328);
@@ -12,7 +13,7 @@ const base = 'http://127.0.0.1:' + port;
 const { flows } = target;
 const connected = targetAvailable();
 const targetBase = target.baseURL || '/target/';
-const state = { running: false, progress: '', error: '', revision: '', watching: false, connected,
+const state = { running: false, progress: '', error: '', revision: '', feedbackRevision: '', watching: false, connected,
   project: target.name, targetBase, recordable: connected && !target.baseURL, demo: target.demo, featured: target.featured };
 const pending = new Set();
 let debounce;
@@ -40,6 +41,26 @@ const trustedRequest = req => {
   const origin = req.headers.origin;
   return (!origin || origin === 'http://' + req.headers.host) && req.headers['x-flow-atlas'] === 'capture';
 };
+async function readJsonBody(req, limit = 65536) {
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of req) {
+    bytes += chunk.length;
+    if (bytes > limit) {
+      const err = Error('Payload too large.');
+      err.status = 413;
+      throw err;
+    }
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+  } catch {
+    const err = Error('Invalid JSON payload.');
+    err.status = 400;
+    throw err;
+  }
+}
 const server = createServer(async (req, res) => {
   try {
     // Only loopback clients from this app can trigger a browser run.
@@ -85,8 +106,39 @@ const server = createServer(async (req, res) => {
       if (!state.running) queue(id ? [id] : flows.map(f => f.id));
       json(res, 202, state); return;
     }
+    if (path === '/api/feedback' && req.method === 'POST') {
+      if (!trustedRequest(req)) { res.writeHead(403).end(); return; }
+      try {
+        const body = await readJsonBody(req);
+        const { pin, store } = await addPin(body, feedback);
+        state.feedbackRevision = store.updated || '';
+        json(res, 201, { pin, feedback: store });
+      } catch (e) { json(res, e.status || 400, { error: e.message }); }
+      return;
+    }
+    const feedbackItem = /^\/api\/feedback\/([a-z0-9_-]+)$/i.exec(path);
+    if (feedbackItem && (req.method === 'PATCH' || req.method === 'DELETE')) {
+      if (!trustedRequest(req)) { res.writeHead(403).end(); return; }
+      const pinId = feedbackItem[1];
+      try {
+        if (req.method === 'PATCH') {
+          const body = await readJsonBody(req);
+          const result = await updatePin(pinId, body, feedback);
+          if (!result) { json(res, 404, { error: 'Pin not found.' }); return; }
+          state.feedbackRevision = result.store.updated || '';
+          json(res, 200, { pin: result.pin, feedback: result.store });
+        } else {
+          const result = await deletePin(pinId, feedback);
+          if (!result) { json(res, 404, { error: 'Pin not found.' }); return; }
+          state.feedbackRevision = result.store.updated || '';
+          json(res, 200, { id: pinId, feedback: result.store });
+        }
+      } catch (e) { json(res, e.status || 400, { error: e.message }); }
+      return;
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
     if (path === '/api/status') { json(res, 200, state); return; }
+    if (path === '/api/feedback') { json(res, 200, await readFeedback(feedback)); return; }
     if (path === '/api/report') {
       const [report, baseline] = await Promise.all([readReport(), readBaseline().catch(() => null)]);
       json(res, 200, reconcileReportBaseline(report, baseline));
@@ -112,14 +164,21 @@ const server = createServer(async (req, res) => {
 });
 server.listen(port, '127.0.0.1', async () => {
   console.log('Flow Atlas listening at ' + base + '/');
-  const report = await readReport();
+  const [report, initialFeedback] = await Promise.all([readReport(), readFeedback(feedback).catch(() => null)]);
   state.revision = report?.id || '';
+  state.feedbackRevision = initialFeedback?.updated || '';
   await mkdir(evidence, { recursive:true });
+  await mkdir(dirname(feedback), { recursive: true });
   watch(evidence, async (_event, name) => {
     if (name?.toString() === 'report.json') {
       try { state.revision = (await readReport())?.id || ''; } catch (e) { state.error = e.message; }
     }
   }).on('error', e => { state.error = e.message; });
+  watch(dirname(feedback), async (_event, name) => {
+    if (name?.toString() === basename(feedback)) {
+      try { state.feedbackRevision = (await readFeedback(feedback))?.updated || ''; } catch {}
+    }
+  }).on('error', () => {});
   if (!connected) return;
   if (process.env.FLOW_WATCH !== '0') {
     const files = new Map();

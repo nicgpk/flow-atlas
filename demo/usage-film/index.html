@@ -17,14 +17,14 @@
       --line: #e5e5e4;
       --line-strong: #d4d4d2;
       --ink: #111111;
-      --muted: #666666;
-      --subtle: #8a8a8a;
+      --muted: #52525b;
+      --subtle: #5c5c64;
       --thumb-mat: #efefed;
       --ok-ink: #047857; --ok-bg: #ecfdf5; --ok-border: #a7f3d0; --ok-dot: #10b981;
-      --warn-ink: #b45309; --warn-bg: #fffbeb; --warn-border: #fde68a; --warn-dot: #f59e0b;
+      --warn-ink: #92400e; --warn-bg: #fffbeb; --warn-border: #fde68a; --warn-dot: #f59e0b;
       --err-ink: #be123c; --err-bg: #fff1f2; --err-border: #fecdd3; --err-dot: #e11d48;
       --info-dot: #3b82f6;
-      --neutral-dot: #9ca3af;
+      --neutral-dot: #71717a;
     }
     * { box-sizing: border-box; }
     body, h1, h2, h3, p { margin: 0; }
@@ -55,14 +55,14 @@
       background: var(--raised); border: 1px solid var(--line); border-radius: 10px;
     }
     .pill {
-      padding: 5px 13px; border-radius: 7px;
-      color: var(--muted); font-size: 13px; font-weight: 550;
+      padding: 5px 12px; border-radius: 7px;
+      color: var(--muted); font-size: 12.5px; font-weight: 550;
     }
     #pill-1 { background: var(--ink); color: #ffffff; }
 
     /* Command bar + active heading */
     .command-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-    .titles { display: grid; min-width: 310px; }
+    .titles { display: grid; min-width: 315px; }
     .titles h1 { grid-area: 1 / 1; font-size: 25px; line-height: 1.1; font-weight: 650; letter-spacing: -.03em; }
     .cmd-box {
       flex: 1; display: grid;
@@ -85,7 +85,7 @@
     }
     .act { position: absolute; inset: 0; padding: 18px; opacity: 0; }
     #act-1 { opacity: 1; }
-    #act-3 { padding: 0; }
+    #act-3, #act-4 { padding: 0; }
 
     /* Act 1: Record in Chromium */
     .record-layout { display: grid; grid-template-columns: 1.32fr 1fr; gap: 18px; height: 100%; }
@@ -157,9 +157,10 @@
     .map-layout { display: flex; flex-direction: column; height: 100%; gap: 10px; }
     .map-top { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; color: var(--muted); }
     .map-top b { color: var(--ink); font-weight: 650; }
+    .map-top-right { display: inline-flex; align-items: center; gap: 8px; }
     .badge-ok {
       display: inline-flex; align-items: center; gap: 6px;
-      padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
       border: 1px solid var(--ok-border); background: var(--ok-bg); color: var(--ok-ink);
     }
     .routes {
@@ -173,7 +174,7 @@
       position: absolute; z-index: 6;
       display: inline-flex; align-items: center; gap: 3px;
       padding: 3px; border-radius: 9px;
-      background: rgba(255, 255, 255, .92); border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .94); border: 1px solid var(--line);
       font-size: 11px; font-weight: 550; color: var(--muted);
     }
     .canvas-chip-tl { top: 10px; left: 10px; }
@@ -193,7 +194,7 @@
     }
     .fcard {
       position: absolute; left: var(--x); top: var(--y);
-      width: 192px; height: 146px; transform: translate(-50%, -50%);
+      width: 196px; height: 146px; transform: translate(-50%, -50%);
       background: var(--panel); border: 1px solid var(--line-strong); border-radius: 13px;
       padding: 6px 6px 8px; display: flex; flex-direction: column; gap: 6px;
       box-shadow: 0 2px 8px rgba(0,0,0,.06);
@@ -211,11 +212,11 @@
     }
     .fright { display: inline-flex; align-items: center; gap: 4px; }
     .fbranch-tag {
-      font-size: 9px; font-weight: 600;
+      font-size: 9.5px; font-weight: 600;
       color: var(--warn-ink); background: var(--warn-bg); border: 1px solid var(--warn-border);
-      padding: 1px 4px; border-radius: 4px;
+      padding: 1px 5px; border-radius: 4px;
     }
-    .fnum { font-family: var(--font-mono); font-size: 10px; color: var(--subtle); }
+    .fnum { font-family: var(--font-mono); font-size: 10.5px; color: var(--subtle); }
     .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--info-dot); }
     .dot.start { background: transparent; border: 1.75px solid var(--neutral-dot); }
     .dot.branch { background: var(--warn-dot); border-radius: 2px; transform: rotate(45deg) scale(.86); }
@@ -228,7 +229,121 @@
     }
     .map-foot code { font-family: var(--font-mono); color: var(--ink); font-weight: 600; }
 
-    /* Act 3: Streamlined Compare UI (matches public/app.js + public/atlas.css) */
+    /* Act 3: Pin & Prompt for Coding Agents */
+    .pin-shell { display: flex; flex-direction: column; height: 100%; }
+    .pin-modal-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--panel);
+    }
+    .pin-head-left { display: flex; align-items: baseline; gap: 8px; }
+    .pin-head-left h2 { font-size: 16px; font-weight: 650; }
+    .pin-head-left span { font-size: 12.5px; color: var(--muted); }
+    .pin-head-right { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; }
+    .step-nav-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 3px 9px; border-radius: 8px;
+      background: var(--raised); border: 1px solid var(--line);
+      font-family: var(--font-mono); font-size: 11.5px; color: var(--muted);
+    }
+    .pin-mode-pill {
+      padding: 4px 10px; border-radius: 8px;
+      background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-ink);
+    }
+    .pin-workspace {
+      flex: 1; min-height: 0;
+      display: grid; grid-template-columns: 1.45fr 1fr;
+    }
+    .pin-stage {
+      position: relative;
+      background-color: #161618;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px; overflow: hidden;
+    }
+    .pin-shot-wrap {
+      position: relative; height: 374px;
+      border-radius: 9px; overflow: visible;
+      box-shadow: 0 12px 30px rgba(0,0,0,.42);
+    }
+    .pin-shot-wrap img { height: 100%; width: auto; display: block; border-radius: 8px; }
+    .snap-box {
+      position: absolute; left: 19.5%; top: 77.5%; width: 28%; height: 7.2%;
+      border: 2px solid #3b82f6; background: rgba(59, 130, 246, .22);
+      border-radius: 6px; opacity: 0;
+    }
+    .snap-tip {
+      position: absolute; left: 19.5%; top: 69.5%;
+      padding: 3px 8px; border-radius: 6px;
+      background: #111111; color: #ffffff;
+      border: 1px solid rgba(255,255,255,.18);
+      font-family: var(--font-mono); font-size: 11px; white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(0,0,0,.4);
+      opacity: 0;
+    }
+    .pin-marker {
+      position: absolute; left: 45%; top: 77.5%;
+      transform: translate(-50%, -50%) scale(0.4);
+      width: 24px; height: 24px; border-radius: 999px;
+      background: var(--warn-dot); color: #111111;
+      border: 2px solid #ffffff;
+      font-family: var(--font-mono); font-size: 11.5px; font-weight: 700;
+      display: grid; place-items: center;
+      box-shadow: 0 0 0 4px rgba(59,130,246,.32), 0 4px 14px rgba(0,0,0,.5);
+      opacity: 0;
+    }
+    .pin-cursor {
+      position: absolute; left: 33.5%; top: 81%;
+      width: 20px; height: 20px; pointer-events: none; z-index: 8;
+      filter: drop-shadow(0 2px 5px rgba(0,0,0,.45));
+    }
+    .pin-rail {
+      border-left: 1px solid var(--line); background: var(--panel);
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 14px 16px; gap: 10px;
+    }
+    .rail-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12.5px; font-weight: 600; padding-bottom: 8px;
+      border-bottom: 1px solid var(--line);
+    }
+    .rail-head span { font-family: var(--font-mono); font-size: 11.5px; color: var(--subtle); }
+    .pin-card-demo {
+      border: 1.5px solid var(--ink); border-radius: 11px; padding: 11px 12px;
+      background: var(--panel); display: flex; flex-direction: column; gap: 8px;
+      box-shadow: 0 4px 14px rgba(0,0,0,.06);
+      opacity: 0;
+    }
+    .pin-card-top { display: flex; align-items: center; gap: 7px; }
+    .pin-num-dot {
+      width: 20px; height: 20px; border-radius: 999px; flex: none;
+      background: var(--warn-dot); color: #111111;
+      font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+      display: grid; place-items: center;
+    }
+    .el-chip {
+      font-family: var(--font-mono); font-size: 11px; color: var(--muted);
+      background: var(--raised); border: 1px solid var(--line);
+      border-radius: 6px; padding: 2px 7px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .pin-note-txt { font-size: 13px; line-height: 1.4; color: var(--ink); font-weight: 500; }
+    .agent-packet {
+      border: 1px solid #27272a; border-radius: 10px;
+      background: #141416; color: #e4e4e7;
+      padding: 10px 12px; font-family: var(--font-mono); font-size: 11.5px; line-height: 1.5;
+      display: flex; flex-direction: column; gap: 4px;
+      opacity: 0;
+    }
+    .agent-packet .k { color: #93c5fd; }
+    .agent-packet .ok { color: #34d399; }
+    .pin-copy-cta {
+      display: grid; text-align: center;
+      padding: 9px 14px; border-radius: 9px;
+      background: var(--ink); color: #ffffff;
+      font-size: 13px; font-weight: 600;
+    }
+    .pin-copy-cta span { grid-area: 1 / 1; }
+
+    /* Act 4: Streamlined Compare UI */
     .compare-shell { display: flex; flex-direction: column; height: 100%; }
     .baseline-bar {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -259,11 +374,9 @@
       padding: 14px 20px 16px;
       display: flex; flex-direction: column; gap: 12px;
     }
-    .compare-top-row {
-      display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
-    }
+    .compare-top-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
     .eyebrow {
-      font-family: var(--font-mono); font-size: 10.5px; font-weight: 600;
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600;
       text-transform: uppercase; letter-spacing: .06em; color: var(--subtle);
     }
     .compare-top-row h2 { font-size: 18px; font-weight: 650; letter-spacing: -.02em; margin-top: 2px; }
@@ -280,10 +393,7 @@
       border: 1px solid var(--line); border-radius: 11px; overflow: hidden;
       font-family: var(--font-mono); font-size: 12.5px;
     }
-    .cg-side {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 8px 14px;
-    }
+    .cg-side { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; }
     .cg-side.before { background: var(--err-bg); border-right: 1px solid var(--line); }
     .cg-side.after { background: var(--ok-bg); }
     .cg-lbl { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
@@ -293,8 +403,6 @@
 
     .diff-panes { position: relative; flex: 1; min-height: 0; }
     .diff-pane { position: absolute; inset: 0; }
-
-    /* Side-by-side pane */
     .sbs-grid {
       height: 100%;
       display: grid; grid-template-columns: 1fr 1fr;
@@ -314,7 +422,6 @@
     }
     .sbs-shot img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; display: block; }
 
-    /* Swipe pane */
     #pane-swipe { opacity: 0; }
     .swipe-stage {
       height: 100%; border: 1px solid var(--line); border-radius: 12px;
@@ -347,7 +454,7 @@
     .tag-b { left: 8px; background: rgba(17,17,17,.85); color: #f5f5f5; }
     .tag-a { right: 8px; background: rgba(255,255,255,.94); color: #111; }
 
-    /* Act 4: Export offline HTML */
+    /* Act 5: Export interactive offline HTML */
     .export-layout { display: grid; grid-template-columns: 1fr 1.25fr; gap: 18px; height: 100%; }
     .terminal-card {
       border: 1px solid #27272a; border-radius: 13px; background: #141416; color: #e4e4e7;
@@ -357,9 +464,10 @@
       padding: 9px 14px; border-bottom: 1px solid #27272a; background: #1c1c20;
       font-family: var(--font-mono); font-size: 12.5px; display: flex; justify-content: space-between;
     }
+    .term-head span { color: #a1a1aa; }
     .term-body {
       padding: 18px; display: flex; flex-direction: column; gap: 14px;
-      font-family: var(--font-mono); font-size: 13.5px; color: #a1a1aa;
+      font-family: var(--font-mono); font-size: 13.5px; color: #d4d4d8;
       flex: 1; justify-content: space-between;
     }
     .term-ok {
@@ -388,10 +496,24 @@
     }
     .mini-card.active { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(17,17,17,.12); }
     .mini-card img { width: 100%; height: 84px; object-fit: cover; object-position: center 65%; border-radius: 6px; margin-bottom: 6px; display: block; }
+    .mini-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .mini-pin-badge {
+      display: inline-grid; place-items: center;
+      width: 18px; height: 18px; border-radius: 999px;
+      background: var(--warn-dot); color: #111111;
+      font-family: var(--font-mono); font-size: 10px; font-weight: 700;
+    }
     .mini-meta {
       display: flex; justify-content: space-between; align-items: center;
       padding-top: 12px; border-top: 1px solid var(--line);
       font-size: 12.5px; color: var(--muted);
+    }
+    .mini-actions { display: inline-flex; align-items: center; gap: 8px; }
+    .fb-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 10px; border-radius: 8px;
+      background: var(--panel); border: 1px solid var(--line-strong); color: var(--ink);
+      font-size: 12px; font-weight: 600;
     }
     .play-chip { padding: 6px 13px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 12.5px; font-weight: 600; }
 
@@ -402,19 +524,20 @@
     .captions { display: grid; font-size: 13.5px; }
     .captions p { grid-area: 1 / 1; display: flex; align-items: center; gap: 10px; opacity: 0; }
     #cap-1 { opacity: 1; }
-    .captions span { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--subtle); }
+    .captions span { font-family: var(--font-mono); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--subtle); }
   </style>
 </head>
 <body>
-  <main id="film" data-composition-id="usage-workflow" data-start="0" data-duration="14" data-width="1280" data-height="720">
+  <main id="film" data-composition-id="usage-workflow" data-start="0" data-duration="16" data-width="1280" data-height="720">
     <div class="frame">
       <header>
         <div class="brand"><img src="assets/mark.svg" alt="">flow-atlas</div>
         <div class="rail" aria-label="Workflow steps">
           <div class="pill" id="pill-1">01 Record</div>
           <div class="pill" id="pill-2">02 Map</div>
-          <div class="pill" id="pill-3">03 Compare</div>
-          <div class="pill" id="pill-4">04 Export</div>
+          <div class="pill" id="pill-3">03 Pin</div>
+          <div class="pill" id="pill-4">04 Compare</div>
+          <div class="pill" id="pill-5">05 Share</div>
         </div>
       </header>
 
@@ -422,18 +545,20 @@
         <div class="titles">
           <h1 id="title-1">Record a journey</h1>
           <h1 id="title-2" style="opacity:0">Map &amp; save baseline</h1>
-          <h1 id="title-3" style="opacity:0">Compare captures</h1>
-          <h1 id="title-4" style="opacity:0">Share offline HTML</h1>
+          <h1 id="title-3" style="opacity:0">Pin for your agent</h1>
+          <h1 id="title-4" style="opacity:0">Compare the fix</h1>
+          <h1 id="title-5" style="opacity:0">Share offline HTML</h1>
         </div>
         <div class="cmd-box" aria-label="CLI command">
           <div class="cmd-line" id="cmd-1"><span class="prompt">$</span> npx flow-atlas record http://localhost:3000/checkout</div>
           <div class="cmd-line" id="cmd-2" style="opacity:0"><span class="prompt">$</span> npx flow-atlas capture --save-baseline</div>
-          <div class="cmd-line" id="cmd-3" style="opacity:0"><span class="prompt">$</span> npx flow-atlas</div>
-          <div class="cmd-line" id="cmd-4" style="opacity:0"><span class="prompt">$</span> npx flow-atlas export --flow promotion</div>
+          <div class="cmd-line" id="cmd-3" style="opacity:0"><span class="prompt">$</span> npx flow-atlas feedback</div>
+          <div class="cmd-line" id="cmd-4" style="opacity:0"><span class="prompt">$</span> npx flow-atlas capture</div>
+          <div class="cmd-line" id="cmd-5" style="opacity:0"><span class="prompt">$</span> npx flow-atlas export --flow promotion</div>
         </div>
       </div>
 
-      <section class="stage" aria-label="Flow Atlas workflow demonstration">
+      <section class="stage" aria-label="Flow Atlas end-to-end onboarding demonstration">
         <!-- ACT 1: RECORD -->
         <div class="act" id="act-1">
           <div class="record-layout">
@@ -460,8 +585,8 @@
               <div class="step-list">
                 <div class="cfg-row"><div>1. Cart</div><span>/checkout</span></div>
                 <div class="cfg-row" id="cfg-step-2" style="opacity:0.25"><div>2. Review</div><span>fill + click</span></div>
-                <div class="cfg-row" id="cfg-step-3" style="opacity:0.25"><div>3. Confirmed</div><span>screenshot</span></div>
-                <div class="cfg-done" id="cfg-saved" style="opacity:0">✓ Saved · no JSON needed</div>
+                <div class="cfg-row" id="cfg-step-3" style="opacity:0.25"><div>3. Confirmed</div><span>screenshot + hit-map</span></div>
+                <div class="cfg-done" id="cfg-saved" style="opacity:0">✓ Saved · zero JSON needed</div>
               </div>
             </div>
           </div>
@@ -472,52 +597,106 @@
           <div class="map-layout">
             <div class="map-top">
               <div><b>Promotion activation</b> · Visual flowboard · 2 paths</div>
-              <div class="badge-ok" id="pin-badge">● 2/2 verified · Baseline saved</div>
+              <div class="map-top-right">
+                <div class="badge-ok" id="pin-badge">● 2/2 verified · Baseline saved</div>
+              </div>
             </div>
             <div class="routes">
               <div class="canvas-chip-tl"><span class="on">↳ Edit after review</span><span>Main path</span></div>
               <div class="canvas-chip-tr"><span class="on">Screens</span><span>Compact</span></div>
               <div class="canvas-chip-bl"><span>−</span><span>100%</span><span>+</span><span>Fit</span></div>
-              <svg viewBox="0 0 1180 338" aria-hidden="true">
+              <svg viewBox="0 0 1180 338" aria-hidden="true" data-layout-ignore>
                 <defs>
                   <marker id="arr-m" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M1,1.2 L6.8,4 L1,6.8 L2.4,4 Z" fill="#111111"/></marker>
                   <marker id="arr-a" markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M1,1.2 L6.8,4 L1,6.8 L2.4,4 Z" fill="#c7c7c5"/></marker>
                 </defs>
-                <path class="edge" marker-end="url(#arr-m)" d="M232,118 H344"/>
-                <path class="edge alt" marker-end="url(#arr-a)" d="M536,118 H934"/>
-                <path class="edge" marker-end="url(#arr-m)" d="M440,191 C440,256 476,256 544,256"/>
-                <path class="edge" marker-end="url(#arr-m)" d="M736,256 C890,256 1030,256 1030,192"/>
+                <path class="edge" marker-end="url(#arr-m)" d="M234,118 H342"/>
+                <path class="edge alt" marker-end="url(#arr-a)" d="M538,118 H932"/>
+                <path class="edge" marker-end="url(#arr-m)" d="M440,191 C440,256 476,256 542,256"/>
+                <path class="edge" marker-end="url(#arr-m)" d="M738,256 C890,256 1030,256 1030,192"/>
               </svg>
-              <span class="edge-pill" style="left:288px;top:96px">Review</span>
-              <span class="edge-pill" style="left:454px;top:228px">Switch audience</span>
-              <span class="edge-pill" style="left:905px;top:234px">Confirm</span>
+              <span class="edge-pill" style="left:288px;top:96px" data-layout-ignore>Review</span>
+              <span class="edge-pill" style="left:454px;top:228px" data-layout-ignore>Switch audience</span>
+              <span class="edge-pill" style="left:905px;top:234px" data-layout-ignore>Confirm</span>
 
               <div class="fcard" id="m-settings" style="--x:136px;--y:118px">
                 <div class="fthumb"><img src="assets/step-settings.jpg" alt=""></div>
-                <div class="fmeta"><span class="dot start"></span><span>Settings</span><span class="fright"><span class="fnum">01</span></span></div>
+                <div class="fmeta"><span class="dot start"></span><span>Settings</span><span class="fright"><span class="fnum" data-layout-ignore>01</span></span></div>
               </div>
               <div class="fcard" id="m-review" style="--x:440px;--y:118px">
                 <div class="fthumb"><img src="assets/step-review.jpg" alt=""></div>
-                <div class="fmeta"><span class="dot"></span><span>Review terms</span><span class="fright"><span class="fnum">02</span></span></div>
+                <div class="fmeta"><span class="dot"></span><span>Review terms</span><span class="fright"><span class="fnum" data-layout-ignore>02</span></span></div>
               </div>
               <div class="fcard branch" id="m-branch" style="--x:640px;--y:256px">
                 <div class="fthumb"><img src="assets/diff-before.jpg" alt=""></div>
-                <div class="fmeta"><span class="dot branch"></span><span>Re-review</span><span class="fright"><span class="fbranch-tag">Branch</span><span class="fnum">03</span></span></div>
+                <div class="fmeta"><span class="dot branch"></span><span>Re-review</span><span class="fright"><span class="fbranch-tag" data-layout-ignore>Branch</span><span class="fnum" data-layout-ignore>03</span></span></div>
               </div>
               <div class="fcard" id="m-done" style="--x:1030px;--y:118px">
                 <div class="fthumb"><img src="assets/step-activated.jpg" alt=""></div>
-                <div class="fmeta"><span class="dot done"></span><span>Activated</span><span class="fright"><span class="fnum">04</span></span></div>
+                <div class="fmeta"><span class="dot done"></span><span>Activated</span><span class="fright"><span class="fnum" data-layout-ignore>04</span></span></div>
               </div>
             </div>
             <div class="map-foot">
               <div>Saved <code>.flow-atlas/evidence/baseline.json</code></div>
-              <div>Drag cards · Pan &amp; zoom · Light / Dark</div>
+              <div>Drag cards · Pan &amp; zoom · Expand any screen to pin</div>
             </div>
           </div>
         </div>
 
-        <!-- ACT 3: STREAMLINED COMPARE (SIDE-BY-SIDE -> SWIPE) -->
+        <!-- ACT 3: PIN & PROMPT FOR CODING AGENTS -->
         <div class="act" id="act-3">
+          <div class="pin-shell">
+            <div class="pin-modal-head">
+              <div class="pin-head-left">
+                <h2>Re-review</h2>
+                <span>· Edit after review</span>
+              </div>
+              <div class="pin-head-right">
+                <div class="step-nav-pill" data-layout-ignore>‹ 3/4 ›</div>
+                <div class="pin-mode-pill" data-layout-ignore>Pin mode: On</div>
+              </div>
+            </div>
+            <div class="pin-workspace">
+              <div class="pin-stage">
+                <div class="pin-shot-wrap">
+                  <img src="assets/diff-before.jpg" alt="">
+                  <div class="snap-box" id="snap-box"></div>
+                  <div class="snap-tip" id="snap-tip" data-layout-ignore>button · "Review &amp; go live"</div>
+                  <div class="pin-marker" id="pin-marker" data-layout-ignore>1</div>
+                  <svg class="pin-cursor" id="pin-cursor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 3l14 9-6.5 1.5L9.5 20z" fill="#ffffff" stroke="#111111" stroke-width="1.8" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="pin-rail">
+                <div class="rail-head">
+                  <div>Edit after review · Re-review</div>
+                  <span id="rail-count-txt" data-layout-ignore>1 open</span>
+                </div>
+                <div class="pin-card-demo" id="pin-card-demo">
+                  <div class="pin-card-top">
+                    <span class="pin-num-dot" data-layout-ignore>1</span>
+                    <span class="el-chip" data-layout-ignore>button · "Review &amp; go live"</span>
+                  </div>
+                  <p class="pin-note-txt">Rename CTA to "Confirm activation".</p>
+                </div>
+                <div class="agent-packet" id="agent-packet" data-layout-ignore>
+                  <div><span class="k">Element:</span> button · selector <b>#activate-btn</b></div>
+                  <div><span class="k">Repro:</span> Settings → Review → Switch audience</div>
+                  <div><span class="k">Verify:</span> npx flow-atlas capture promotion</div>
+                  <div class="ok">✓ Saved to .flow-atlas/feedback.json</div>
+                </div>
+                <div class="pin-copy-cta" id="pin-copy-cta">
+                  <span id="copy-lbl-1">Copy for Agent (1)</span>
+                  <span id="copy-lbl-2" style="opacity:0">Copied for Agent ✓</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ACT 4: STREAMLINED COMPARE (SIDE-BY-SIDE -> SWIPE) -->
+        <div class="act" id="act-4">
           <div class="compare-shell">
             <div class="baseline-bar">
               <div class="compare-summary">
@@ -567,12 +746,12 @@
                 <div class="diff-pane" id="pane-swipe">
                   <div class="swipe-stage">
                     <div class="swipe-frame">
-                      <span class="tag-b">Baseline</span>
-                      <span class="tag-a">Latest</span>
+                      <span class="tag-b" data-layout-ignore>Baseline</span>
+                      <span class="tag-a" data-layout-ignore>Latest</span>
                       <img src="assets/diff-before.jpg" alt="">
                       <div class="swipe-after" id="swipe-clip"><img src="assets/diff-after.jpg" alt=""></div>
                       <div class="swipe-line" id="swipe-line"></div>
-                      <div class="swipe-handle" id="swipe-handle">↔</div>
+                      <div class="swipe-handle" id="swipe-handle" data-layout-ignore>↔</div>
                     </div>
                   </div>
                 </div>
@@ -581,30 +760,33 @@
           </div>
         </div>
 
-        <!-- ACT 4: EXPORT OFFLINE HTML -->
-        <div class="act" id="act-4">
+        <!-- ACT 5: EXPORT INTERACTIVE OFFLINE HTML -->
+        <div class="act" id="act-5">
           <div class="export-layout">
             <div class="terminal-card">
-              <div class="term-head"><div>CLI output</div><span style="color:#71717a">offline</span></div>
+              <div class="term-head"><div>CLI output</div><span>offline</span></div>
               <div class="term-body">
                 <div>Reading .flow-atlas/evidence/report.json…</div>
-                <div>Embedding flowboard thumbnails &amp; checks…</div>
+                <div>Embedding screens, DOM hit-maps &amp; feedback pins…</div>
                 <div class="term-ok" id="exp-ok">✓ promotion-walkthrough.html</div>
-                <div>One self-contained HTML file — no server needed.</div>
+                <div>Self-contained HTML — teammates can review &amp; drop pins offline.</div>
               </div>
             </div>
             <div class="export-preview" id="exp-card">
               <div class="browser-bar"><div>promotion-walkthrough.html</div><span>Offline</span></div>
               <div class="mini-map">
-                <div class="map-top"><b>Promotion activation</b><span>Read-only walkthrough</span></div>
+                <div class="map-top"><b>Promotion activation</b><span>Interactive walkthrough</span></div>
                 <div class="mini-nodes">
-                  <div class="mini-card"><img src="assets/step-settings.jpg" alt="">01 Settings</div>
-                  <div class="mini-card active"><img src="assets/diff-before.jpg" alt="">02 Re-review</div>
-                  <div class="mini-card"><img src="assets/step-activated.jpg" alt="">03 Activated</div>
+                  <div class="mini-card"><img src="assets/step-settings.jpg" alt=""><div class="mini-row"><span>01 Settings</span></div></div>
+                  <div class="mini-card active"><img src="assets/diff-after.jpg" alt=""><div class="mini-row"><span>02 Re-review</span><span class="mini-pin-badge" data-layout-ignore>1</span></div></div>
+                  <div class="mini-card"><img src="assets/step-activated.jpg" alt=""><div class="mini-row"><span>03 Activated</span></div></div>
                 </div>
                 <div class="mini-meta">
-                  <span>Light / Dark · All screens embedded</span>
-                  <span class="play-chip">▶ Play walkthrough</span>
+                  <span>Light / Dark · Pin &amp; Copy offline</span>
+                  <div class="mini-actions">
+                    <span class="fb-chip">Feedback <span class="mini-pin-badge" data-layout-ignore>1</span></span>
+                    <span class="play-chip">▶ Play</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -617,8 +799,9 @@
         <div class="captions">
           <p id="cap-1"><span>Step 1</span> Record clicks in Chromium — zero JSON required.</p>
           <p id="cap-2"><span>Step 2</span> Review the visual flowboard and save a baseline.</p>
-          <p id="cap-3"><span>Step 3</span> Compare side by side or swipe against your saved baseline.</p>
-          <p id="cap-4"><span>Step 4</span> Export one standalone offline HTML walkthrough.</p>
+          <p id="cap-3"><span>Step 3</span> Hover-snap UI elements, drop pins, and copy straight to any coding agent.</p>
+          <p id="cap-4"><span>Step 4</span> Recapture and compare side by side or with swipe to verify the fix.</p>
+          <p id="cap-5"><span>Step 5</span> Export one interactive offline HTML walkthrough with embedded pins.</p>
         </div>
       </footer>
     </div>
@@ -630,22 +813,22 @@
     window.__timelines['usage-workflow'] = timeline;
 
     const pillActive = { backgroundColor: '#111111', color: '#ffffff' };
-    const pillIdle = { backgroundColor: 'transparent', color: '#666666' };
+    const pillIdle = { backgroundColor: 'transparent', color: '#52525b' };
     const cardOn = { borderColor: '#111111', borderWidth: 2, boxShadow: '0 0 0 3px rgba(17,17,17,0.12), 0 12px 26px rgba(0,0,0,0.12)', y: -2, duration: 0.2 };
     const cardOff = { borderColor: '#d4d4d2', borderWidth: 1, boxShadow: '0 2px 8px rgba(0,0,0,0.06)', y: 0, duration: 0.2 };
 
-    timeline.from('#elapsed', { scaleX: 0, duration: 14, ease: 'none' }, 0);
+    timeline.from('#elapsed', { scaleX: 0, duration: 16, ease: 'none' }, 0);
 
-    // Act 1 (0.0s - 3.5s)
+    // Act 1: Record (0.0s - 3.2s)
     timeline
-      .to('#cfg-step-2', { opacity: 1, duration: 0.2 }, 0.8)
-      .to('#hud-cap', { backgroundColor: '#ffffff', color: '#111111', duration: 0.14 }, 1.4)
-      .to('#hud-cap', { backgroundColor: '#27272a', color: '#f5f5f5', duration: 0.14 }, 1.65)
-      .set('#hud-s1', { opacity: 0 }, 1.55)
-      .set('#hud-s2', { opacity: 1 }, 1.55)
-      .to('#cfg-step-3', { opacity: 1, duration: 0.2 }, 1.6)
-      .to('#rec-status', { borderColor: '#a7f3d0', backgroundColor: '#ecfdf5', color: '#047857', duration: 0.2 }, 1.65)
-      .to('#cfg-saved', { opacity: 1, duration: 0.22 }, 1.75);
+      .to('#cfg-step-2', { opacity: 1, duration: 0.2 }, 0.75)
+      .to('#hud-cap', { backgroundColor: '#ffffff', color: '#111111', duration: 0.14 }, 1.25)
+      .to('#hud-cap', { backgroundColor: '#27272a', color: '#f5f5f5', duration: 0.14 }, 1.5)
+      .set('#hud-s1', { opacity: 0 }, 1.4)
+      .set('#hud-s2', { opacity: 1 }, 1.4)
+      .to('#cfg-step-3', { opacity: 1, duration: 0.2 }, 1.45)
+      .to('#rec-status', { borderColor: '#a7f3d0', backgroundColor: '#ecfdf5', color: '#047857', duration: 0.2 }, 1.55)
+      .to('#cfg-saved', { opacity: 1, duration: 0.22 }, 1.65);
 
     function switchAct(prev, next, at) {
       timeline
@@ -661,29 +844,44 @@
         .fromTo('#act-' + next, { opacity: 0, y: 5 }, { opacity: 1, y: 0, duration: 0.24, ease: 'power2.out' }, at + 0.06);
     }
 
-    // Act 2: Visual Flowboard (3.5s - 7.0s)
-    switchAct(1, 2, 3.5);
+    // Act 2: Visual Flowboard (3.2s - 6.4s)
+    switchAct(1, 2, 3.2);
     timeline
-      .to('#m-settings', cardOn, 3.6)
-      .to('#m-settings', cardOff, 4.4)
-      .to('#m-review', cardOn, 4.4)
-      .to('#m-review', cardOff, 5.2)
-      .to('#m-branch', cardOn, 5.2)
-      .to('#m-branch', cardOff, 6.1)
-      .to('#m-done', cardOn, 6.1)
-      .from('#pin-badge', { opacity: 0, y: -4, duration: 0.25 }, 4.6);
+      .to('#m-settings', cardOn, 3.35)
+      .to('#m-settings', cardOff, 4.05)
+      .to('#m-review', cardOn, 4.05)
+      .to('#m-review', cardOff, 4.75)
+      .to('#m-branch', cardOn, 4.75)
+      .to('#m-branch', cardOff, 5.55)
+      .to('#m-done', cardOn, 5.55)
+      .from('#pin-badge', { opacity: 0, y: -4, duration: 0.24 }, 4.2);
 
-    // Act 3: Streamlined Compare (Side-by-side 7.0s-8.4s -> Swipe 8.4s-10.5s)
-    switchAct(2, 3, 7.0);
+    // Act 3: Pin & Prompt for Coding Agents (6.4s - 9.6s)
+    switchAct(2, 3, 6.4);
     timeline
-      .to('#seg-sbs', { backgroundColor: 'transparent', color: '#666666', boxShadow: 'none', duration: 0.14 }, 8.45)
-      .to('#seg-swipe', { backgroundColor: '#ffffff', color: '#111111', boxShadow: '0 1px 2px rgba(0,0,0,0.08)', duration: 0.14 }, 8.45)
-      .to('#pane-sbs', { opacity: 0, duration: 0.18 }, 8.45)
-      .to('#pane-swipe', { opacity: 1, duration: 0.2 }, 8.5);
+      .fromTo('#pin-cursor', { x: 110, y: -150 }, { x: 0, y: 0, duration: 0.65, ease: 'power2.inOut' }, 6.65)
+      .to('#snap-box', { opacity: 1, duration: 0.16 }, 7.25)
+      .to('#snap-tip', { opacity: 1, duration: 0.16 }, 7.25)
+      .to('#pin-marker', { opacity: 1, scale: 1, duration: 0.22, ease: 'back.out(2)' }, 7.6)
+      .to('#snap-tip', { opacity: 0, duration: 0.14 }, 7.75)
+      .to('#pin-cursor', { opacity: 0, duration: 0.18 }, 7.75)
+      .fromTo('#pin-card-demo', { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.24, ease: 'power2.out' }, 7.55)
+      .fromTo('#agent-packet', { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.24, ease: 'power2.out' }, 8.05)
+      .to('#pin-copy-cta', { backgroundColor: '#047857', duration: 0.18 }, 8.75)
+      .set('#copy-lbl-1', { opacity: 0 }, 8.8)
+      .set('#copy-lbl-2', { opacity: 1 }, 8.8);
+
+    // Act 4: Streamlined Compare (Side-by-side 9.6s-10.9s -> Swipe 10.9s-12.8s)
+    switchAct(3, 4, 9.6);
+    timeline
+      .to('#seg-sbs', { backgroundColor: 'transparent', color: '#52525b', boxShadow: 'none', duration: 0.14 }, 10.9)
+      .to('#seg-swipe', { backgroundColor: '#ffffff', color: '#111111', boxShadow: '0 1px 2px rgba(0,0,0,0.08)', duration: 0.14 }, 10.9)
+      .to('#pane-sbs', { opacity: 0, duration: 0.18 }, 10.9)
+      .to('#pane-swipe', { opacity: 1, duration: 0.2 }, 10.95);
     const wipe = { pct: 74 };
     timeline.to(wipe, {
       pct: 22,
-      duration: 1.25,
+      duration: 1.15,
       ease: 'power2.inOut',
       onUpdate() {
         const p = wipe.pct.toFixed(2) + '%';
@@ -691,10 +889,10 @@
         document.getElementById('swipe-line').style.left = p;
         document.getElementById('swipe-handle').style.left = p;
       }
-    }, 8.7);
+    }, 11.15);
     timeline.to(wipe, {
       pct: 38,
-      duration: 0.45,
+      duration: 0.4,
       ease: 'power2.out',
       onUpdate() {
         const p = wipe.pct.toFixed(2) + '%';
@@ -702,13 +900,13 @@
         document.getElementById('swipe-line').style.left = p;
         document.getElementById('swipe-handle').style.left = p;
       }
-    }, 10.0);
+    }, 12.35);
 
-    // Act 4: Export offline HTML (10.5s - 14.0s)
-    switchAct(3, 4, 10.5);
+    // Act 5: Export offline HTML (12.8s - 16.0s)
+    switchAct(4, 5, 12.8);
     timeline
-      .from('#exp-ok', { opacity: 0, y: 4, duration: 0.25 }, 10.9)
-      .from('#exp-card', { opacity: 0, y: 6, duration: 0.28, ease: 'power2.out' }, 11.1);
+      .from('#exp-ok', { opacity: 0, y: 4, duration: 0.25 }, 13.15)
+      .from('#exp-card', { opacity: 0, y: 6, duration: 0.28, ease: 'power2.out' }, 13.35);
   </script>
 </body>
 </html>

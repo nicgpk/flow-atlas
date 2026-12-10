@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createServer as createNetServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { launchBrowser } from '../lib/capture.mjs';
+import { project } from '../lib/config.mjs';
+import { exportWalkthrough } from '../lib/export.mjs';
+
+function cleanEnv(extra = {}) {
+  const env = { ...process.env, FLOW_WATCH: '0', ...extra };
+  for (const key of ['FLOW_ATLAS_CONFIG', 'PORTFOLIO_DIR', 'FLOW_RECORDINGS_DIR', 'FLOW_EVIDENCE_DIR', 'FLOW_FEEDBACK_FILE']) {
+    if (!Object.hasOwn(extra, key)) delete env[key];
+  }
+  return env;
+}
+
+async function freePort() {
+  const holder = createNetServer();
+  holder.listen(0, '127.0.0.1');
+  await once(holder, 'listening');
+  const { port } = holder.address();
+  holder.close();
+  await once(holder, 'close');
+  return port;
+}
+
+async function waitFor(check, message, timeout = 30000) {
+  const deadline = Date.now() + timeout;
+  do {
+    const value = await check();
+    if (value) return value;
+    await delay(150);
+  } while (Date.now() < deadline);
+  throw Error('Timed out ' + message);
+}
+
+test('live viewer captures hit-maps, drops pins persisted to feedback.json, and offline HTML supports interactive pinning', { timeout: 90000 }, async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'flow-atlas-pin-e2e-'));
+  const evidenceDir = join(scratch, 'evidence');
+  const feedbackFile = join(scratch, 'feedback.json');
+  const recordingsDir = join(scratch, 'recordings');
+  const port = await freePort();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  let server;
+  let browser;
+  try {
+    server = spawn(process.execPath, [join(project, 'server.mjs')], {
+      cwd: project,
+      env: cleanEnv({
+        PORT: String(port),
+        FLOW_EVIDENCE_DIR: evidenceDir,
+        FLOW_FEEDBACK_FILE: feedbackFile,
+        FLOW_RECORDINGS_DIR: recordingsDir
+      }),
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+
+    await waitFor(async () => {
+      try {
+        const res = await fetch(baseUrl + '/api/status');
+        return res.ok;
+      } catch { return false; }
+    }, 'waiting for server');
+
+    // Trigger fresh capture so frames include DOM hit-maps
+    const capRes = await fetch(baseUrl + '/api/capture?flow=review', {
+      method: 'POST',
+      headers: { 'x-flow-atlas': 'capture' }
+    });
+    assert.equal(capRes.status, 202);
+
+    const report = await waitFor(async () => {
+      const status = await fetch(baseUrl + '/api/status').then(r => r.json());
+      if (status.running) return null;
+      const rep = await fetch(baseUrl + '/api/report').then(r => r.json());
+      const frame = rep?.flows?.[0]?.scenarios?.[0]?.frames?.[0];
+      return frame?.elements?.length ? rep : null;
+    }, 'waiting for capture with DOM hit-maps');
+
+    const firstFrame = report.flows[0].scenarios[0].frames[0];
+    assert.ok(firstFrame.captureBox?.width > 0 && firstFrame.captureBox?.height > 0);
+    assert.ok(firstFrame.elements.length >= 2);
+
+    browser = await launchBrowser();
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseUrl });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on('pageerror', err => pageErrors.push(err.message));
+
+    await page.goto(baseUrl + '/', { waitUntil: 'networkidle' });
+    await page.locator('[data-zoom]').waitFor({ state: 'visible' });
+
+    // Open expanded screenshot modal
+    await page.locator('[data-zoom]').click();
+    await page.locator('#lightbox[open]').waitFor({ state: 'visible' });
+    const img = page.locator('#large-image');
+    await img.waitFor({ state: 'visible' });
+    const box = await img.boundingBox();
+    assert.ok(box && box.width > 50 && box.height > 50);
+
+    // Click inside screenshot to drop a pin
+    await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.35);
+    await page.locator('#pin-note-input').waitFor({ state: 'visible' });
+    await page.locator('#pin-note-input').fill('Tighten header spacing on this state');
+    await page.locator('#pin-save-btn').click();
+
+    // Verify pin appears in lightbox rail and persists on disk
+    await page.locator('.pin-card').first().waitFor({ state: 'visible' });
+    const savedOnDisk = JSON.parse(await readFile(feedbackFile, 'utf8'));
+    assert.equal(savedOnDisk.pins.length, 1);
+    assert.equal(savedOnDisk.pins[0].note, 'Tighten header spacing on this state');
+
+    // Close lightbox and verify badge appears on canvas card and Feedback drawer button
+    await page.locator('#close-dialog').click();
+    await page.locator('#feedback-btn .pin-count-pill').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#feedback-btn .pin-count-pill').textContent(), '1');
+    const visibleBadges = await page.locator('.node-pin-badge:not([hidden])').count();
+    assert.ok(visibleBadges >= 1);
+
+    // Open Feedback drawer and Copy for Agent
+    await page.locator('#feedback-btn').click();
+    await page.locator('#feedback-drawer:not([hidden])').waitFor({ state: 'visible' });
+    await page.locator('#feedback-copy-all').click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    assert.match(copied, /Tighten header spacing on this state/);
+    assert.match(copied, /npx flow-atlas capture review/);
+
+    // Export offline HTML with existing pin and verify interactive offline pinning with zero CSP errors
+    const outHtml = join(scratch, 'review-walkthrough.html');
+    await exportWalkthrough({
+      out: outHtml,
+      flowId: 'review',
+      evidenceDir,
+      seedDir: null,
+      feedbackFile,
+      rootDir: project
+    });
+    const offlinePage = await context.newPage();
+    const offlineErrors = [];
+    offlinePage.on('pageerror', err => offlineErrors.push(err.message));
+    offlinePage.on('console', msg => {
+      if (msg.type() === 'error') offlineErrors.push(msg.text());
+    });
+    await offlinePage.goto('file:///' + outHtml.replace(/\\/g, '/'), { waitUntil: 'load' });
+    await offlinePage.locator('#feedback-btn .pin-count-pill').waitFor({ state: 'visible' });
+    assert.equal(await offlinePage.locator('#feedback-btn .pin-count-pill').textContent(), '1');
+    // Expand screenshot in offline HTML and drop a new pin
+    await offlinePage.locator('[data-step]:not([hidden]) [data-zoom-figure]').click();
+    await offlinePage.locator('#lightbox[open]').waitFor({ state: 'visible' });
+    const offBox = await offlinePage.locator('#large-image').boundingBox();
+    assert.ok(offBox && offBox.width > 50);
+    await offlinePage.mouse.click(offBox.x + offBox.width * 0.4, offBox.y + offBox.height * 0.4);
+    await offlinePage.locator('#pin-note-input').fill('Offline reviewer pin');
+    await offlinePage.locator('#pin-save-btn').click();
+    await offlinePage.locator('.pin-note', { hasText: 'Offline reviewer pin' }).waitFor({ state: 'visible' });
+    await offlinePage.locator('#close-dialog').click();
+
+    // Reload offline HTML and verify localStorage persistence
+    await offlinePage.reload({ waitUntil: 'load' });
+    await offlinePage.locator('#feedback-btn').click();
+    await offlinePage.locator('.drawer-pin-note', { hasText: 'Offline reviewer pin' }).waitFor({ state: 'visible' });
+
+    assert.deepEqual(pageErrors, []);
+    assert.deepEqual(offlineErrors, []);
+    await context.close();
+  } finally {
+    await browser?.close();
+    if (server && server.exitCode === null) server.kill();
+    await rm(scratch, { recursive: true, force: true });
+  }
+});

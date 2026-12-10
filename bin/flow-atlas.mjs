@@ -13,7 +13,9 @@ const usage = [
   '                                                             Run headless capture and exit 1 on failure.',
   'flow-atlas baseline [--config <file>] [--clear]              Pin latest capture as baseline, or clear pinned baseline.',
   'flow-atlas export [--config <file>] [--out <file>] [--flow <id>] [--case <id>]',
-  '                                                             Export an offline HTML walkthrough.'
+  '                                                             Export an offline HTML walkthrough.',
+  'flow-atlas feedback [--config <file>] [--flow <id>] [--json] [--all] [--resolve <pinId>]',
+  '                                                             Print open design feedback pins for agents, or resolve a pin.'
 ].join('\n');
 
 let parsed;
@@ -33,6 +35,9 @@ try {
       capture: { type: 'boolean' },
       'save-baseline': { type: 'boolean' },
       clear: { type: 'boolean' },
+      json: { type: 'boolean' },
+      all: { type: 'boolean' },
+      resolve: { type: 'string' },
       help: { type: 'boolean', short: 'h' }
     },
     allowPositionals: true,
@@ -50,10 +55,11 @@ if (parsed) {
   const [command, ...rest] = positionals;
   const recordFlags = ['title', 'path', 'mobile', 'viewport', 'capture'];
   const baselineFlags = ['save-baseline', 'clear'];
+  const feedbackFlags = ['json', 'all', 'resolve'];
   if (values.help) {
     console.log(usage);
   } else if (command === 'init') {
-    const extraFlags = ['config', 'portfolio', 'out', 'flow', 'case', ...baselineFlags, ...recordFlags].some(k => values[k] !== undefined);
+    const extraFlags = ['config', 'portfolio', 'out', 'flow', 'case', ...baselineFlags, ...recordFlags, ...feedbackFlags].some(k => values[k] !== undefined);
     if (rest.length || extraFlags) {
       console.error(usage);
       process.exitCode = 1;
@@ -67,7 +73,7 @@ if (parsed) {
       }
     }
   } else if (command === 'record') {
-    const extraFlags = ['portfolio', 'out', 'case', ...baselineFlags].some(k => values[k] !== undefined);
+    const extraFlags = ['portfolio', 'out', 'case', ...baselineFlags, ...feedbackFlags].some(k => values[k] !== undefined);
     if (rest.length !== 1 || extraFlags) {
       console.error(usage);
       process.exitCode = 1;
@@ -105,7 +111,7 @@ if (parsed) {
       }
     }
   } else if (command === 'capture') {
-    if (['out', 'flow', 'case', 'clear', ...recordFlags].some(k => values[k] !== undefined)) {
+    if (['out', 'flow', 'case', 'clear', ...recordFlags, ...feedbackFlags].some(k => values[k] !== undefined)) {
       console.error(usage);
       process.exitCode = 1;
     } else {
@@ -137,7 +143,7 @@ if (parsed) {
       }
     }
   } else if (command === 'baseline') {
-    if (rest.length || ['out', 'flow', 'case', 'save-baseline', ...recordFlags].some(k => values[k] !== undefined)) {
+    if (rest.length || ['out', 'flow', 'case', 'save-baseline', ...recordFlags, ...feedbackFlags].some(k => values[k] !== undefined)) {
       console.error(usage);
       process.exitCode = 1;
     } else {
@@ -156,7 +162,7 @@ if (parsed) {
       }
     }
   } else if (command === 'export') {
-    if (rest.length || [...baselineFlags, ...recordFlags].some(k => values[k] !== undefined)) {
+    if (rest.length || [...baselineFlags, ...recordFlags, ...feedbackFlags].some(k => values[k] !== undefined)) {
       console.error(usage);
       process.exitCode = 1;
     } else {
@@ -169,7 +175,42 @@ if (parsed) {
         process.exitCode = 1;
       }
     }
-  } else if (command === undefined && ['out', 'flow', 'case', ...baselineFlags, ...recordFlags].every(k => values[k] === undefined)) {
+  } else if (command === 'feedback') {
+    if (rest.length || ['out', 'case', ...baselineFlags, ...recordFlags].some(k => values[k] !== undefined)) {
+      console.error(usage);
+      process.exitCode = 1;
+    } else {
+      try {
+        const [{ feedback: feedbackFile, target: project }, { formatFeedbackMarkdown, readFeedback, updatePin }] = await Promise.all([
+          import('../lib/config.mjs'),
+          import('../lib/feedback.mjs')
+        ]);
+        if (values.resolve) {
+          const result = await updatePin(values.resolve, { status: 'resolved' }, feedbackFile);
+          if (!result) throw Error('Unknown pin ID: ' + values.resolve);
+          console.log('Resolved ' + result.pin.id + '.');
+        } else {
+          const store = await readFeedback(feedbackFile);
+          const filtered = (store.pins || []).filter(pin =>
+            (!values.flow || pin.flowId === values.flow) &&
+            (values.all || pin.status !== 'resolved')
+          );
+          if (values.json) {
+            console.log(JSON.stringify({ version: store.version, updated: store.updated, pins: filtered }, null, 2));
+          } else if (!filtered.length) {
+            console.log(values.all ? 'No feedback pins recorded.' : 'No open feedback pins.');
+          } else {
+            const flowTitles = Object.fromEntries((project.flows || []).map(f => [f.id, f.title]));
+            const flowSources = Object.fromEntries((project.flows || []).filter(f => Array.isArray(f.source) && f.source.length).map(f => [f.id, f.source]));
+            process.stdout.write(formatFeedbackMarkdown(filtered, { includeResolved: Boolean(values.all), flowTitles, flowSources }));
+          }
+        }
+      } catch (error) {
+        console.error(error.message);
+        process.exitCode = 1;
+      }
+    }
+  } else if (command === undefined && ['out', 'flow', 'case', ...baselineFlags, ...recordFlags, ...feedbackFlags].every(k => values[k] === undefined)) {
     await import('../server.mjs');
   } else {
     console.error(usage);
