@@ -1,6 +1,6 @@
 # Flow Atlas
 
-Flow Atlas turns a journey through your web app into a map. Follow a branch and select any step to see what happened on screen.
+Flow Atlas turns every journey through your web app into an interactive visual map—from a bird's-eye multi-flow **Atlas** of your entire app down to individual branches, expectations, and pixel diffs.
 
 ## See it in nine seconds
 
@@ -43,7 +43,19 @@ Install Flow Atlas from npm (or download the [offline tarball](releases/flow-atl
 npm install -D @ngweepk/flow-atlas
 ```
 
-#### Designer quick start (no JSON needed)
+#### Auto-discover your whole app (no JSON needed)
+
+Start your app, then crawl safe same-origin routes and interactive states to build a cross-linked multi-flow Atlas in one command:
+
+```sh
+npx flow-atlas discover http://localhost:3000 --capture
+npx flow-atlas discover http://localhost:3000 --routes-dir . --capture
+npx flow-atlas export --all --out flow-atlas.html
+```
+
+Discovery never clicks destructive controls (e.g. delete/logout), optionally scans static Next.js/Pages/SvelteKit/HTML routes via `--routes-dir`, stitches flows into `flow-atlas.config.json`, and captures every screen for the **Atlas** overview.
+
+#### Designer quick start (record a specific flow)
 
 Start your app, then record a visual-first flow directly in Chromium:
 
@@ -92,7 +104,7 @@ Environment variables:
 
 ### Connect your coding agent (MCP)
 
-Add Flow Atlas to your project's `.mcp.json` (or `.cursor/mcp.json`) so any MCP-capable coding agent can read open pins with screenshots, resolve pins, import review links, and re-capture flows with zero copy-paste:
+Add Flow Atlas to your project's `.mcp.json` (or `.cursor/mcp.json`) so any MCP-capable coding agent can read open pins with screenshots, resolve pins, import review links, discover routes (`discover_app`), and re-capture flows with zero copy-paste:
 
 ```json
 {
@@ -124,6 +136,9 @@ Flow Atlas also auto-updates `.flow-atlas/FEEDBACK.md` whenever pins change, so 
       "Title": { "selector": "input[name=title]", "property": "value", "required": true },
       "Error": { "selector": "[role=alert]", "property": "visible" }
     },
+    "links": [
+      { "to": "billing", "fromStep": "approved", "toStep": "overview", "label": "Open billing" }
+    ],
     "steps": {
       "draft": { "title": "Draft", "expect": { "Status": "Draft", "Error": "false" } },
       "review": {
@@ -151,13 +166,15 @@ Flow Atlas also auto-updates `.flow-atlas/FEEDBACK.md` whenever pins change, so 
 | `actions` | Ordered array of `{ "click": "<sel>" }`, `{ "goto": "/path" }`, or `{ "<verb>": "<sel>", "value": ... }` for `fill`, `select`, `check` (boolean), or `press` (key name). |
 | `expect` | Optional for visual-first steps (omit or `{}`). Map of `observe` names to exact strings, `{ "contains": "..." }`, or `{ "match": "regex" }`. |
 | `paths` | Optional list of routes; put `main` first, then alternate branch step-ID lists. Reusing step IDs draws forks and joins (see [two-path example](examples/review/flow-atlas.config.json)). |
+| `links` | Optional cross-flow transitions `[{ to, fromStep?, toStep?, label? }]` connecting sections on the **Atlas** overview (Flow Atlas also auto-stitches flows when a step navigates to another flow's `path`). |
 
 ## Using the viewer
 
-- **Bird's-eye Atlas & visual flowboard:** Multi-flow projects open on the **Atlas** overview canvas showing all flows as health-coded clusters with cross-flow transition arrows—click any flow header or screen card to drill in, or switch between **Atlas (N)** and **Flow** in the top bar. Switch between **Screens** (screen-thumbnail cards with floating connector pills) and **Compact** density, view **All (N)** branches at once or switch individual branches from the top-left pill bar, hover any node or pill to trace its route, and drag cards to rearrange (hold `Shift` to snap to the 20px grid, click **Reset** to restore). Pan with drag, `Space+Drag`, or `Shift+Arrows`; zoom with `−` / `100%` / `+` / `Fit`, `Ctrl+Scroll`, or `+`/`-`/`0`/`1` (click **?** for the full shortcut list). Step through frames with the floating **Step Dock**, `←`/`→`, or **Play**, double-click any card (or click **Expand**) to inspect full-screen, and toggle **Light / Dark** in the top bar.
+- **Bird's-eye Atlas & visual flowboard:** Multi-flow projects open on the **Atlas** overview canvas showing all flows as health-coded clusters linked by obstacle-avoiding border-to-border cross-flow connectors and high-contrast intra-section branch wires—click any flow header, link pill, or screen card to drill in, or switch between **Atlas (N)** and **Flow** in the top bar. Switch between **Screens** (screen-thumbnail cards with floating connector pills) and **Compact** density, view **All (N)** branches at once (or filter large branch sets via the searchable path switcher), hover any node or pill to trace its route, and drag cards to rearrange (hold `Shift` to snap to the 20px grid, click **Reset** to restore). Pan with drag, `Space+Drag`, or `Shift+Arrows`; zoom proportionally up to `300%` (including `100%` actual-size and `Fit` down to `6%` on large Atlases) with `−` / `100%` / `+` / `Fit`, `Ctrl+Scroll`, or `+`/`-`/`0`/`1` (click **?** for the full shortcut list). Step through frames with the floating **Step Dock**, `←`/`→`, or **Play**, double-click any card (or click **Expand**) to inspect full-screen, and toggle **Light / Dark** in the top bar.
+- **Pin & Prompt design feedback:** Expand any step screenshot (live or offline) to hover-snap DOM elements, drop numbered pins with comments, and copy Markdown feedback (`Copy for Agent`) or compressed `#pins=` review links. Open pins badge directly on Atlas clusters and step cards, sync to `.flow-atlas/FEEDBACK.md`, and can be read/resolved via `flow-atlas feedback` or the local MCP server.
 - **Status indicators:** Semantic status pills and node markers highlight verified steps (emerald), intermediate progress (blue), alternate branches/alerts (amber), and failed checks (**Needs review**, rose). Failed steps show the mismatched expectation inline in the Step Dock automatically.
 - **Compare & baselines:** Open **Compare** in the top bar for a clear **`Baseline → Latest`** view and three-step loop: click **Save as baseline** to lock a reference snapshot, edit your app, and click **Recheck now** right inside Compare (or use **Update baseline** / **Clear baseline** anytime). Review changed values above full-width **Side-by-side** screenshots or switch to **Swipe** to drag across pixel differences.
-- **Settings & sharing:** Open **Settings** in the top bar to run **Recheck live app**, launch **Record a walkthrough** (for `publicDir` projects), open the target page, or inspect detected source branches. Choose **Share → Download HTML** to export the current visual flowboard (or comparison) with embedded thumbnails and Light/Dark support as a single offline HTML file.
+- **Settings & sharing:** Open **Settings** in the top bar to run **Recheck live app**, launch **Record a walkthrough** (for `publicDir` projects), open the target page, or inspect detected source branches. Choose **Share → Download HTML** to export the full interactive bird's-eye **Atlas** (with drill-down and offline pinning) when in **Atlas** view, or the active flow/comparison otherwise—always as a single offline HTML file with embedded thumbnails and Light/Dark support.
 
 For configuration details, auth/database guidance, and demo film scripts, see [How Flow Atlas works](docs/how-it-works.md).
 
