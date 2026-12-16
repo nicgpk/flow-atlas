@@ -2,27 +2,26 @@
 
 Flow Atlas turns every journey through your web app into an interactive visual map—from a bird's-eye multi-flow **Atlas** of your entire app down to individual branches, expectations, and pixel diffs.
 
-## See it in nine seconds
+[Open live Atlas demo](https://nicgpk.github.io/flow-atlas/) · [Download offline Atlas](public/examples/atlas-demo.html?raw=true) · [Quick start](#quick-start)
 
-[![Flow Atlas full-bleed visual flowboard showing a draft going into review, branching through Changes requested and Back in review, and rejoining at Approved with a synchronized floating Step Dock.](demo/walkthrough.jpg)](demo/walkthrough.mp4)
+```sh
+npx skills add nicgpk/flow-atlas --skill flow-atlas
+npx @ngweepk/flow-atlas discover http://localhost:3000 --capture
+```
 
-Screen-thumbnail cards map the full journey on a dot-grid canvas—a draft enters review, branches for changes, and rejoins at approval with a synchronized floating Step Dock. [Watch the clip](demo/walkthrough.mp4) · [HyperFrames source](demo/film/index.html)
+[![Flow Atlas full-screen multi-flow Atlas overview showing five cross-linked PayFlow billing flows, collapsible branches, and single-row frosted-glass HUD.](demo/atlas-overview.png)](https://nicgpk.github.io/flow-atlas/)
 
-## How you use it
-
-[![Five-step Flow Atlas workflow: record clicks in Chromium, inspect the visual flowboard and save a baseline, hover-snap elements to pin feedback for any coding agent, compare captures side by side or with swipe, and export one interactive offline HTML walkthrough.](demo/usage.jpg)](demo/usage.mp4)
-
-Record clicks in Chromium with no JSON, map branches and save a baseline, hover-snap UI elements to drop pins and copy feedback straight to any coding agent, compare side by side or with swipe after recapturing, and export one interactive offline HTML walkthrough. [Watch the workflow clip](demo/usage.mp4) · [HyperFrames source](demo/usage-film/index.html)
+| Multi-branch flow & Step Inspector | Expanded 5-flow Atlas (Dark Mode) |
+| --- | --- |
+| [![Multi-branch Checkout flow map with distributed port routing and slide-over Step Inspector.](demo/flow-inspector.png)](https://nicgpk.github.io/flow-atlas/#flow-1-step-0-0) | [![Expanded 5-flow PayFlow Billing Suite Atlas in Dark Mode with live cross-flow links.](demo/atlas-dark.png)](https://nicgpk.github.io/flow-atlas/) |
 
 ## Try the map
 
-Explore the **full-screen multi-flow Atlas demo** (*PayFlow Billing Suite*: 5 payment flows, collapsible branches, distributed port routing, slide-over Step Inspector, and offline pinning): [Open live Atlas demo](https://nicgpk.github.io/flow-atlas/) · [Direct link](https://nicgpk.github.io/flow-atlas/atlas-demo.html) · [Download offline Atlas](public/examples/atlas-demo.html?raw=true)
-
-Explore the **single-flow review walkthrough**—choose **Play** or select any step to inspect its screenshot (same self-contained offline HTML format as **Share → Download HTML**): [Open walkthrough](https://nicgpk.github.io/flow-atlas/review-walkthrough.html) · [Download offline HTML](public/examples/review-walkthrough.html?raw=true)
-
-To explore the live local viewer, run `npm start` from this checkout with Node.js 22 or newer. [Open the local demo](http://127.0.0.1:4328/)
-
-Try the same map on a real drawing or note-editing flow. Follow a branch, zoom in, or inspect the screenshot from an incorrect save. [Open production examples](https://nicgpk.github.io/flow-atlas/graph-preview.html) · [Download offline HTML](public/examples/graph-preview.html?raw=true) · [Browser app tests](evaluation/production-repos/) · [Signed-in app tests](evaluation/fullstack/)
+- **Multi-flow Atlas demo (5 PayFlow flows, collapsible branches, Step Inspector, offline pinning):** [Open live Atlas demo](https://nicgpk.github.io/flow-atlas/) · [Direct link](https://nicgpk.github.io/flow-atlas/atlas-demo.html) · [Download offline Atlas](public/examples/atlas-demo.html?raw=true)
+- **Single-flow review walkthrough:** [Open walkthrough](https://nicgpk.github.io/flow-atlas/review-walkthrough.html) · [Download offline HTML](public/examples/review-walkthrough.html?raw=true)
+- **Production & signed-in app examples:** [Open production examples](https://nicgpk.github.io/flow-atlas/graph-preview.html) · [Download offline HTML](public/examples/graph-preview.html?raw=true) · [Browser app tests](evaluation/production-repos/) · [Signed-in app tests](evaluation/fullstack/)
+- **Local live viewer:** Run `npm start` from this checkout with Node.js 22+ and open [`http://127.0.0.1:4328/`](http://127.0.0.1:4328/).
+- **Demo clips:** [Watch the 9s walkthrough clip](demo/walkthrough.mp4) ([HyperFrames source](demo/film/index.html)) · [Watch the 5-step workflow clip](demo/usage.mp4) ([HyperFrames source](demo/usage-film/index.html))
 
 ## Quick start
 
