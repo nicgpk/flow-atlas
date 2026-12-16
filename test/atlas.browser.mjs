@@ -1,0 +1,296 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { execFile, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { createServer as createNetServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { promisify } from 'node:util';
+import { pathToFileURL } from 'node:url';
+import { launchBrowser } from '../lib/capture.mjs';
+import { project } from '../lib/config.mjs';
+
+const exec = promisify(execFile);
+
+function cleanEnv(extra = {}) {
+  const env = { ...process.env, FLOW_WATCH: '0', ...extra };
+  for (const key of ['FLOW_ATLAS_CONFIG', 'PORTFOLIO_DIR', 'FLOW_RECORDINGS_DIR', 'FLOW_EVIDENCE_DIR', 'FLOW_FEEDBACK_FILE']) {
+    if (!Object.hasOwn(extra, key)) delete env[key];
+  }
+  return env;
+}
+
+async function freePort() {
+  const holder = createNetServer();
+  holder.listen(0, '127.0.0.1');
+  await once(holder, 'listening');
+  const { port } = holder.address();
+  holder.close();
+  await once(holder, 'close');
+  return port;
+}
+
+async function waitFor(check, message, timeout = 30000) {
+  const deadline = Date.now() + timeout;
+  do {
+    const value = await check();
+    if (value) return value;
+    await delay(150);
+  } while (Date.now() < deadline);
+  throw Error('Timed out ' + message);
+}
+
+test('bird-eye Atlas overview connects multiple flows, drills into all-branch flows, and exports offline Atlas HTML', { timeout: 90000 }, async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'flow-atlas-birdseye-'));
+  let app, viewer, browser;
+  try {
+    const pages = {
+      '/signup': `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sign up</title></head><body>
+        <main id="app"><h1>Create account</h1><output id="status">Ready</output>
+        <a id="go-dash" href="/dashboard">Continue to dashboard</a></main></body></html>`,
+      '/dashboard': `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Dashboard</title></head><body>
+        <main id="app"><h1>Dashboard</h1><output id="status">Overview</output>
+        <button id="filter" type="button" onclick="document.querySelector('#status').textContent='Filtered'">Filter</button>
+        <button id="export" type="button" onclick="document.querySelector('#status').textContent='Exported'">Export</button>
+        <button id="archive" type="button" onclick="document.querySelector('#status').textContent='Archived'">Archive</button>
+        </main></body></html>`,
+      '/settings': `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Settings</title></head><body>
+        <main id="app"><h1>Settings</h1><output id="status">Defaults</output>
+        <button id="save" type="button" onclick="document.querySelector('#status').textContent='Saved'">Save</button>
+        </main></body></html>`
+    };
+
+    app = createServer((req, res) => {
+      const html = pages[req.url];
+      if (!html) { res.writeHead(404).end(); return; }
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(html);
+    });
+    app.listen(0, '127.0.0.1');
+    await once(app, 'listening');
+    const baseURL = 'http://127.0.0.1:' + app.address().port + '/';
+
+    const configPath = join(scratch, 'flow-atlas.config.json');
+    await writeFile(configPath, JSON.stringify({
+      name: 'Acme Suite',
+      baseURL,
+      checkpointTimeout: 300,
+      flows: [
+        {
+          id: 'signup',
+          title: 'Sign up',
+          path: '/signup',
+          root: '#app',
+          observe: { Status: '#status' },
+          steps: {
+            form: { title: 'Sign up form', expect: { Status: 'Ready' } },
+            entered: { title: 'Enter dashboard', actions: [{ click: '#go-dash' }], expect: { Status: 'Overview' } }
+          }
+        },
+        {
+          id: 'dashboard',
+          title: 'Dashboard',
+          path: '/dashboard',
+          root: '#app',
+          observe: { Status: '#status' },
+          links: [{ to: 'settings', fromStep: 'overview', toStep: 'prefs', label: 'Configure' }],
+          steps: {
+            overview: { title: 'Overview', expect: { Status: 'Overview' } },
+            filtered: { title: 'Filtered', actions: [{ click: '#filter' }], expect: { Status: 'Filtered' } },
+            exported: { title: 'Exported', actions: [{ click: '#export' }], expect: { Status: 'Exported' } },
+            archived: { title: 'Archived', actions: [{ click: '#archive' }], expect: { Status: 'Archived' } }
+          },
+          paths: [
+            { id: 'main', title: 'Overview', steps: ['overview', 'filtered'] },
+            { id: 'export', title: 'Export report', steps: ['overview', 'exported'] },
+            { id: 'archive', title: 'Archive view', steps: ['overview', 'archived'] }
+          ]
+        },
+        {
+          id: 'settings',
+          title: 'Settings',
+          path: '/settings',
+          root: '#app',
+          observe: { Status: '#status' },
+          steps: {
+            prefs: { title: 'Preferences', expect: { Status: 'Defaults' } },
+            saved: { title: 'Saved', actions: [{ click: '#save' }], expect: { Status: 'Saved' } }
+          }
+        }
+      ]
+    }));
+
+    await exec(process.execPath, [join(project, 'capture.mjs'), '--config', configPath], {
+      env: cleanEnv(),
+      windowsHide: true
+    });
+
+    const port = await freePort();
+    const viewerUrl = 'http://127.0.0.1:' + port;
+    viewer = spawn(process.execPath, [join(project, 'server.mjs')], {
+      cwd: scratch,
+      env: cleanEnv({ PORT: String(port) }),
+      windowsHide: true,
+      stdio: 'ignore'
+    });
+
+    await waitFor(async () => {
+      const rep = await fetch(viewerUrl + '/api/report').then(r => r.json()).catch(() => null);
+      return rep?.flows?.length === 3 ? rep : null;
+    }, 'serving 3-flow report');
+
+    browser = await launchBrowser();
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    await page.goto(viewerUrl);
+    await page.locator('.map-atlas').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('.atlas-cluster').count(), 3);
+    assert.ok(await page.locator('.wires-wide .edge-cross').count() >= 2, 'expected cross-flow stitch edges');
+    assert.equal(await page.locator('#view-switch [data-view="atlas"]').getAttribute('aria-pressed'), 'true');
+    const liveLayerAudit = await page.evaluate(() => {
+      const clustersZ = Number(getComputedStyle(document.querySelector('.atlas-clusters')).zIndex) || 0;
+      const wiresZ = Number(getComputedStyle(document.querySelector('.wires-wide')).zIndex) || 0;
+      const verts = [...document.querySelectorAll('.map-atlas .vertex')].map(el => el.getBoundingClientRect());
+      const pills = [...document.querySelectorAll('.map-atlas .edge-pill-cross')].map(el => el.getBoundingClientRect());
+      const pillOverlaps = pills.some(p => verts.some(v =>
+        Math.min(p.right, v.right) - Math.max(p.left, v.left) > 1 &&
+        Math.min(p.bottom, v.bottom) - Math.max(p.top, v.top) > 1
+      ));
+      const intraOther = [...document.querySelectorAll('.map-atlas .wires-wide .edge-other')].map(el => {
+        const s = getComputedStyle(el);
+        return { stroke: s.stroke, width: parseFloat(s.strokeWidth), opacity: parseFloat(s.opacity) };
+      });
+      return { clustersZ, wiresZ, pillOverlaps, intraOther };
+    });
+    assert.ok(liveLayerAudit.wiresZ > liveLayerAudit.clustersZ, 'wires must layer above cluster panels');
+    assert.equal(liveLayerAudit.pillOverlaps, false, 'cross-link pills must not overlap step cards');
+    assert.ok(liveLayerAudit.intraOther.length > 0, 'expected intra-cluster branch edges');
+    for (const e of liveLayerAudit.intraOther) {
+      assert.ok(e.width >= 2.2, 'intra-cluster branch edge width must be >= 2.2px, got ' + e.width);
+      assert.ok(e.opacity >= 0.9, 'intra-cluster branch edge opacity must be >= 0.9, got ' + e.opacity);
+      assert.notEqual(e.stroke, 'rgb(212, 212, 210)', 'intra-cluster branch edge must be darker than --line-strong');
+    }
+
+    // Drill into Dashboard flow by clicking its cluster header; all 3 branches should display by default
+    await page.locator('.atlas-cluster-head[data-atlas-flow="dashboard"]').click();
+    await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor();
+    await page.locator('.map-multi').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('[data-map-branches="toggle"]').getAttribute('aria-pressed'), 'true');
+
+    // Return to bird's-eye Atlas via view-switch
+    await page.locator('#view-switch [data-view="atlas"]').click();
+    await page.locator('.map-atlas').waitFor({ state: 'visible' });
+
+    // Jump straight to Settings -> Saved by clicking a step card on the Atlas
+    await page.locator('.map-atlas .node[data-flow="settings"][data-frame="saved"]').click();
+    await page.locator('#state-evidence h2', { hasText: 'Saved' }).waitFor();
+    assert.equal(await page.locator('#flow-title').textContent(), 'Settings');
+
+    // Responsive check in Atlas view across desktop and mobile widths
+    await page.locator('#view-switch [data-view="atlas"]').click();
+    await page.locator('.map-atlas').waitFor({ state: 'visible' });
+    for (const width of [1440, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 820 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'overflow at ' + width);
+    }
+
+    // Download offline Atlas HTML from Share dialog and verify it works offline with zero errors
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.getByRole('button', { name: 'Share walkthrough', exact: true }).click();
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download HTML' }).click();
+    const outHtml = join(scratch, 'atlas-overview.html');
+    await (await download).saveAs(outHtml);
+    await page.getByRole('button', { name: 'Close sharing' }).click();
+
+    const offlineContext = await browser.newContext({ offline: true, viewport: { width: 1280, height: 860 } });
+    const offlinePage = await offlineContext.newPage();
+    const offlineErrors = [];
+    const externalRequests = [];
+    offlinePage.on('pageerror', err => offlineErrors.push(err.message));
+    offlinePage.on('console', msg => { if (msg.type() === 'error') offlineErrors.push(msg.text()); });
+    offlinePage.on('request', req => { if (/^https?:/.test(req.url())) externalRequests.push(req.url()); });
+
+    await offlinePage.goto(pathToFileURL(outHtml).href, { waitUntil: 'load' });
+    await offlinePage.locator('[data-atlas-overview] .map-atlas').waitFor({ state: 'visible' });
+    assert.equal(await offlinePage.locator('[data-atlas-overview] .atlas-cluster').count(), 3);
+    assert.ok(await offlinePage.locator('[data-atlas-overview] .wires-wide .edge-cross').count() >= 2);
+    const offlineLayerAudit = await offlinePage.evaluate(() => {
+      const root = document.querySelector('[data-atlas-overview]');
+      const clustersZ = Number(getComputedStyle(root.querySelector('.atlas-clusters')).zIndex) || 0;
+      const wiresZ = Number(getComputedStyle(root.querySelector('.wires-wide')).zIndex) || 0;
+      const verts = [...root.querySelectorAll('.vertex')].map(el => el.getBoundingClientRect());
+      const pills = [...root.querySelectorAll('.edge-pill-cross')].map(el => el.getBoundingClientRect());
+      const pillOverlaps = pills.some(p => verts.some(v =>
+        Math.min(p.right, v.right) - Math.max(p.left, v.left) > 1 &&
+        Math.min(p.bottom, v.bottom) - Math.max(p.top, v.top) > 1
+      ));
+      const intraOther = [...root.querySelectorAll('.wires-wide .edge-other')].map(el => {
+        const s = getComputedStyle(el);
+        return { stroke: s.stroke, width: parseFloat(s.strokeWidth), opacity: parseFloat(s.opacity) };
+      });
+      return { clustersZ, wiresZ, pillOverlaps, intraOther };
+    });
+    assert.ok(offlineLayerAudit.wiresZ > offlineLayerAudit.clustersZ, 'offline wires must layer above cluster panels');
+    assert.equal(offlineLayerAudit.pillOverlaps, false, 'offline cross-link pills must not overlap step cards');
+    assert.ok(offlineLayerAudit.intraOther.length > 0, 'expected offline intra-cluster branch edges');
+    for (const e of offlineLayerAudit.intraOther) {
+      assert.ok(e.width >= 2.2, 'offline intra-cluster branch edge width must be >= 2.2px, got ' + e.width);
+      assert.ok(e.opacity >= 0.9, 'offline intra-cluster branch edge opacity must be >= 0.9, got ' + e.opacity);
+      assert.notEqual(e.stroke, 'rgb(212, 212, 210)', 'offline intra-cluster branch edge must be darker than --line-strong');
+    }
+
+    // Verify zoom reaches 100% and zooms past 200% up to 300% without capping below 100%
+    await offlinePage.locator('[data-atlas-overview] [data-map-zoom="actual"]').click();
+    const actualScale = await offlinePage.locator('[data-atlas-overview] .graph-stage').evaluate(el => Number(el.style.getPropertyValue('--map-scale')));
+    assert.ok(actualScale >= 0.99 && actualScale <= 1.01, 'expected 100% actual scale, got ' + actualScale);
+    assert.equal(await offlinePage.locator('[data-atlas-overview] [data-zoom-pct]').textContent(), '100%');
+    const zoomInBtn = offlinePage.locator('[data-atlas-overview] [data-map-zoom="in"]');
+    for (let i = 0; i < 8; i++) {
+      if (await zoomInBtn.isDisabled()) break;
+      await zoomInBtn.click();
+    }
+    const maxZoomedScale = await offlinePage.locator('[data-atlas-overview] .graph-stage').evaluate(el => Number(el.style.getPropertyValue('--map-scale')));
+    assert.ok(maxZoomedScale >= 2.0 && maxZoomedScale <= 3.01, 'expected zoom between 200% and 300%, got ' + maxZoomedScale);
+    assert.equal(await zoomInBtn.isDisabled(), true, 'expected Zoom in button disabled at 300% cap');
+    await offlinePage.locator('[data-atlas-overview] [data-map-zoom="fit"]').click();
+
+    // Verify offline Atlas fits without horizontal overflow on mobile (390px and 320px)
+    for (const [w, h] of [[390, 844], [320, 640]]) {
+      await offlinePage.setViewportSize({ width: w, height: h });
+      await delay(80);
+      assert.ok(await offlinePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'offline overflow at ' + w);
+    }
+    await offlinePage.setViewportSize({ width: 1280, height: 860 });
+
+    // Click a step inside the offline Atlas -> drills into that flow panel
+    await offlinePage.locator('[data-atlas-overview] .node[data-flow="settings"][data-frame="saved"]').click();
+    await offlinePage.locator('[data-step]:visible h2', { hasText: 'Saved' }).waitFor({ state: 'visible' });
+    await offlinePage.locator('#atlas-back').waitFor({ state: 'visible' });
+
+    // Return to offline Atlas overview
+    await offlinePage.locator('#atlas-back').click();
+    await offlinePage.locator('[data-atlas-overview] .map-atlas').waitFor({ state: 'visible' });
+
+    await offlineContext.close();
+    assert.deepEqual(errors, []);
+    assert.deepEqual(offlineErrors, []);
+    assert.deepEqual(externalRequests, []);
+  } finally {
+    await browser?.close();
+    if (viewer && viewer.exitCode === null) {
+      const closed = once(viewer, 'exit');
+      viewer.kill();
+      await closed;
+    }
+    if (app) await new Promise(done => app.close(done));
+    const path = await realpath(scratch);
+    if (dirname(path) === await realpath(tmpdir()) && basename(path).startsWith('flow-atlas-birdseye-')) {
+      await rm(path, { recursive: true, force: true });
+    }
+  }
+});

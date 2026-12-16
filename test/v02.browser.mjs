@@ -304,60 +304,62 @@ test('pinned baseline workflow works end-to-end through server.mjs and Compare c
 
     await page.goto(viewerUrl);
     await page.getByRole('heading', { name: 'Release approval' }).waitFor();
+    assert.equal(await page.locator('#compare').count(), 0);
 
-    // Open Compare and save current capture as baseline
-    await page.locator('#compare').click();
-    await page.locator('.baseline-bar').getByText(/No baseline saved yet/).waitFor();
-    await page.getByRole('button', { name: 'Save as baseline' }).click();
-
-    await page.locator('.baseline-bar').getByText('Baseline', { exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Update baseline' }).waitFor();
-    await page.getByRole('button', { name: 'Clear baseline' }).waitFor();
+    // Pin current capture as baseline via server API
+    const pinRes = await fetch(viewerUrl + '/api/baseline', {
+      method: 'POST',
+      headers: { 'x-flow-atlas': 'capture' }
+    });
+    assert.equal(pinRes.status, 200);
     assert.equal(existsSync(baselineFile), true);
     const firstPinned = JSON.parse(await readFile(baselineFile, 'utf8'));
     assert.equal(firstPinned.baseline, firstPinned.captured);
 
-    // Mutate served page and recheck directly from Compare header
+    // Mutate served page and recheck via Settings -> Recheck live app
     nextStatus = 'Needs sign-off';
-    await page.getByRole('button', { name: 'Recheck now' }).click();
-    await page.locator('section.changes[aria-label="Changes since the pinned baseline"]').waitFor({ timeout: 20000 });
-    await page.locator('.change-grid .comparison-side').filter({ hasText: 'Before' })
-      .getByText('Approved', { exact: true }).first().waitFor();
-    await page.locator('.change-grid .comparison-side').filter({ hasText: 'Now' })
-      .getByText('Needs sign-off', { exact: true }).first().waitFor();
-    // Side-by-side is default and Swipe toggle switches cleanly
-    await page.getByRole('button', { name: 'Side-by-side' }).waitFor();
-    assert.equal(await page.getByRole('button', { name: 'Side-by-side' }).getAttribute('aria-pressed'), 'true');
-    await page.getByRole('button', { name: 'Swipe' }).click();
-    assert.equal(await page.locator('[data-diff-pane="slider"]').first().isVisible(), true);
-    await page.getByRole('button', { name: 'Side-by-side' }).click();
-    await page.waitForFunction(() => !document.querySelector('#capture')?.disabled, { timeout: 20000 });
+    const beforeFirstRecheck = (await latestReport()).id;
+    await page.locator('#tools > summary').click();
+    await page.locator('#capture').click();
+    const afterFirstRecheck = await waitFor(async () => {
+      const [rep, st] = await Promise.all([latestReport(), latestStatus()]);
+      return rep && rep.id !== beforeFirstRecheck && st && !st.running ? rep : null;
+    }, 'finishing first recheck');
+    const firstChange = afterFirstRecheck.changes.find(c => c.flow === 'approval' && c.fields?.some(f => f.from === 'Approved' && f.to === 'Needs sign-off'));
+    assert.ok(firstChange, 'expected behavior change against pinned baseline');
 
     // Recheck again with same mutated page: diff remains anchored to pinned baseline
-    const beforeSecondRecheck = (await latestReport()).id;
-    await page.getByRole('button', { name: 'Recheck now' }).click();
-    await waitFor(async () => {
+    const beforeSecondRecheck = afterFirstRecheck.id;
+    const recRes = await fetch(viewerUrl + '/api/capture?flow=approval', {
+      method: 'POST',
+      headers: { 'x-flow-atlas': 'capture' }
+    });
+    assert.equal(recRes.status, 202);
+    const afterSecondRecheck = await waitFor(async () => {
       const [rep, st] = await Promise.all([latestReport(), latestStatus()]);
       return rep && rep.id !== beforeSecondRecheck && st && !st.running ? rep : null;
     }, 'finishing second recheck');
-    await page.waitForFunction(() => !document.querySelector('#capture')?.disabled, { timeout: 20000 });
-    await page.locator('section.changes[aria-label="Changes since the pinned baseline"]').waitFor();
-    await page.locator('.change-grid .comparison-side').filter({ hasText: 'Before' })
-      .getByText('Approved', { exact: true }).first().waitFor();
-    await page.locator('.change-grid .comparison-side').filter({ hasText: 'Now' })
-      .getByText('Needs sign-off', { exact: true }).first().waitFor();
+    const secondChange = afterSecondRecheck.changes.find(c => c.flow === 'approval' && c.fields?.some(f => f.from === 'Approved' && f.to === 'Needs sign-off'));
+    assert.ok(secondChange, 'expected diff to remain anchored to pinned baseline');
 
     // Update baseline to the current capture -> changes clear
-    await page.getByRole('button', { name: 'Update baseline' }).click();
-    await page.locator('.notice h3').filter({ hasText: 'No changes detected' }).waitFor();
+    const updateRes = await fetch(viewerUrl + '/api/baseline', {
+      method: 'POST',
+      headers: { 'x-flow-atlas': 'capture' }
+    });
+    assert.equal(updateRes.status, 200);
+    const updatedReport = await latestReport();
+    assert.equal(updatedReport.changes.length, 0);
     const updatedBaseline = JSON.parse(await readFile(baselineFile, 'utf8'));
     assert.notEqual(updatedBaseline.captured, firstPinned.captured);
     assert.equal(updatedBaseline.flows[0].scenarios[0].frames[1].facts.Status, 'Needs sign-off');
 
-    // Clear baseline -> baseline.json removed and bar reverts to previous-run/latest mode
-    await page.getByRole('button', { name: 'Clear baseline' }).click();
-    await page.locator('.baseline-bar').getByText(/No baseline saved yet/).waitFor();
-    await page.getByRole('button', { name: 'Save as baseline' }).waitFor();
+    // Clear baseline -> baseline.json removed and report.baseline reverts to null
+    const clearRes = await fetch(viewerUrl + '/api/baseline', {
+      method: 'DELETE',
+      headers: { 'x-flow-atlas': 'capture' }
+    });
+    assert.equal(clearRes.status, 200);
     assert.equal(existsSync(baselineFile), false);
     assert.equal((await latestReport()).baseline, null);
     assert.deepEqual(errors, []);

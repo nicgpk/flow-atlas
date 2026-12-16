@@ -74,12 +74,14 @@ Open the printed URL (`http://127.0.0.1:4328/` by default) to explore your map.
 | Command | Description |
 | --- | --- |
 | `flow-atlas init` | Create a two-step starter `flow-atlas.config.json` in the current folder. |
+| `flow-atlas discover <url> [--config <file>] [--routes-dir <dir>] [--name <title>] [--max-pages <n>] [--max-depth <n>] [--mobile] [--viewport <WxH>] [--no-interactions] [--force] [--capture]` | Explore a running app (plus optional static routes) to generate a multi-flow, cross-linked `flow-atlas.config.json` in one pass. |
 | `flow-atlas record <url> [--config <file>] [--flow <id>] [--title <name>] [--path <id>] [--mobile] [--viewport <WxH>] [--capture]` | Open `<url>` in Chromium with a floating recorder HUD to save a visual-first flow or branch (`--mobile` sets `390×844`). |
 | `flow-atlas [--config <file>]` | Start the local viewer and capture configured flows (`--portfolio` loads the saved portfolio flows in this repo). |
 | `flow-atlas capture [--config <file>] [--save-baseline] [flowId...]` | Run headless capture for all or listed flows (exits `1` if any scenario is not verified). Pass `--save-baseline` to pin the captured flow(s) in `.flow-atlas/evidence/baseline.json`. |
 | `flow-atlas baseline [--config <file>] [--clear]` | Pin the latest capture as the comparison baseline (`.flow-atlas/evidence/baseline.json`), or remove it with `--clear` to compare with the previous run. |
-| `flow-atlas export [--config <file>] [--out <file>] [--flow <id>] [--case <id>]` | Write a self-contained offline HTML walkthrough from `.flow-atlas/evidence/report.json` (defaults to `<flowId>-walkthrough.html`). |
-| `flow-atlas feedback [--config <file>] [--flow <id>] [--json] [--all] [--resolve <pinId>]` | Print open design feedback pins (Markdown or JSON) for any coding agent, or mark a pin resolved. |
+| `flow-atlas export [--config <file>] [--out <file>] [--flow <id>] [--case <id>] [--all]` | Write a self-contained offline HTML walkthrough from `.flow-atlas/evidence/report.json` (or a multi-flow bird's-eye Atlas with `--all`). |
+| `flow-atlas feedback [--config <file>] [--flow <id>] [--json] [--all] [--resolve <pinId>] [--resolution <note>] [--import <url\|token\|file>]` | Print open design feedback pins (Markdown or JSON), import a review link/token/JSON, or mark a pin resolved. |
+| `flow-atlas mcp [--config <file>] [--print-config]` | Start the local stdio MCP server (`list_feedback`, `resolve_pin`, `import_feedback`, `get_flow_summary`, `capture_flows`, `discover_app`), or print a `.mcp.json` snippet. |
 | `flow-atlas --help` (`-h`) | Print CLI usage and flags. |
 
 Environment variables:
@@ -87,6 +89,23 @@ Environment variables:
 - `FLOW_ATLAS_CONFIG` — config file path when `--config` is omitted (defaults to `./flow-atlas.config.json`).
 - `FLOW_WATCH=0` — disable automatic recapture when watched source files change.
 - `PORT` — local viewer port (default `4328`, bound to `127.0.0.1`).
+
+### Connect your coding agent (MCP)
+
+Add Flow Atlas to your project's `.mcp.json` (or `.cursor/mcp.json`) so any MCP-capable coding agent can read open pins with screenshots, resolve pins, import review links, and re-capture flows with zero copy-paste:
+
+```json
+{
+  "mcpServers": {
+    "flow-atlas": {
+      "command": "npx",
+      "args": ["flow-atlas", "mcp"]
+    }
+  }
+}
+```
+
+Flow Atlas also auto-updates `.flow-atlas/FEEDBACK.md` whenever pins change, so you can reference `@.flow-atlas/FEEDBACK.md` directly in any editor or chat.
 
 ## `flow-atlas.config.json` cheat sheet
 
@@ -135,7 +154,7 @@ Environment variables:
 
 ## Using the viewer
 
-- **Visual flowboard & canvas controls:** Switch between **Screens** (screen-thumbnail cards with floating connector pills) and **Compact** density, view **All (N)** branches at once or switch individual branches from the top-left pill bar, hover any node or pill to trace its route, and drag cards to rearrange (hold `Shift` to snap to the 20px grid, click **Reset** to restore). Pan with drag, `Space+Drag`, or `Shift+Arrows`; zoom with `−` / `100%` / `+` / `Fit`, `Ctrl+Scroll`, or `+`/`-`/`0`/`1` (click **?** for the full shortcut list). Step through frames with the floating **Step Dock**, `←`/`→`, or **Play**, double-click any card (or click **Expand**) to inspect full-screen, and toggle **Light / Dark** in the top bar.
+- **Bird's-eye Atlas & visual flowboard:** Multi-flow projects open on the **Atlas** overview canvas showing all flows as health-coded clusters with cross-flow transition arrows—click any flow header or screen card to drill in, or switch between **Atlas (N)** and **Flow** in the top bar. Switch between **Screens** (screen-thumbnail cards with floating connector pills) and **Compact** density, view **All (N)** branches at once or switch individual branches from the top-left pill bar, hover any node or pill to trace its route, and drag cards to rearrange (hold `Shift` to snap to the 20px grid, click **Reset** to restore). Pan with drag, `Space+Drag`, or `Shift+Arrows`; zoom with `−` / `100%` / `+` / `Fit`, `Ctrl+Scroll`, or `+`/`-`/`0`/`1` (click **?** for the full shortcut list). Step through frames with the floating **Step Dock**, `←`/`→`, or **Play**, double-click any card (or click **Expand**) to inspect full-screen, and toggle **Light / Dark** in the top bar.
 - **Status indicators:** Semantic status pills and node markers highlight verified steps (emerald), intermediate progress (blue), alternate branches/alerts (amber), and failed checks (**Needs review**, rose). Failed steps show the mismatched expectation inline in the Step Dock automatically.
 - **Compare & baselines:** Open **Compare** in the top bar for a clear **`Baseline → Latest`** view and three-step loop: click **Save as baseline** to lock a reference snapshot, edit your app, and click **Recheck now** right inside Compare (or use **Update baseline** / **Clear baseline** anytime). Review changed values above full-width **Side-by-side** screenshots or switch to **Swipe** to drag across pixel differences.
 - **Settings & sharing:** Open **Settings** in the top bar to run **Recheck live app**, launch **Record a walkthrough** (for `publicDir` projects), open the target page, or inspect detected source branches. Choose **Share → Download HTML** to export the current visual flowboard (or comparison) with embedded thumbnails and Light/Dark support as a single offline HTML file.

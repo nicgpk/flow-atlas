@@ -1,9 +1,9 @@
 import { openRecorder } from './recorder.js';
 const $ = selector => document.querySelector(selector);
-import { escape, safeImage, mapView, focusFrame, primaryPath, mainOrigin, keyChange, changeStrip, checkLabel, checkContainsHint, normalizeText, summarizeValue } from './walkthrough.js';
+import { escape, safeImage, mapView, atlasView, focusFrame, primaryPath, mainOrigin, keyChange, changeStrip, checkLabel, checkContainsHint, normalizeText, summarizeValue } from './walkthrough.js';
 import { openShare } from './snapshot.js';
 import { mountFlowMap } from './graph-controls.js';
-import { buildReproSteps, countNodeOpenPins, formatElementBrief, formatFeedbackMarkdown, mountPinLightbox, pinCountMap } from './feedback.js';
+import { buildReproSteps, countNodeOpenPins, decodePinsToken, formatElementBrief, formatFeedbackMarkdown, mountPinLightbox, pinCountMap } from './feedback.js';
 
 const formatTime = value => value ? new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 const saved = JSON.parse(document.querySelector('#saved-captures')?.textContent || 'null');
@@ -18,14 +18,17 @@ const PIN_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" str
 const MOON_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
 const SUN_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
 
-let report, example, controlsFlow, loaded = false, startingCapture = false, updatingBaseline = false;
+let report, controlsFlow, loaded = false, startingCapture = false;
 let status = {}, playing = false, timer, toastTimer;
 let feedbackStore = { version: 1, updated: null, pins: [] };
 let feedbackFilter = 'open';
 let feedbackRevision = '';
-let mappedFlow, mappedPath, mappedDensity, mappedAllBranches, graph;
+let mappedFlow, mappedPath, mappedDensity, mappedAllBranches, mappedView, graph;
 let mapDensity = 'screens';
-let showAllBranches = false;
+let showAllBranches = null;
+const effectiveAllBranches = flow => showAllBranches !== null
+  ? showAllBranches
+  : ((flow?.scenarios?.length || 0) > 2 && (flow?.scenarios?.length || 0) <= 12);
 
 function applyTheme(theme) {
   const dark = theme === 'dark';
@@ -54,17 +57,21 @@ $('#theme-toggle')?.addEventListener('click', () => {
 function selected() {
   const q = new URLSearchParams(saved ? location.hash.slice(1) : location.search);
   const landing = !['flow', 'case', 'step', 'view'].some(key => q.has(key));
+  const hasMultiFlows = (report?.flows?.length || 0) > 1;
+  const view = hasMultiFlows && (q.get('view') === 'atlas' || (landing && !status.featured)) ? 'atlas' : 'map';
   const flow = report?.flows.find(f => f.id === (landing ? status.featured?.flow : q.get('flow'))) || report?.flows[0];
   const scenario = flow?.scenarios.find(s => s.id === (landing ? status.featured?.path : q.get('case'))) || (flow && primaryPath(flow));
   const frame = scenario?.frames.find(f => f.id === q.get('step')) || (landing && scenario ? focusFrame(scenario) : scenario?.frames[0]);
-  const view = q.get('view');
-  return { flow, scenario, frame, view: view === 'example' && example?.flow === flow?.id ? 'example' : view === 'changes' ? 'changes' : 'map' };
+  return { flow, scenario, frame, view };
 }
 function route(flow, scenario, step, view = 'map') {
-  const query = new URLSearchParams({ flow });
-  if (scenario) query.set('case', scenario);
-  if (step) query.set('step', step);
-  if (view !== 'map') query.set('view', view);
+  const query = view === 'atlas' ? new URLSearchParams({ view: 'atlas' }) : new URLSearchParams({ flow });
+  if (view === 'atlas') {
+    if (flow) query.set('flow', flow);
+  } else {
+    if (scenario) query.set('case', scenario);
+    if (step) query.set('step', step);
+  }
   return (saved ? '#' : '?') + query;
 }
 function navigate(href, replace = false) {
@@ -110,9 +117,23 @@ function ensurePickerStatus() {
   row.append(selectWrap, badge);
   return badge;
 }
-function updatePickerStatus(flow, scenario) {
+function updatePickerStatus(flow, scenario, view = 'map') {
   const badge = ensurePickerStatus();
   if (!badge) return;
+  if (view === 'atlas' && report?.flows?.length) {
+    const flows = report.flows;
+    const mismatchFlows = flows.filter(f => f.scenarios?.some(s => s.status === 'mismatch')).length;
+    const allVerified = flows.every(f => f.scenarios?.every(s => s.status === 'verified'));
+    const active = mismatchFlows > 0 ? 'mismatch' : allVerified ? 'verified' : 'unverified';
+    badge.dataset.status = active;
+    if (mismatchFlows > 0) badge.dataset.alerts = 'true';
+    else delete badge.dataset.alerts;
+    badge.textContent = mismatchFlows > 0
+      ? `${mismatchFlows} ${mismatchFlows === 1 ? 'flow needs' : 'flows need'} review`
+      : allVerified ? 'All verified' : 'Unverified';
+    badge.hidden = false;
+    return;
+  }
   if (!flow || !scenario) { badge.hidden = true; return; }
   const active = scenario.status === 'mismatch' ? 'mismatch' : scenario.status === 'unverified' ? 'unverified' : 'verified';
   const label = active === 'mismatch' ? 'Needs review' : active === 'unverified' ? 'Unverified' : 'Verified';
@@ -129,7 +150,7 @@ function updatePickerStatus(flow, scenario) {
   badge.textContent = text;
   badge.hidden = false;
 }
-function renderControls(flow, scenario) {
+function renderControls(flow, scenario, view = 'map') {
   if (flow !== controlsFlow) {
     $('#source-title').textContent = `Source branches (${flow.source.rules.length})`;
     $('#source-panel').hidden = !flow.source.rules.length;
@@ -144,27 +165,28 @@ function renderControls(flow, scenario) {
     $('#capture-note').hidden = false;
     controlsFlow = flow;
   }
+  const viewSwitch = $('#view-switch');
+  if (viewSwitch) {
+    const multiFlows = (report?.flows?.length || 0) > 1;
+    viewSwitch.hidden = !multiFlows;
+    const atlasBtn = viewSwitch.querySelector('[data-view="atlas"]');
+    const flowBtn = viewSwitch.querySelector('[data-view="map"]');
+    if (atlasBtn) {
+      atlasBtn.textContent = `Atlas (${report?.flows?.length || 0})`;
+      atlasBtn.setAttribute('aria-pressed', String(view === 'atlas'));
+    }
+    if (flowBtn) flowBtn.setAttribute('aria-pressed', String(view === 'map'));
+  }
   $('#walkthrough').value = route(flow.id, scenario.id, focusFrame(scenario)?.id);
   const selectWrap = $('#walkthrough')?.closest('.select-wrap');
   if (selectWrap) selectWrap.hidden = (report?.flows?.length || 0) <= 1;
-  updatePickerStatus(flow, scenario);
-  $('#replay').disabled = !scenario.frames.some(item => safeImage(item.image));
+  updatePickerStatus(flow, scenario, view);
+  $('#replay').disabled = view === 'atlas' || !scenario.frames.some(item => safeImage(item.image));
   $('#replay').dataset.playing = String(playing);
   $('#play-icon').innerHTML = playing ? PAUSE_SVG : PLAY_SVG;
   $('#play-label').textContent = playing ? 'Pause' : 'Play';
-  $('#compare').disabled = false;
   $('#target-link').hidden = !status.connected;
   $('[data-record]').hidden = !status.recordable || !flow.surface;
-}
-
-function imageButton(src, title, alt, current = false, pinMeta = null) {
-  if (!safeImage(src)) return '<p class="notice">No screenshot captured for this state.</p>';
-  const extra = pinMeta
-    ? ` data-pin-scenario="${escape(pinMeta.scenarioId || '')}" data-pin-step="${escape(pinMeta.stepId || '')}" data-pin-side="${escape(pinMeta.side || 'after')}"`
-    : '';
-  const action = current ? 'data-zoom' : `data-image="${escape(src)}" data-image-title="${escape(title)}"${extra}`;
-  return `<button class="shot" type="button" ${action} aria-label="${current ? 'Enlarge captured screen' : 'Enlarge ' + escape(title)}">
-    <img src="${escape(assetURL(src))}" alt="${escape(alt)}"><span class="enlarge" aria-hidden="true">${ZOOM_SVG} Expand</span></button>`;
 }
 
 function changedFacts(previous, current) {
@@ -226,201 +248,6 @@ function evidenceView(scenario, frame) {
       ${expandBtn ? `<div class="dock-actions">${expandBtn}</div>` : ''}
     </div>
     ${failureBlock}
-  </section>`;
-}
-
-function comparisonSide(label, content, after = false) {
-  return `<div class="comparison-side"><div class="band${after ? ' inverse' : ''}">${label}</div>${content}</div>`;
-}
-
-function visualDiffBlock(beforeLabel, beforeSrc, afterLabel, afterSrc, targetTitle, pinMeta = null) {
-  const safeBefore = safeImage(beforeSrc);
-  const safeAfter = safeImage(afterSrc);
-  const beforeMeta = pinMeta ? { ...pinMeta, side: 'before' } : null;
-  const afterMeta = pinMeta ? { ...pinMeta, side: 'after' } : null;
-  if (safeBefore && safeAfter) {
-    const bUrl = escape(assetURL(safeBefore));
-    const aUrl = escape(assetURL(safeAfter));
-    const bLabel = escape(beforeLabel);
-    const aLabel = escape(afterLabel);
-    const t = escape(targetTitle);
-    return `<div class="visual-diff" data-diff-widget data-diff-mode="sbs">
-      <div class="diff-toolbar">
-        <div class="diff-seg" role="group" aria-label="Visual comparison mode">
-          <button type="button" data-diff-mode-btn="sbs" aria-pressed="true">Side-by-side</button>
-          <button type="button" data-diff-mode-btn="slider" aria-pressed="false">Swipe</button>
-        </div>
-      </div>
-      <div class="diff-pane" data-diff-pane="sbs">
-        <div class="comparison change-shots">
-          ${comparisonSide(beforeLabel, imageButton(safeBefore, `${beforeLabel} — ${targetTitle}`, `${beforeLabel} of ${targetTitle}`, false, beforeMeta), false)}
-          ${comparisonSide(afterLabel, imageButton(safeAfter, `${afterLabel} — ${targetTitle}`, `${afterLabel} of ${targetTitle}`, false, afterMeta), true)}
-        </div>
-      </div>
-      <div class="diff-pane" data-diff-pane="slider" hidden>
-        <div class="diff-stage">
-          <div class="swipe-frame" data-swipe-frame>
-            <span class="diff-tag before">${bLabel}</span>
-            <span class="diff-tag after">${aLabel}</span>
-            <img src="${bUrl}" alt="${bLabel} of ${t}">
-            <div class="swipe-after" data-swipe-after style="clip-path:inset(0 0 0 50%)">
-              <img src="${aUrl}" alt="${aLabel} of ${t}">
-            </div>
-            <div class="swipe-line" data-swipe-line style="left:50%"></div>
-            <div class="swipe-handle" data-swipe-handle style="left:50%" aria-hidden="true">↔</div>
-          </div>
-          <p class="diff-hint">Drag handle to compare ${bLabel} and ${aLabel}.</p>
-        </div>
-      </div>
-    </div>`;
-  }
-  const sides = [
-    [beforeLabel, safeBefore, false, beforeMeta],
-    [afterLabel, safeAfter, true, afterMeta]
-  ].filter(([, src]) => src);
-  if (!sides.length) return '';
-  return `<div class="comparison change-shots${sides.length === 1 ? ' single' : ''}">${sides.map(([label, src, after, meta]) =>
-    comparisonSide(label, imageButton(src, `${label} — ${targetTitle}`, `${label} of ${targetTitle}`, false, meta), after)
-  ).join('')}</div>`;
-}
-
-function mountDiffWidgets(root) {
-  for (const widget of root.querySelectorAll('[data-diff-widget]')) {
-    const modeButtons = [...widget.querySelectorAll('[data-diff-mode-btn]')];
-    const panes = [...widget.querySelectorAll('[data-diff-pane]')];
-    for (const btn of modeButtons) {
-      btn.addEventListener('click', () => {
-        const mode = btn.dataset.diffModeBtn;
-        widget.dataset.diffMode = mode;
-        for (const b of modeButtons) b.setAttribute('aria-pressed', String(b === btn));
-        for (const p of panes) p.hidden = p.dataset.diffPane !== mode;
-      });
-    }
-    const frame = widget.querySelector('[data-swipe-frame]');
-    if (frame) {
-      const after = frame.querySelector('[data-swipe-after]');
-      const line = frame.querySelector('[data-swipe-line]');
-      const handle = frame.querySelector('[data-swipe-handle]');
-      let dragging = false;
-      const setSplit = clientX => {
-        const rect = frame.getBoundingClientRect();
-        if (!rect.width) return;
-        const pct = Math.max(4, Math.min(96, ((clientX - rect.left) / rect.width) * 100));
-        after.style.clipPath = `inset(0 0 0 ${pct}%)`;
-        line.style.left = pct + '%';
-        handle.style.left = pct + '%';
-      };
-      frame.addEventListener('pointerdown', e => {
-        dragging = true;
-        frame.setPointerCapture?.(e.pointerId);
-        setSplit(e.clientX);
-      });
-      frame.addEventListener('pointermove', e => { if (dragging) setSplit(e.clientX); });
-      frame.addEventListener('pointerup', () => { dragging = false; });
-      frame.addEventListener('pointercancel', () => { dragging = false; });
-    }
-  }
-}
-
-function changeShots(change, pinned = false) {
-  const target = change.state || change.title;
-  const beforeLabel = pinned ? 'Baseline' : 'Previous';
-  const afterLabel = 'Latest';
-  const pinMeta = change.scenario && change.frame ? { scenarioId: change.scenario, stepId: change.frame } : null;
-  return visualDiffBlock(beforeLabel, change.beforeImage, afterLabel, change.afterImage, target, pinMeta);
-}
-
-function baselineBar(flow) {
-  const pinned = 'baseline' in flow ? flow.baseline : report?.baseline;
-  const previous = 'previous' in flow ? flow.previous : report?.previous;
-  const latestTime = formatTime(flow?.captured || report?.captured);
-  const anchorText = pinned
-    ? `<span class="compare-pill is-pinned">Baseline</span> <span>${escape(formatTime(pinned))}</span> <span class="compare-arrow" aria-hidden="true">→</span> <strong>Latest${latestTime ? ' · ' + escape(latestTime) : ''}</strong>`
-    : previous
-      ? `<span class="compare-pill">Previous run</span> <span>${escape(formatTime(previous))}</span> <span class="compare-arrow" aria-hidden="true">→</span> <strong>Latest${latestTime ? ' · ' + escape(latestTime) : ''}</strong>`
-      : `<span class="compare-pill">Latest</span> <span>${escape(latestTime || 'Current capture')}</span> <span class="minor">· No baseline saved yet</span>`;
-  if (saved) {
-    return `<div class="baseline-bar" role="region" aria-label="Baseline comparison"><div class="compare-summary">${anchorText}</div></div>`;
-  }
-  const baseDisabled = updatingBaseline || status.running ? ' disabled' : '';
-  const recheckDisabled = startingCapture || status.running || !status.connected ? ' disabled' : '';
-  const recheckBtn = status.connected
-    ? `<button type="button" class="primary-action" data-recheck${recheckDisabled}>${status.running ? 'Rechecking…' : 'Recheck now'}</button>`
-    : '';
-  const baselineButtons = pinned
-    ? `<button type="button" data-baseline="pin"${baseDisabled}>Update baseline</button><button type="button" class="text-button" data-baseline="clear"${baseDisabled}>Clear baseline</button>`
-    : `<button type="button" data-baseline="pin"${baseDisabled}>Save as baseline</button>`;
-  return `<div class="baseline-bar" role="region" aria-label="Baseline comparison"><div class="compare-summary">${anchorText}</div><div class="baseline-actions">${recheckBtn}${baselineButtons}</div></div>`;
-}
-
-function compareGuide(pinned) {
-  if (saved) return '';
-  return `<ol class="compare-steps" aria-label="How comparison works">
-    <li class="${pinned ? 'is-done' : 'is-active'}"><span class="step-idx">1</span><div><strong>${pinned ? 'Baseline saved' : 'Save a baseline'}</strong><p>${pinned ? 'Future rechecks stay anchored to this snapshot.' : 'Lock this capture as your reference snapshot.'}</p></div></li>
-    <li class="${pinned ? 'is-active' : ''}"><span class="step-idx">2</span><div><strong>Change your app</strong><p>Edit behavior, copy, or states in your project.</p></div></li>
-    <li><span class="step-idx">3</span><div><strong>Recheck now</strong><p>Capture again to review before-and-after diffs here.</p></div></li>
-  </ol>`;
-}
-
-function changesView(flow, changes) {
-  const previous = 'previous' in flow ? flow.previous : report.previous;
-  const pinned = 'baseline' in flow ? flow.baseline : report?.baseline;
-  const exampleLink = example?.flow === flow.id ? '<button class="example-link" data-view="example">View tested example →</button>' : '';
-  const bar = baselineBar(flow);
-  if (!changes.length) {
-    const heading = previous ? 'No changes detected' : 'Ready to compare';
-    const copy = pinned
-      ? `Latest capture matches your saved baseline from ${escape(formatTime(pinned))}. Edit your app and click Recheck now to catch regressions.`
-      : previous
-        ? `Observed values and transitions match the previous run from ${escape(formatTime(previous))}.`
-        : 'Save this capture as a baseline, make a change in your app, and click Recheck now.';
-    return `${bar}<section class="notice compare-empty"><h3>${heading}</h3><p>${copy}</p>${compareGuide(Boolean(pinned))}${exampleLink}</section>`;
-  }
-  const heading = pinned ? 'Changes since the pinned baseline' : 'Changes since the previous capture';
-  return `${bar}<section class="changes" aria-label="${heading}">
-    ${changes.map(change => {
-      const fields = change.fields || [];
-      const eyebrow = change.visualChanged && fields.length ? `${change.label} · Visual change` : change.label;
-      const shots = changeShots(change, Boolean(pinned));
-      const fieldsMarkup = fields.length ? `<div class="diff-fields">${fields.map(field => `<div class="diff-field-row">
-          <h4 class="change-field">${escape(field.name)}</h4>
-          <div class="comparison change-grid">
-            ${comparisonSide('Before', `<p>${escape(field.from || 'empty')}</p>`)}
-            ${comparisonSide('Now', `<p>${escape(field.to || 'empty')}</p>`, true)}
-          </div>
-        </div>`).join('')}</div>` : '';
-      return `<article class="change-card">
-        <div class="change-card-head">
-          <p class="eyebrow">${escape(eyebrow)}</p>
-          <h3>${escape(change.title)}${change.state ? ' / ' + escape(change.state) : ''}</h3>
-        </div>
-        ${fieldsMarkup}
-        ${shots ? `<div class="diff-visual">${shots}</div>` : ''}
-      </article>`;
-    }).join('')}${exampleLink}</section>`;
-}
-
-function exampleView() {
-  const field = example.fields[0];
-  return `<section class="changes example">
-    <div class="path-head"><span class="eyebrow">Tested comparison</span>
-      <button class="text-button" data-view="changes">← Back to Compare</button></div>
-    <article class="change-card">
-      <div class="change-card-head">
-        <h3>${escape(example.title)}</h3>
-        <p class="minor">${escape(example.action)}</p>
-      </div>
-      <div class="diff-fields">
-        <div class="diff-field-row">
-          <h4 class="change-field">${escape(field.name)}</h4>
-          <div class="comparison change-grid">
-            ${comparisonSide('Baseline', `<p class="example-action"><small>${escape(field.name)}</small><strong>${escape(field.from)}</strong></p>`)}
-            ${comparisonSide('Modified copy', `<p class="example-action"><small>${escape(field.name)}</small><strong>${escape(field.to)}</strong></p>`, true)}
-          </div>
-        </div>
-      </div>
-      <div class="diff-visual">${visualDiffBlock('Baseline', example.beforeImage, 'Modified copy', example.afterImage, example.title)}</div>
-    </article>
   </section>`;
 }
 
@@ -545,6 +372,39 @@ async function removePin(id) {
   syncFeedbackUI();
   notify('Pin deleted.');
 }
+async function importFeedbackSource(source) {
+  const value = String(source || '').trim();
+  if (!value) {
+    notify('Paste a review link or token first.');
+    return false;
+  }
+  if (saved) {
+    const incoming = await decodePinsToken(value);
+    if (!incoming) { notify('Invalid review link or token.'); return false; }
+    const existingIds = new Set((feedbackStore.pins || []).map(p => p.id));
+    const added = incoming.filter(p => p && !existingIds.has(p.id));
+    const now = new Date().toISOString();
+    feedbackStore = { version: 1, updated: now, pins: [...(feedbackStore.pins || []), ...added] };
+    persistSavedFeedback();
+    syncFeedbackUI();
+    notify(`Imported ${added.length} ${added.length === 1 ? 'pin' : 'pins'}.`);
+    return true;
+  }
+  const res = await fetch('/api/feedback/import', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-flow-atlas': 'capture' },
+    body: JSON.stringify({ source: value })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { notify(data.error || 'Could not import feedback link.'); return false; }
+  feedbackStore = data.feedback || feedbackStore;
+  feedbackRevision = feedbackStore.updated || '';
+  syncFeedbackUI();
+  notify(data.imported
+    ? `Imported ${data.imported} ${data.imported === 1 ? 'pin' : 'pins'}${data.skipped ? ` (${data.skipped} skipped)` : ''}.`
+    : 'All pins from link already exist.');
+  return true;
+}
 function flowMarkdownOptions() {
   const flows = report?.flows || [];
   return {
@@ -552,7 +412,52 @@ function flowMarkdownOptions() {
     flowSources: Object.fromEntries(flows.filter(f => Array.isArray(f.source?.files) && f.source.files.length).map(f => [f.id, f.source.files]))
   };
 }
-function syncNodePinBadges(flow) {
+function allFlowPinCounts(pins) {
+  const map = new Map();
+  for (const pin of pins || []) {
+    if (pin?.status === 'resolved' || !pin?.flowId || !pin?.scenarioId || !pin?.stepId) continue;
+    const key = `${pin.flowId}::${pin.scenarioId}::${pin.stepId}`;
+    map.set(key, (map.get(key) || 0) + 1);
+  }
+  return map;
+}
+function syncNodePinBadges(flow, view = 'map') {
+  if (view === 'atlas') {
+    const allCounts = allFlowPinCounts(feedbackStore.pins);
+    const flowTotals = new Map();
+    for (const [key, count] of allCounts) {
+      const flowId = key.split('::')[0];
+      flowTotals.set(flowId, (flowTotals.get(flowId) || 0) + count);
+    }
+    for (const node of $('#paths').querySelectorAll('.node[data-flow]')) {
+      const badge = node.querySelector('[data-pin-badge]');
+      if (!badge) continue;
+      const nodeFlow = node.dataset.flow;
+      const tracks = (node.dataset.tracks || '').split(/\s+/).filter(Boolean).map(id => {
+        try {
+          const decoded = decodeURIComponent(id);
+          const prefix = nodeFlow + '::';
+          return decoded.startsWith(prefix) ? decoded.slice(prefix.length) : decoded;
+        } catch { return id; }
+      });
+      const list = tracks.length ? tracks : [node.dataset.track];
+      const count = list.reduce((sum, trackId) => sum + (allCounts.get(`${nodeFlow}::${trackId}::${node.dataset.frame}`) || 0), 0);
+      badge.hidden = !count;
+      badge.textContent = count ? String(count) : '';
+      const label = `${count} open ${count === 1 ? 'pin' : 'pins'}`;
+      badge.setAttribute('aria-label', label);
+      badge.title = label;
+    }
+    for (const badge of $('#paths').querySelectorAll('[data-cluster-pin-badge]')) {
+      const count = flowTotals.get(badge.dataset.clusterPinBadge) || 0;
+      badge.hidden = !count;
+      badge.textContent = count ? String(count) : '';
+      const label = `${count} open ${count === 1 ? 'pin' : 'pins'}`;
+      badge.setAttribute('aria-label', label);
+      badge.title = label;
+    }
+    return;
+  }
   if (!flow) return;
   const counts = pinCountMap(feedbackStore.pins, flow.id);
   for (const node of $('#paths').querySelectorAll('.node')) {
@@ -570,14 +475,15 @@ function syncNodePinBadges(flow) {
   }
 }
 function renderFeedbackDrawer() {
-  const { flow } = selected();
+  const { flow, view } = selected();
   const btn = $('#feedback-btn');
   const drawer = $('#feedback-drawer');
   if (!flow) {
     if (btn) btn.disabled = true;
     return;
   }
-  const pins = flowPins(flow.id);
+  const isAtlas = view === 'atlas';
+  const pins = isAtlas ? (feedbackStore.pins || []) : flowPins(flow.id);
   const openPins = pins.filter(p => p.status !== 'resolved');
   const resolvedPins = pins.filter(p => p.status === 'resolved');
   if (btn) {
@@ -585,7 +491,7 @@ function renderFeedbackDrawer() {
     btn.innerHTML = openPins.length ? `Feedback <span class="pin-count-pill">${openPins.length}</span>` : 'Feedback';
   }
   if (!drawer) return;
-  $('#feedback-drawer-sub').textContent = `${flow.title} · ${openPins.length} open`;
+  $('#feedback-drawer-sub').textContent = `${isAtlas ? (status.project || 'All flows') : flow.title} · ${openPins.length} open`;
   $('#feedback-tab-open').textContent = `Open (${openPins.length})`;
   $('#feedback-tab-open').setAttribute('aria-pressed', String(feedbackFilter === 'open'));
   $('#feedback-tab-resolved').textContent = `Resolved (${resolvedPins.length})`;
@@ -604,12 +510,13 @@ function renderFeedbackDrawer() {
   list.innerHTML = shown.map((pin, idx) => {
     const brief = pin.element ? formatElementBrief(pin.element) : `(${Math.round(pin.x * 100)}%, ${Math.round(pin.y * 100)}%)`;
     const isResolved = pin.status === 'resolved';
+    const pathMeta = isAtlas && pin.flowTitle ? `${pin.flowTitle} · ${pin.pathTitle || pin.scenarioId}` : (pin.pathTitle || pin.scenarioId);
     return `<article class="drawer-pin-card${isResolved ? ' is-resolved' : ''}">
       <button type="button" class="drawer-pin-jump" data-drawer-jump="${escape(pin.id)}">
         <div class="drawer-pin-meta">
           <span class="pin-badge">${idx + 1}</span>
           <strong>${escape(pin.stepTitle || pin.stepId)}</strong>
-          <span class="drawer-pin-path">${escape(pin.pathTitle || pin.scenarioId)}</span>
+          <span class="drawer-pin-path">${escape(pathMeta)}</span>
         </div>
         <p class="drawer-pin-note">${escape(pin.note)}</p>
         <span class="pin-el-pill">${escape(brief)}</span>
@@ -625,8 +532,8 @@ function renderFeedbackDrawer() {
 function syncFeedbackUI() {
   const { flow, scenario, frame, view } = selected();
   renderFeedbackDrawer();
-  if (flow && view === 'map') {
-    syncNodePinBadges(flow);
+  if (flow) {
+    syncNodePinBadges(flow, view);
     const dockZoomBtn = $('#app').querySelector('[data-zoom]');
     if (dockZoomBtn && scenario && frame) {
       const count = countStepOpenPins(flow.id, scenario.id, frame.id);
@@ -646,6 +553,26 @@ function setFeedbackDrawer(open) {
   if (open) renderFeedbackDrawer();
 }
 
+function atlasEvidenceView(rep) {
+  const flows = rep?.flows || [];
+  const scenarios = flows.flatMap(f => f.scenarios || []);
+  const verified = scenarios.filter(s => s.status === 'verified').length;
+  const mismatches = scenarios.filter(s => s.status === 'mismatch').length;
+  const summary = `${flows.length} flows · ${verified} of ${scenarios.length} paths verified`;
+  return `<section class="evidence atlas-dock" id="state-evidence" tabindex="-1" aria-label="Atlas overview">
+    <div class="dock-row">
+      <div class="dock-main">
+        <div class="dock-title-group">
+          <h2>${escape(status.project || 'Flow Atlas')}</h2>
+          <span class="dock-dot" aria-hidden="true">·</span>
+          <span class="dock-trigger">${escape(summary)}${mismatches ? ` · ${mismatches} need${mismatches === 1 ? 's' : ''} review` : ''}</span>
+        </div>
+      </div>
+      <span class="atlas-dock-hint">Select any flow or screen</span>
+    </div>
+  </section>`;
+}
+
 function render() {
   const { flow, scenario, frame, view } = selected();
   if (!flow || !scenario || !frame) {
@@ -655,48 +582,63 @@ function render() {
     $('#app').innerHTML = '<div class="notice"><h2>Waiting for the first capture</h2><p>Keep your app running. Its flow will appear here when capture finishes.</p></div>';
     return;
   }
-  document.title = flow.title + ' · Flow Atlas';
-  renderControls(flow, scenario);
-  $('#flow-title').textContent = flow.title;
-  $('#share').disabled = !scenario.frames.length;
+  const isAtlas = view === 'atlas';
+  document.title = (isAtlas ? (status.project || 'Flow Atlas') + ' · Atlas' : flow.title + ' · Flow Atlas');
+  renderControls(flow, scenario, view);
+  $('#flow-title').textContent = isAtlas ? (status.project || 'Flow Atlas') : flow.title;
+  $('#share').disabled = isAtlas
+    ? !(report?.flows?.some(f => f.scenarios?.some(s => s.frames?.length)))
+    : !scenario.frames.length;
   const review = $('#review');
   const active = document.activeElement;
   const attr = review.contains(active) && active.getAttributeNames().find(name =>
-    ['id', 'data-frame', 'data-case', 'data-view', 'data-move', 'data-zoom', 'data-zoom-pin', 'data-image', 'data-map-zoom', 'data-map-density', 'data-map-branches', 'data-baseline', 'data-recheck'].includes(name));
+    ['id', 'data-frame', 'data-case', 'data-atlas-flow', 'data-move', 'data-zoom', 'data-zoom-pin', 'data-map-zoom', 'data-map-density', 'data-map-branches'].includes(name));
   const focusTarget = attr && '[' + attr + '="' + CSS.escape(active.getAttribute(attr)) + '"]' + (active.dataset.track ? '[data-track="' + CSS.escape(active.dataset.track) + '"]' : '');
-  const changes = (report.changes || []).filter(change => change.flow === flow.id);
-  const inCompare = view !== 'map';
-  $('#view-flow')?.setAttribute('aria-pressed', String(!inCompare));
-  $('#compare').setAttribute('aria-pressed', String(inCompare));
-  $('#compare').innerHTML = changes.length ? `Compare <span class="diff-count">${changes.length}</span>` : 'Compare';
-  $('#map-panel').hidden = inCompare;
-  review.classList.toggle('view-map', !inCompare);
-  review.classList.toggle('view-compare', inCompare);
-  $('#main')?.classList.toggle('mode-map', !inCompare);
-  $('#main')?.classList.toggle('mode-compare', inCompare);
-  if (!inCompare) {
+  $('#map-panel').hidden = false;
+  review.classList.add('view-map');
+  $('#main')?.classList.add('mode-map');
+
+  if (isAtlas) {
+    $('#app').innerHTML = atlasEvidenceView(report);
+    if (mappedView !== 'atlas' || mappedFlow !== report || mapDensity !== mappedDensity) {
+      graph?.dispose();
+      $('#paths').innerHTML = atlasView(report, { flowId: flow.id, scenarioId: scenario.id, frameId: frame.id }, 'journey-map', {
+        assetURL,
+        density: mapDensity,
+        allPinCounts: allFlowPinCounts(feedbackStore.pins)
+      });
+      graph = mountFlowMap($('#journey-map'));
+      mappedView = 'atlas';
+      mappedFlow = report;
+      mappedPath = null;
+      mappedDensity = mapDensity;
+    } else {
+      syncNodePinBadges(flow, 'atlas');
+    }
+    graph.reveal();
+  } else {
+    if (mappedView !== 'map' || flow !== mappedFlow) showAllBranches = null;
+    const allBranches = effectiveAllBranches(flow);
     $('#app').innerHTML = evidenceView(scenario, frame);
-    if (flow !== mappedFlow || scenario !== mappedPath || mapDensity !== mappedDensity || showAllBranches !== mappedAllBranches) {
+    if (mappedView !== 'map' || flow !== mappedFlow || scenario !== mappedPath || mapDensity !== mappedDensity || allBranches !== mappedAllBranches) {
       graph?.dispose();
       $('#paths').innerHTML = mapView(flow, scenario, frame, 'journey-map', {
         assetURL,
         density: mapDensity,
-        showAllBranches,
+        showAllBranches: allBranches,
         pinCounts: pinCountMap(feedbackStore.pins, flow.id)
       });
       graph = mountFlowMap($('#journey-map'));
-      mappedFlow = flow; mappedPath = scenario; mappedDensity = mapDensity; mappedAllBranches = showAllBranches;
+      mappedView = 'map';
+      mappedFlow = flow; mappedPath = scenario; mappedDensity = mapDensity; mappedAllBranches = allBranches;
     } else {
       for (const node of $('#paths').querySelectorAll('.node')) {
         node.setAttribute('aria-pressed', String(node.dataset.track === scenario.id && node.dataset.frame === frame.id));
       }
-      syncNodePinBadges(flow);
+      syncNodePinBadges(flow, 'map');
     }
     $('#journey-map')?.classList.toggle('is-playing', playing);
     graph.reveal();
-  } else {
-    $('#app').innerHTML = view === 'example' ? exampleView() : changesView(flow, changes);
-    mountDiffWidgets($('#app'));
   }
   renderFeedbackDrawer();
   if (focusTarget) {
@@ -770,15 +712,6 @@ function selectScenario(id) {
 }
 $('#walkthrough').addEventListener('change', event => navigate(event.target.value));
 $('#replay').onclick = replay;
-$('#view-flow')?.addEventListener('click', () => {
-  const { flow, scenario, frame } = selected();
-  if (flow && scenario) navigate(route(flow.id, scenario.id, frame?.id, 'map'));
-});
-$('#compare').onclick = () => {
-  const { flow, scenario, frame } = selected();
-  navigate(route(flow.id, scenario.id, frame.id, 'changes'));
-  $('#review').focus();
-};
 $('#feedback-btn')?.addEventListener('click', () => {
   setFeedbackDrawer($('#feedback-drawer')?.hidden);
 });
@@ -824,13 +757,55 @@ $('#feedback-drawer')?.addEventListener('click', async event => {
   if (delBtn) await removePin(delBtn.dataset.drawerDelete);
 });
 $('#feedback-copy-all')?.addEventListener('click', () => {
-  const { flow } = selected();
+  const { flow, view } = selected();
   if (!flow) return;
-  const md = formatFeedbackMarkdown(flowPins(flow.id), flowMarkdownOptions());
+  const pins = view === 'atlas' ? (feedbackStore.pins || []) : flowPins(flow.id);
+  const md = formatFeedbackMarkdown(pins, flowMarkdownOptions());
   void copyText(md, 'Open pins copied for Agent.');
 });
 $('#feedback-download-json')?.addEventListener('click', () => {
-  downloadFeedbackFile(selected().flow);
+  const { flow, view } = selected();
+  downloadFeedbackFile(view === 'atlas' ? null : flow);
+});
+$('#view-switch')?.addEventListener('click', event => {
+  const btn = event.target.closest('[data-view]');
+  if (!btn || !report) return;
+  const { flow, scenario, frame, view } = selected();
+  const targetView = btn.dataset.view;
+  if (targetView === view) return;
+  if (targetView === 'atlas') navigate(route(flow?.id, null, null, 'atlas'));
+  else if (flow && scenario && frame) navigate(route(flow.id, scenario.id, frame.id));
+});
+function setImportBox(open) {
+  const box = $('#feedback-import-box');
+  const input = $('#feedback-import-input');
+  if (!box) return;
+  box.hidden = !open;
+  if (open) {
+    input?.focus();
+    input?.select();
+  } else if (input) {
+    input.value = '';
+  }
+}
+async function submitImportBox() {
+  const input = $('#feedback-import-input');
+  if (!input) return;
+  if (await importFeedbackSource(input.value)) setImportBox(false);
+}
+$('#feedback-import-btn')?.addEventListener('click', () => {
+  setImportBox($('#feedback-import-box')?.hidden);
+});
+$('#feedback-import-cancel')?.addEventListener('click', () => setImportBox(false));
+$('#feedback-import-submit')?.addEventListener('click', () => { void submitImportBox(); });
+$('#feedback-import-input')?.addEventListener('keydown', event => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    void submitImportBox();
+  } else if (event.key === 'Escape') {
+    event.stopPropagation();
+    setImportBox(false);
+  }
 });
 document.addEventListener('click', event => {
   const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
@@ -869,35 +844,6 @@ $('[data-record]').onclick = () => {
     notify('Scenario saved. Verifying in a fresh browser.');
   });
 };
-async function updateBaseline(action) {
-  if (updatingBaseline || saved) return;
-  const restoreFocus = $('#review').contains(document.activeElement);
-  updatingBaseline = true;
-  for (const button of $('#review').querySelectorAll('[data-baseline]')) button.disabled = true;
-  try {
-    const method = action === 'clear' ? 'DELETE' : 'POST';
-    const res = await fetch('/api/baseline', { method, headers: { 'x-flow-atlas': 'capture' } });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw Error(data.error || 'Could not update baseline.');
-    updatingBaseline = false;
-    await load();
-    if (restoreFocus) {
-      const next = $('#review').querySelector(`[data-baseline="${action}"]`) || $('#review').querySelector('[data-baseline]') || $('#review');
-      if (next && !next.disabled) next.focus({ preventScroll: true });
-    }
-    notify(action === 'clear' ? 'Baseline cleared. Comparing with previous run.' : 'Baseline pinned.');
-  } catch (e) {
-    updatingBaseline = false;
-    notify(e.message);
-    for (const button of $('#review').querySelectorAll('[data-baseline]')) button.disabled = Boolean(status.running);
-    if (restoreFocus) {
-      const next = $('#review').querySelector(`[data-baseline="${action}"]`) || $('#review').querySelector('[data-baseline]');
-      if (next && !next.disabled) next.focus({ preventScroll: true });
-    }
-  } finally {
-    updatingBaseline = false;
-  }
-}
 $('#review').addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button || !report) return;
@@ -909,22 +855,33 @@ $('#review').addEventListener('click', async event => {
     return;
   }
   if (data.mapBranches === 'toggle') {
-    showAllBranches = !showAllBranches;
+    showAllBranches = !effectiveAllBranches(flow);
     render();
+    return;
+  }
+  if (data.atlasFlow) {
+    const targetFlow = report.flows.find(f => f.id === data.atlasFlow);
+    if (targetFlow) {
+      const main = primaryPath(targetFlow);
+      navigate(route(targetFlow.id, main.id, focusFrame(main)?.id));
+    }
     return;
   }
   if (data.frame) {
     const clickedBadge = Boolean(event.target.closest('[data-pin-badge]'));
-    const trackId = data.track || scenario.id;
-    navigate(route(flow.id, trackId, data.frame));
-    if (clickedBadge) {
-      const track = flow?.scenarios.find(p => p.id === trackId) || scenario;
-      const target = track?.frames.find(f => f.id === data.frame);
-      if (target?.image) zoom(target.image, target.title, { flow, scenario: track, frame: target, pinMode: true });
+    const targetFlow = data.flow ? report.flows.find(f => f.id === data.flow) : flow;
+    const trackId = data.track || (targetFlow ? primaryPath(targetFlow).id : scenario.id);
+    if (targetFlow) {
+      navigate(route(targetFlow.id, trackId, data.frame));
+      if (clickedBadge) {
+        const track = targetFlow.scenarios.find(p => p.id === trackId) || primaryPath(targetFlow);
+        const target = track?.frames.find(f => f.id === data.frame);
+        if (target?.image) zoom(target.image, target.title, { flow: targetFlow, scenario: track, frame: target, pinMode: true });
+      }
     }
+    return;
   }
   if (data.case) selectScenario(data.case);
-  if (data.view) navigate(route(flow.id, scenario.id, frame.id, data.view));
   if (data.move) {
     const next = scenario.frames[scenario.frames.indexOf(frame) + Number(data.move)];
     if (next) navigate(route(flow.id, scenario.id, next.id));
@@ -932,49 +889,38 @@ $('#review').addEventListener('click', async event => {
   if (button.hasAttribute('data-zoom') || button.hasAttribute('data-zoom-pin')) {
     zoom(frame.image, frame.title, { flow, scenario, frame, pinMode: true });
   }
-  if (data.image) {
-    const targetScenario = data.pinScenario ? flow?.scenarios.find(s => s.id === data.pinScenario) : scenario;
-    const targetFrame = data.pinStep ? targetScenario?.frames.find(f => f.id === data.pinStep) : null;
-    zoom(data.image, data.imageTitle, {
-      flow,
-      scenario: targetScenario || scenario,
-      frame: targetFrame || frame,
-      pinnable: Boolean(targetFrame || frame),
-      side: data.pinSide || 'after',
-      pinMode: true
-    });
-  }
-  if (button.hasAttribute('data-recheck')) await triggerRecheck();
-  if (data.baseline) await updateBaseline(data.baseline);
 });
 window.addEventListener('popstate', () => { stopReplay(); render(); });
 $('#paths').addEventListener('dblclick', event => {
   const node = event.target.closest('.node');
   if (!node || !report) return;
-  const { flow } = selected();
-  const track = flow?.scenarios.find(p => p.id === node.dataset.track);
+  const targetFlow = node.dataset.flow ? report.flows.find(f => f.id === node.dataset.flow) : selected().flow;
+  const track = targetFlow?.scenarios.find(p => p.id === node.dataset.track);
   const target = track?.frames.find(f => f.id === node.dataset.frame);
-  if (target?.image) zoom(target.image, target.title, { flow, scenario: track, frame: target, pinMode: true });
+  if (target?.image) zoom(target.image, target.title, { flow: targetFlow, scenario: track, frame: target, pinMode: true });
 });
 $('#paths').addEventListener('keydown', event => {
   const node = event.target.closest('.node');
   if (!node || !['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(event.key)) return;
   event.preventDefault();
-  const { flow } = selected();
-  const track = flow.scenarios.find(p => p.id === node.dataset.track);
+  const targetFlow = node.dataset.flow ? report.flows.find(f => f.id === node.dataset.flow) : selected().flow;
+  const track = targetFlow?.scenarios.find(p => p.id === node.dataset.track);
+  if (!targetFlow || !track) return;
   const delta = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
   const next = track.frames[track.frames.findIndex(f => f.id === node.dataset.frame) + delta];
   if (!next) return;
-  navigate(route(flow.id, track.id, next.id));
-  $('#paths .node[aria-pressed=true]').focus({ preventScroll: true });
+  navigate(route(targetFlow.id, track.id, next.id));
+  $('#paths .node[aria-pressed=true]')?.focus({ preventScroll: true });
 });
 $('#share').onclick = () => {
   if (playing) { stopReplay(); render(); }
   const selection = selected();
-  openShare({ ...selection, example, assetURL, feedback: feedbackStore,
+  openShare({ ...selection, report, projectName: status.project, assetURL, feedback: feedbackStore,
     changes: (report.changes || []).filter(item => item.flow === selection.flow.id),
     previous: 'previous' in selection.flow ? selection.flow.previous : report.previous,
-    href: new URL(route(selection.flow.id, selection.scenario.id, selection.frame.id, selection.view), location.href).href });
+    href: selection.view === 'atlas'
+      ? new URL(route(selection.flow?.id, null, null, 'atlas'), location.href).href
+      : new URL(route(selection.flow.id, selection.scenario.id, selection.frame.id), location.href).href });
 };
 async function triggerRecheck() {
   if (startingCapture || status.running || !status.connected) return;
@@ -982,7 +928,8 @@ async function triggerRecheck() {
   startingCapture = true;
   showStatus(status);
   try {
-    const id = selected().flow?.id;
+    const sel = selected();
+    const id = sel.view === 'atlas' ? '' : sel.flow?.id;
     const res = await fetch('/api/capture' + (id ? '?flow=' + encodeURIComponent(id) : ''), { method: 'POST', headers: { 'x-flow-atlas': 'capture' } });
     const data = await res.json(); if (!res.ok) throw Error(data.error || 'Could not start capture.');
     status = data;
@@ -997,13 +944,6 @@ function showStatus(data) {
   const captureDisabled = startingCapture || data.running || !data.connected;
   $('#capture').disabled = captureDisabled;
   $('#capture').textContent = data.running ? 'Rechecking…' : 'Recheck live app';
-  for (const button of $('#review').querySelectorAll('[data-recheck]')) {
-    button.disabled = captureDisabled;
-    button.textContent = data.running ? 'Rechecking…' : 'Recheck now';
-  }
-  for (const button of $('#review').querySelectorAll('[data-baseline]')) {
-    button.disabled = updatingBaseline || Boolean(data.running);
-  }
   const bar = $('#progress');
   bar.hidden = Boolean(saved) || !(data.running || data.error || !data.connected);
   const message = data.error || (data.running ? 'Capturing · ' + (data.progress || 'Opening browser') : !data.connected ? 'Viewing saved evidence. Connect a project to capture again.' : '');
@@ -1035,10 +975,6 @@ async function load() {
   } else if (fb && Array.isArray(fb.pins)) {
     feedbackStore = fb;
     feedbackRevision = fb.updated || '';
-  }
-  if (current.demo && !example) {
-    const response = await fetch('/examples/activation-review.json');
-    if (response.ok) example = await response.json();
   }
   loaded = true;
   const groups = (report?.flows || []).map(flow => {

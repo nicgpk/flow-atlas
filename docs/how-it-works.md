@@ -71,12 +71,13 @@ The viewer watches each static flow’s page by default. Use the flow’s option
 
 Expand any step screenshot (in **Flow** or **Compare**, or inside an exported offline HTML file) to hover over captured UI elements and drop numbered pins with comments.
 
-- **Local viewer:** Pins save to `.flow-atlas/feedback.json` and appear as count badges on canvas cards and in the top-bar **Feedback** drawer.
-- **Offline HTML exports:** Existing pins are embedded in the file; reviewers can also drop new pins offline (persisted in `localStorage`) and click **Copy for Agent** or **Download JSON**.
-- **Harness-agnostic agent loop:** Paste **Copy for Agent** into any coding agent, or add this snippet to your project’s `AGENTS.md`:
+- **Local viewer:** Pins save to `.flow-atlas/feedback.json` (and mirror to `.flow-atlas/FEEDBACK.md`) and appear as count badges on canvas cards and in the top-bar **Feedback** drawer.
+- **Zero-copy-paste MCP server:** Run `npx flow-atlas mcp` over local stdio (zero hosting, zero ports) via `.mcp.json` (`npx flow-atlas mcp --print-config`) to expose `list_feedback` (with step screenshots), `resolve_pin`, `import_feedback`, `get_flow_summary`, and `capture_flows`.
+- **Offline HTML exports & review links:** Existing pins are embedded in the file; reviewers can drop new pins offline (persisted in `localStorage`) and click **Copy review link** (creates a compressed `#pins=...` URL or `flow-atlas-pins:...` token) instead of downloading JSON. Pull shared pins into your repo via **Feedback → Import link**, `npx flow-atlas feedback --import <url|token|file>`, or the MCP `import_feedback` tool.
+- **CLI / `AGENTS.md` fallback:** For agents without MCP, reference `@.flow-atlas/FEEDBACK.md`, paste **Copy for Agent**, or add this snippet to your project’s `AGENTS.md`:
 
 ```md
-When asked to fix Flow Atlas feedback, run `npx flow-atlas feedback` (or read `.flow-atlas/feedback.json`), apply the requested UI fixes, run `npx flow-atlas feedback --resolve <pinId>` for each addressed pin, and run `npx flow-atlas capture` to update the visual comparison.
+When asked to fix Flow Atlas feedback, run `npx flow-atlas feedback` (or read `.flow-atlas/FEEDBACK.md`), apply the requested UI fixes, run `npx flow-atlas feedback --resolve <pinId> --resolution "<summary>"` for each addressed pin, and run `npx flow-atlas capture` to update the visual comparison.
 ```
 
 ## Share or edit the film

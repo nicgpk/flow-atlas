@@ -1,4 +1,4 @@
-import { escape, safeImage, primaryPath, focusFrame, mainOrigin, mapView, checkLabel, keyChange, normalizeText, summarizeValue, splitPathTitle } from './walkthrough.js';
+import { escape, safeImage, primaryPath, focusFrame, mainOrigin, mapView, atlasView, checkLabel, keyChange, normalizeText, summarizeValue, splitPathTitle } from './walkthrough.js';
 import { mountFlowMap } from './graph-controls.js';
 import { buildHitMapStore, buildReproSteps, createFeedbackRuntime, offlinePinOverlaysMarkup, offlinePinStyles, pinCountMap } from './feedback.js';
 
@@ -7,7 +7,11 @@ function includedPaths({ flow, scenario }) {
   return scenario === main ? [main, ...flow.scenarios.filter(path => path !== main)] : [main, scenario];
 }
 function scopeText(context) {
-  const { flow, scenario, frame, view } = context;
+  const { flow, scenario, frame, view, report } = context;
+  if (view === 'atlas') {
+    const count = report?.flows?.length || 0;
+    return `Opens on the bird's-eye atlas across all ${count} flows, with drill-down walkthroughs and screenshots.`;
+  }
   if (view === 'example') return 'Includes the baseline and modified screenshots from the tested comparison.';
   if (view === 'changes') return 'Includes the captured differences for this journey and their available before-and-after screenshots.';
   const paths = includedPaths(context);
@@ -133,19 +137,27 @@ function snapshotReader(mountMap, createFeedback) {
   }
   const sections = [...document.querySelectorAll('[data-step]')];
   if (!sections.length) return;
+  const atlasOverview = document.querySelector('[data-atlas-overview]');
+  const flowPanels = [...document.querySelectorAll('[data-flow-panel]')];
+  const atlasBack = document.querySelector('#atlas-back');
+  const atlasSelect = document.querySelector('#atlas-flow-select');
+  const headerTitle = document.querySelector('#export-header-title');
   const play = document.querySelector('#play');
   const playLbl = play?.querySelector('.play-lbl');
   const playIco = play?.querySelector('.play-ico');
   const links = [...document.querySelectorAll('[data-jump].node, .moves [data-jump]')];
   const maps = [...document.querySelectorAll('[data-map]')];
   const graphs = new Map();
-  let active, timer;
+  let active, timer, inAtlas = false;
   const lightbox = document.querySelector('#lightbox');
   const pinLightbox = fb?.mountPinLightbox(lightbox, {
     getPins(ctx) {
-      return pins.filter(p => p.scenarioId === ctx.scenarioId && p.stepId === ctx.stepId);
+      return pins.filter(p => (!ctx.flowId || p.flowId === ctx.flowId) && p.scenarioId === ctx.scenarioId && p.stepId === ctx.stepId);
     },
-    getFlowOpenCount() {
+    getFlowOpenCount(ctx) {
+      if (ctx?.flowId && flowPanels.length) {
+        return pins.filter(p => p.status !== 'resolved' && p.flowId === ctx.flowId).length;
+      }
       return pins.filter(p => p.status !== 'resolved').length;
     },
     onCreatePin(payload) {
@@ -177,15 +189,15 @@ function snapshotReader(mountMap, createFeedback) {
       notify('Pin deleted.');
     },
     onCopyPin(pin) {
-      const flowSources = Array.isArray(seedFeedback.sourceFiles) && seedFeedback.sourceFiles.length ? { [seedFeedback.flowId]: seedFeedback.sourceFiles } : undefined;
-      return copyText(fb.formatFeedbackMarkdown([pin], { includeResolved: true, flowSources }), 'Pin copied for Agent.');
+      const flowSources = seedFeedback.flowSources || (Array.isArray(seedFeedback.sourceFiles) && seedFeedback.sourceFiles.length ? { [seedFeedback.flowId]: seedFeedback.sourceFiles } : undefined);
+      return copyText(fb.formatFeedbackMarkdown([pin], { includeResolved: true, flowTitles: seedFeedback.flowTitles, flowSources }), 'Pin copied for Agent.');
     },
     onCopyFlow() {
-      const flowSources = Array.isArray(seedFeedback.sourceFiles) && seedFeedback.sourceFiles.length ? { [seedFeedback.flowId]: seedFeedback.sourceFiles } : undefined;
-      return copyText(fb.formatFeedbackMarkdown(pins, { flowSources }), 'Open pins copied for Agent.');
+      const flowSources = seedFeedback.flowSources || (Array.isArray(seedFeedback.sourceFiles) && seedFeedback.sourceFiles.length ? { [seedFeedback.flowId]: seedFeedback.sourceFiles } : undefined);
+      return copyText(fb.formatFeedbackMarkdown(pins, { flowTitles: seedFeedback.flowTitles, flowSources }), 'Open pins copied for Agent.');
     },
     onStepMove(delta, ctx) {
-      const track = sections.filter(s => s.dataset.scenarioId === ctx.scenarioId);
+      const track = sections.filter(s => (!ctx.flowId || s.dataset.flowId === ctx.flowId) && s.dataset.scenarioId === ctx.scenarioId);
       const idx = track.findIndex(s => s.dataset.stepId === ctx.stepId);
       const next = track[idx + delta];
       if (!next) return;
@@ -195,14 +207,37 @@ function snapshotReader(mountMap, createFeedback) {
   });
   function syncNodeBadges() {
     if (!fb) return;
-    const counts = fb.pinCountMap(pins, seedFeedback.flowId);
+    const byFlow = new Map();
+    const getCounts = fId => {
+      if (!byFlow.has(fId)) byFlow.set(fId, fb.pinCountMap(pins, fId));
+      return byFlow.get(fId);
+    };
+    const flowTotals = new Map();
+    for (const pin of pins) {
+      if (pin.status === 'resolved' || !pin.flowId) continue;
+      flowTotals.set(pin.flowId, (flowTotals.get(pin.flowId) || 0) + 1);
+    }
     for (const node of document.querySelectorAll('.node[data-frame]')) {
       const badge = node.querySelector('[data-pin-badge]');
       if (!badge) continue;
+      const nodeFlow = node.dataset.flow || seedFeedback.flowId;
+      const counts = getCounts(nodeFlow);
+      const prefix = node.dataset.flow ? nodeFlow + '::' : '';
       const tracks = (node.dataset.tracks || '').split(/\s+/).filter(Boolean).map(id => {
-        try { return decodeURIComponent(id); } catch { return id; }
+        try {
+          const decoded = decodeURIComponent(id);
+          return prefix && decoded.startsWith(prefix) ? decoded.slice(prefix.length) : decoded;
+        } catch { return id; }
       });
       const count = fb.countNodeOpenPins(counts, tracks.length ? tracks : [node.dataset.track || ''], node.dataset.frame || '');
+      badge.hidden = !count;
+      badge.textContent = count ? String(count) : '';
+      const label = `${count} open ${count === 1 ? 'pin' : 'pins'}`;
+      badge.setAttribute('aria-label', label);
+      badge.title = label;
+    }
+    for (const badge of document.querySelectorAll('[data-cluster-pin-badge]')) {
+      const count = flowTotals.get(badge.dataset.clusterPinBadge) || 0;
       badge.hidden = !count;
       badge.textContent = count ? String(count) : '';
       const label = `${count} open ${count === 1 ? 'pin' : 'pins'}`;
@@ -228,6 +263,8 @@ function snapshotReader(mountMap, createFeedback) {
     if (tabRes) { tabRes.textContent = `Resolved (${resolvedPins.length})`; tabRes.setAttribute('aria-pressed', String(feedbackFilter === 'resolved')); }
     const copyAll = document.querySelector('#feedback-copy-all');
     if (copyAll) { copyAll.disabled = openPins.length === 0; copyAll.textContent = openPins.length ? `Copy for Agent (${openPins.length})` : 'Copy for Agent'; }
+    const copyLink = document.querySelector('#feedback-copy-link');
+    if (copyLink) copyLink.disabled = pins.length === 0;
     const dlJson = document.querySelector('#feedback-download-json');
     if (dlJson) dlJson.disabled = pins.length === 0;
     const list = document.querySelector('#feedback-drawer-list');
@@ -273,7 +310,7 @@ function snapshotReader(mountMap, createFeedback) {
     let repro = [];
     try { viewport = section.dataset.viewport ? JSON.parse(section.dataset.viewport) : null; } catch {}
     try { repro = section.dataset.repro ? JSON.parse(section.dataset.repro) : []; } catch {}
-    const track = sections.filter(s => s.dataset.scenarioId === section.dataset.scenarioId);
+    const track = sections.filter(s => (!section.dataset.flowId || s.dataset.flowId === section.dataset.flowId) && s.dataset.scenarioId === section.dataset.scenarioId);
     const stepIndex = track.indexOf(section);
     pinLightbox?.open({
       src: img.src,
@@ -283,8 +320,8 @@ function snapshotReader(mountMap, createFeedback) {
       focusPinId,
       stepIndex,
       stepTotal: track.length,
-      flowId: seedFeedback.flowId || 'flow',
-      flowTitle: seedFeedback.flowTitle || document.title,
+      flowId: section.dataset.flowId || seedFeedback.flowId || 'flow',
+      flowTitle: section.dataset.flowTitle || seedFeedback.flowTitle || document.title,
       scenarioId: section.dataset.scenarioId || 'main',
       pathTitle: section.dataset.pathTitle || '',
       stepId: section.dataset.stepId || section.id,
@@ -307,8 +344,15 @@ function snapshotReader(mountMap, createFeedback) {
   document.querySelector('#feedback-drawer-close')?.addEventListener('click', () => setDrawer(false));
   document.querySelector('#feedback-copy-all')?.addEventListener('click', () => {
     if (!fb) return;
-    const flowSources = Array.isArray(seedFeedback.sourceFiles) && seedFeedback.sourceFiles.length ? { [seedFeedback.flowId]: seedFeedback.sourceFiles } : undefined;
-    void copyText(fb.formatFeedbackMarkdown(pins, { flowSources }), 'Open pins copied for Agent.');
+    const flowSources = seedFeedback.flowSources || (Array.isArray(seedFeedback.sourceFiles) && seedFeedback.sourceFiles.length ? { [seedFeedback.flowId]: seedFeedback.sourceFiles } : undefined);
+    void copyText(fb.formatFeedbackMarkdown(pins, { flowTitles: seedFeedback.flowTitles, flowSources }), 'Open pins copied for Agent.');
+  });
+  document.querySelector('#feedback-copy-link')?.addEventListener('click', async () => {
+    if (!fb || !pins.length) return;
+    const token = await fb.encodePinsToken(pins);
+    const isWeb = location.protocol === 'http:' || location.protocol === 'https:';
+    const payload = isWeb ? `${location.origin}${location.pathname}#pins=${token}` : `flow-atlas-pins:${token}`;
+    await copyText(payload, isWeb ? 'Review link copied.' : 'Review token copied.');
   });
   document.querySelector('#feedback-download-json')?.addEventListener('click', downloadPinsJson);
   fbDrawer?.addEventListener('click', event => {
@@ -318,7 +362,7 @@ function snapshotReader(mountMap, createFeedback) {
     if (jumpBtn) {
       const pin = pins.find(p => p.id === jumpBtn.dataset.drawerJump);
       if (!pin) return;
-      const targetSec = sections.find(s => s.dataset.scenarioId === pin.scenarioId && s.dataset.stepId === pin.stepId);
+      const targetSec = sections.find(s => (!pin.flowId || !s.dataset.flowId || s.dataset.flowId === pin.flowId) && s.dataset.scenarioId === pin.scenarioId && s.dataset.stepId === pin.stepId);
       if (targetSec) { setDrawer(false); go(targetSec.id, false); openSectionZoom(targetSec, pin.id); }
       return;
     }
@@ -355,8 +399,37 @@ function snapshotReader(mountMap, createFeedback) {
     clearTimeout(timer); timer = undefined;
     setPlayState(false);
   }
+  function showAtlas() {
+    if (!atlasOverview) return;
+    stop();
+    inAtlas = true;
+    atlasOverview.hidden = false;
+    for (const panel of flowPanels) panel.hidden = true;
+    if (atlasBack) atlasBack.hidden = true;
+    if (play) play.hidden = true;
+    if (atlasSelect) atlasSelect.value = '__atlas__';
+    if (headerTitle && seedFeedback.projectTitle) headerTitle.textContent = seedFeedback.projectTitle;
+    hydrate(atlasOverview);
+    const atlasMapEl = atlasOverview.querySelector('.map');
+    if (atlasMapEl) {
+      if (!graphs.has(atlasOverview)) graphs.set(atlasOverview, mountMap(atlasMapEl));
+      graphs.get(atlasOverview).reveal();
+    }
+  }
   function show(id, focus) {
+    if (atlasOverview && (!id || id === 'atlas')) {
+      showAtlas();
+      return;
+    }
+    inAtlas = false;
+    if (atlasOverview) atlasOverview.hidden = true;
     active = sections.find(section => section.id === id) || sections.find(section => section.hasAttribute('data-start')) || sections[0];
+    const activePanel = active.closest('[data-flow-panel]');
+    for (const panel of flowPanels) panel.hidden = panel !== activePanel;
+    if (atlasBack) atlasBack.hidden = !flowPanels.length;
+    if (play) play.hidden = false;
+    if (atlasSelect && activePanel) atlasSelect.value = activePanel.dataset.flowPanel;
+    if (headerTitle && active.dataset.flowTitle) headerTitle.textContent = active.dataset.flowTitle;
     for (const section of sections) {
       section.hidden = section !== active;
       if (section.dataset.path === active.dataset.path) hydrate(section);
@@ -379,9 +452,23 @@ function snapshotReader(mountMap, createFeedback) {
     if (location.hash !== '#' + id) location.hash = id;
     show(id, focus);
   }
+  if (atlasBack) {
+    atlasBack.onclick = () => go('atlas', false);
+  }
+  if (atlasSelect) {
+    atlasSelect.onchange = () => {
+      const val = atlasSelect.value;
+      if (val === '__atlas__') { go('atlas', false); return; }
+      const targetPanel = flowPanels.find(p => p.dataset.flowPanel === val);
+      const targetSec = targetPanel?.querySelector('[data-start]') || targetPanel?.querySelector('[data-step]');
+      if (targetSec) go(targetSec.id, false);
+    };
+  }
   window.addEventListener('hashchange', () => {
     stop();
     const id = location.hash.slice(1);
+    if (id.includes('pins=')) return;
+    if (atlasOverview && (!id || id === 'atlas')) { showAtlas(); return; }
     if (id !== active?.id && (!id || sections.some(section => section.id === id))) show(id, true);
   });
   window.addEventListener('beforeprint', () => hydrate(document));
@@ -423,7 +510,10 @@ function snapshotReader(mountMap, createFeedback) {
     const node = event.target.closest('.node[data-jump]');
     if (!node) return;
     const step = document.getElementById(node.hash.slice(1));
-    if (step) openSectionZoom(step);
+    if (step) {
+      if (inAtlas) go(step.id, false);
+      openSectionZoom(step);
+    }
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && fbDrawer && !fbDrawer.hidden && !lightbox?.open) {
@@ -452,6 +542,7 @@ function snapshotReader(mountMap, createFeedback) {
     }
     if (event.defaultPrevented || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
     if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+    if (inAtlas) return;
     if (event.target.closest('input, textarea, select, [contenteditable], dialog[open], .path-menu-pop')) return;
     const track = sections.filter(s => s.dataset.path === active?.dataset.path);
     const delta = event.key === 'ArrowLeft' ? -1 : 1;
@@ -474,7 +565,20 @@ function snapshotReader(mountMap, createFeedback) {
     };
   }
   syncFeedback();
-  show(location.hash.slice(1), false);
+  const rawHash = location.hash.slice(1);
+  show(rawHash.includes('pins=') ? '' : rawHash, false);
+  if (rawHash.includes('pins=') && fb) {
+    fb.decodePinsToken(location.hash).then(incoming => {
+      if (!Array.isArray(incoming) || !incoming.length) return;
+      const existingIds = new Set(pins.map(p => p.id));
+      const added = incoming.filter(p => p && typeof p === 'object' && !existingIds.has(p.id));
+      if (!added.length) return;
+      pins = [...pins, ...added];
+      persistPins();
+      syncFeedback();
+      notify(`Loaded ${added.length} review ${added.length === 1 ? 'pin' : 'pins'} from link.`);
+    });
+  }
   if (window.innerWidth > 1040) window.scrollTo(0, 0);
 }
 function factRows(entries) {
@@ -485,7 +589,11 @@ function factRows(entries) {
     return `<div class="${isLong ? 'is-long' : ''}"><dt>${escape(name)}</dt><dd>${escape(summary.text)}${isLong ? `<button type="button" class="inline-toggle" data-toggle-next data-label-closed="Expand" data-label-open="Collapse" aria-expanded="false">Expand</button><div class="dd-full" hidden>${escape(clean)}</div>` : ''}</dd></div>`;
   }).join('')}</dl>`;
 }
-function framePage(path, frame, pathIndex, index, start, imageIds) {
+function framePage(path, frame, pathIndex, index, start, imageIds, options = {}) {
+  const prefix = options.prefix || '';
+  const pathKey = `${prefix}${pathIndex}`;
+  const flowId = options.flowId || '';
+  const flowTitle = options.flowTitle || '';
   const prior = path.frames[index - 1], change = keyChange(prior, frame);
   const outcome = change ? '' : frame.facts?.Feedback;
   const checkedLabels = new Set((frame.checks || []).map(c => c.label));
@@ -499,7 +607,7 @@ function framePage(path, frame, pathIndex, index, start, imageIds) {
     if (isRelevant) activeFacts.push(entry);
     else quietFacts.push(entry);
   }
-  const target = step => `step-${pathIndex}-${step}`;
+  const target = step => `${prefix}step-${pathIndex}-${step}`;
   const move = (step, label) => `<a data-jump href="#${target(step)}">${label}</a>`;
   const distinctTrigger = normalizeText(frame.trigger) && normalizeText(frame.trigger) !== normalizeText(frame.title) ? normalizeText(frame.trigger) : '';
   const pathParts = splitPathTitle(path.title);
@@ -509,7 +617,7 @@ function framePage(path, frame, pathIndex, index, start, imageIds) {
   const imgId = imageIds.get(frame.image) || '';
   const reproJson = JSON.stringify(buildReproSteps(path, frame));
   const viewportJson = frame.viewport ? JSON.stringify(frame.viewport) : '';
-  return `<section class="state" data-step data-path="${pathIndex}" data-scenario-id="${escape(path.id)}" data-step-id="${escape(frame.id)}" data-path-title="${escape(path.title)}" data-step-title="${escape(frame.title)}" data-img-id="${escape(imgId)}" data-page-url="${escape(frame.pageUrl || '')}" data-viewport="${escape(viewportJson)}" data-repro="${escape(reproJson)}" id="${target(index)}"${start ? ' data-start' : ''}>
+  return `<section class="state" data-step data-path="${escape(pathKey)}" data-flow-id="${escape(flowId)}" data-flow-title="${escape(flowTitle)}" data-scenario-id="${escape(path.id)}" data-step-id="${escape(frame.id)}" data-path-title="${escape(path.title)}" data-step-title="${escape(frame.title)}" data-img-id="${escape(imgId)}" data-page-url="${escape(frame.pageUrl || '')}" data-viewport="${escape(viewportJson)}" data-repro="${escape(reproJson)}" id="${target(index)}"${start ? ' data-start' : ''}>
     <p class="kicker" title="${escape(path.title)}">${escape(pathParts.primary)} · State ${index + 1} of ${path.frames.length}</p>
     ${pathParts.detail ? `<p class="path-sub">${escape(pathParts.detail)}</p>` : ''}
     <h2 tabindex="-1">${escape(frame.title)}</h2>${distinctTrigger ? `<p class="trigger">${escape(distinctTrigger)}</p>` : ''}${outcome ? `<p>${escape(summarizeValue(outcome, { maxLen: 160 }).text)}</p>` : ''}${change ? pair(change) : ''}
@@ -521,15 +629,17 @@ function framePage(path, frame, pathIndex, index, start, imageIds) {
     </details><nav class="moves" aria-label="Step through ${escape(path.title)}">
       ${index > 0 ? move(index - 1, '← Previous state') : ''}${index + 1 < path.frames.length ? move(index + 1, 'Next state →') : ''}</nav></section>`;
 }
-function mapContent(context, paths, imageIds, pinCounts) {
+function mapContent(context, paths, imageIds, pinCounts, options = {}) {
   const { flow, scenario, frame } = context;
+  const prefix = options.prefix || '';
   const maps = paths.map((path, index) => {
     const template = document.createElement('template');
-    template.innerHTML = mapView({ ...flow, scenarios: paths }, path, focusFrame(path), 'journey-map-' + index, {
+    template.innerHTML = mapView({ ...flow, scenarios: paths }, path, focusFrame(path), `${prefix}journey-map-${index}`, {
       imageRef: src => imageIds.get(src) || '',
       pinCounts,
       showDensityToggle: false,
-      showAllToggle: false
+      showAllToggle: false,
+      showAllBranches: path === paths[0] && paths.length > 2 && paths.length <= 12
     });
     for (const button of template.content.querySelectorAll('button[data-frame], button[data-case]')) {
       const track = paths.find(item => item.id === (button.dataset.track || button.dataset.case));
@@ -542,17 +652,57 @@ function mapContent(context, paths, imageIds, pinCounts) {
       }
       if (button.hasAttribute('data-path-item')) anchor.setAttribute('data-path-item', '');
       anchor.dataset.jump = '';
-      anchor.href = '#step-' + paths.indexOf(track) + '-' + track.frames.findIndex(item => item.id === step);
+      anchor.href = '#' + prefix + 'step-' + paths.indexOf(track) + '-' + track.frames.findIndex(item => item.id === step);
       if (button.hasAttribute('aria-label')) anchor.setAttribute('aria-label', button.getAttribute('aria-label'));
       if (button.classList.contains('fork-choice') && track === path) anchor.setAttribute('aria-current', 'true');
       anchor.append(...button.childNodes);
       button.replaceWith(anchor);
     }
-    return `<div class="path" data-map="${index}" id="path-${index}"${path === scenario ? '' : ' hidden'}>${template.innerHTML}</div>`;
+    return `<div class="path" data-map="${escape(prefix + index)}" id="${escape(prefix + 'path-' + index)}"${path === scenario ? '' : ' hidden'}>${template.innerHTML}</div>`;
   }).join('');
-  return `<div class="flow-shell"><nav aria-label="Walkthrough paths" id="paths" class="navigator">${maps}</nav>
-    <main id="walkthrough">${paths.flatMap((path, p) =>
-    path.frames.map((item, i) => framePage(path, item, p, i, path === scenario && item.id === frame.id, imageIds))).join('')}</main></div>`;
+  return `<div class="flow-shell"><nav aria-label="Walkthrough paths" id="${escape(prefix + 'paths')}" class="navigator">${maps}</nav>
+    <main id="${escape(prefix + 'walkthrough')}" class="walkthrough-pane">${paths.flatMap((path, p) =>
+    path.frames.map((item, i) => framePage(path, item, p, i, path === scenario && item.id === frame.id, imageIds, {
+      prefix, flowId: flow.id, flowTitle: flow.title
+    }))).join('')}</main></div>`;
+}
+function convertAtlasMarkup(markup, flows) {
+  const flowIndexMap = new Map(flows.map((f, i) => [f.id, i]));
+  const template = document.createElement('template');
+  template.innerHTML = markup;
+  for (const button of template.content.querySelectorAll('button[data-atlas-flow], button[data-frame][data-flow]')) {
+    const flowId = button.dataset.atlasFlow || button.dataset.flow;
+    const flowIdx = flowIndexMap.get(flowId);
+    const targetFlow = flowIdx !== undefined ? flows[flowIdx] : null;
+    if (!targetFlow) continue;
+    const paths = targetFlow.scenarios || [];
+    const main = primaryPath(targetFlow);
+    const track = paths.find(s => s.id === button.dataset.track) || main;
+    const pathIdx = Math.max(0, paths.indexOf(track));
+    const stepId = button.dataset.frame || focusFrame(track)?.id || track.frames[0]?.id;
+    const stepIdx = Math.max(0, track.frames.findIndex(item => item.id === stepId));
+    const anchor = document.createElement('a');
+    anchor.className = button.className;
+    if (button.title) anchor.title = button.title;
+    for (const attr of ['style', 'data-from', 'data-to', 'data-flow', 'data-atlas-flow', 'data-track', 'data-tracks', 'data-frame']) {
+      if (button.hasAttribute(attr)) anchor.setAttribute(attr, button.getAttribute(attr));
+    }
+    anchor.dataset.jump = '';
+    anchor.href = `#flow-${flowIdx}-step-${pathIdx}-${stepIdx}`;
+    if (button.hasAttribute('aria-label')) anchor.setAttribute('aria-label', button.getAttribute('aria-label'));
+    anchor.append(...button.childNodes);
+    button.replaceWith(anchor);
+  }
+  return template.innerHTML;
+}
+function allPinCountsMap(pins) {
+  const map = new Map();
+  for (const pin of pins || []) {
+    if (pin?.status === 'resolved' || !pin?.flowId || !pin?.scenarioId || !pin?.stepId) continue;
+    const key = `${pin.flowId}::${pin.scenarioId}::${pin.stepId}`;
+    map.set(key, (map.get(key) || 0) + 1);
+  }
+  return map;
 }
 function comparisonContent(context, changes, images) {
   if (!changes.length) return `<main><h2>${context.previous ? 'No behavior changes' : 'First capture recorded'}</h2>
@@ -570,7 +720,7 @@ button,summary{cursor:pointer;font:inherit}button{padding:6px 12px;border-radius
 #theme-toggle{background:var(--panel);color:var(--ink);border-color:var(--line-strong);font-weight:500}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:12px;flex:none}
-.header-actions{display:flex;align-items:center;gap:8px;flex:none}
+.header-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%}
 #play{display:inline-flex;align-items:center;gap:6px}
 .play-ico{font-size:10px;line-height:1}
 .brand{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:650;color:var(--ink)}.brand img{margin:0;border-radius:7px}
@@ -579,9 +729,15 @@ header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-betw
 h1,h2,h3,p,figure,dl,dd{margin:0}h1{font-size:clamp(18px,2vw,23px);line-height:1.18;letter-spacing:-.025em;font-weight:650;margin:3px 0 1px}
 h2{font-size:17px;line-height:1.25;font-weight:650;letter-spacing:-.015em;margin:3px 0}p+p{margin-top:5px}
 .flow-shell{display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,31vw,470px);gap:14px;flex:1;min-height:0;align-items:stretch}
-.navigator,#walkthrough{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-sm);overflow:hidden;height:100%;display:flex;flex-direction:column}
+.navigator,#walkthrough,.walkthrough-pane{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-sm);overflow:hidden;height:100%;display:flex;flex-direction:column}
 .navigator .path{flex:1;min-height:0;display:flex;flex-direction:column}
-#walkthrough{overflow-y:auto;scrollbar-width:thin}
+#walkthrough,.walkthrough-pane{overflow-y:auto;scrollbar-width:thin}
+.atlas-overview-shell{flex:1;min-height:0;display:flex;flex-direction:column}
+.atlas-overview-shell .navigator{flex:1;min-height:0}
+.atlas-flow-panel{flex:1;min-height:0;display:flex;flex-direction:column}
+#atlas-back{background:var(--panel);color:var(--ink);border-color:var(--line-strong);font-weight:550}
+#atlas-back:hover{background:var(--hover)}
+#atlas-flow-select{padding:5px 10px;border-radius:8px;border:1px solid var(--line-strong);background:var(--panel);color:var(--ink);font:12px/1.3 var(--font-sans);font-weight:550;max-width:min(240px,100%);min-width:0}
 .state{padding:16px 18px 18px;overflow-wrap:anywhere}.state h2:focus{outline:0}.trigger{font-size:12px;margin:8px 0 10px;padding:8px 11px;border-radius:10px;background:var(--raised);border:1px solid var(--line);color:var(--ink)}
 .pair{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:8px 11px;margin:8px 0}.pair>span{display:block;color:var(--subtle);margin-bottom:4px}.pair-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 5px}.pair s{font-family:var(--font-mono);font-size:11px;color:var(--muted);padding:1px 6px;border-radius:5px;background:var(--panel);border:1px solid var(--line)}.pair strong{font-family:var(--font-mono);font-size:11px;color:var(--inv-ink);background:var(--inv-bg);padding:2px 7px;border-radius:5px}
 .inline-toggle{display:inline-block;margin-top:6px;padding:2px 7px;border-radius:6px;border:1px solid var(--line-strong);background:var(--panel);color:var(--muted);font-size:11px;font-weight:500}.inline-toggle:hover{color:var(--ink);background:var(--hover)}
@@ -602,11 +758,70 @@ dialog::backdrop{background:rgba(0,0,0,.58);backdrop-filter:blur(4px)}
 .dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}.dialog-head h2{font-size:15px;font-weight:600;margin:0}.dialog-head button{min-width:30px;min-height:30px;padding:0;border-radius:8px;font-size:16px;background:var(--panel);color:var(--ink);border:1px solid var(--line-strong)}
 dialog img{display:block;max-height:80dvh;max-width:92vw;width:auto;height:auto;margin:auto;background:var(--thumb-bg);border-radius:0}
 [hidden]{display:none!important}
-@media(max-width:1040px){body{height:auto;display:block}.flow-shell{grid-template-columns:minmax(0,1fr);height:auto;min-height:0}.navigator,#walkthrough{height:auto;overflow:visible}}
+@media(max-width:1040px){body{height:auto;display:block}.flow-shell{grid-template-columns:minmax(0,1fr);height:auto;min-height:0}.navigator{height:auto;overflow:hidden}#walkthrough,.walkthrough-pane{height:auto;overflow:visible}}
 @media print{.flow-shell{display:block;height:auto}.navigator,#play,#theme-toggle,.moves,.shot-expand-hint,.inline-toggle{display:none!important}.state[hidden]{display:block!important}.state,figure{break-inside:avoid}}
 `;
 export async function createSnapshot(context) {
-  const { flow, scenario, view, example } = context;
+  const { flow, scenario, view, example, report, projectName = 'Flow Atlas' } = context;
+  const isAtlas = view === 'atlas' && Boolean(report?.flows?.length);
+  if (isAtlas) {
+    const flows = report.flows.filter(f => Array.isArray(f.scenarios) && f.scenarios.length);
+    const screenshots = flows.flatMap(f => f.scenarios.flatMap(s => (s.frames || []).map(item => item.image)));
+    const assetURL = context.assetURL || (path => path);
+    const [images, mark, mapStyles] = await Promise.all([
+      embedImages(screenshots, assetURL),
+      embedImage(assetURL('/mark.svg'), 'image/svg+xml').catch(() => null),
+      document.querySelector('#flow-map-style')?.textContent ?? fetch('/flow-map.css').then(response => {
+        if (!response.ok) throw Error('The flow map stylesheet could not be included.');
+        return response.text();
+      })
+    ]);
+    const allPins = context.feedback?.pins || [];
+    const { imageIds, storeJson } = buildImageStore(images);
+    const hitMapsJson = buildHitMapStore(flows.flatMap(f => f.scenarios || []), imageIds);
+    const flowTitles = Object.fromEntries(flows.map(f => [f.id, f.title]));
+    const flowSources = Object.fromEntries(
+      flows.filter(f => Array.isArray(f.source?.files) && f.source.files.length).map(f => [f.id, f.source.files])
+    );
+    const feedbackJson = JSON.stringify({
+      flowId: flows[0].id,
+      flowTitle: projectName,
+      projectTitle: projectName,
+      flowTitles,
+      flowSources,
+      captureId: report.id || report.captured || 'atlas-snapshot',
+      pins: allPins
+    }).replace(/</g, '\\u003c');
+    const rawAtlas = atlasView({ ...report, flows }, {}, 'atlas-overview-map', {
+      imageRef: src => imageIds.get(src) || '',
+      allPinCounts: allPinCountsMap(allPins),
+      showDensityToggle: false
+    });
+    const overviewHtml = `<div class="atlas-overview-shell" data-atlas-overview><nav aria-label="Bird's-eye flow atlas" class="navigator">${convertAtlasMarkup(rawAtlas, flows)}</nav></div>`;
+    const panelsHtml = flows.map((item, flowIdx) => {
+      const sc = primaryPath(item);
+      const fr = focusFrame(sc) || sc.frames?.[0];
+      const paths = [sc, ...item.scenarios.filter(p => p !== sc)];
+      const content = mapContent({ flow: item, scenario: sc, frame: fr }, paths, imageIds, pinCountMap(allPins, item.id), { prefix: `flow-${flowIdx}-` });
+      return `<div class="atlas-flow-panel" data-flow-panel="${flowIdx}" hidden>${content}</div>`;
+    }).join('');
+    const selectOptions = [
+      '<option value="__atlas__">Atlas overview (' + flows.length + ' flows)</option>',
+      ...flows.map((f, i) => `<option value="${i}">${escape(f.title)} (${f.scenarios.length})</option>`)
+    ].join('');
+    const time = when(report.captured);
+    const script = `(${snapshotReader.toString()})(${mountFlowMap.toString()},${createFeedbackRuntime.toString()});`.replace(/\r\n?/g, '\n');
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(script));
+    const scriptPolicy = "'sha256-" + btoa(String.fromCharCode(...new Uint8Array(digest))) + "'";
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src ${scriptPolicy}; base-uri 'none'; form-action 'none'">
+  ${mark ? `<link rel="icon" type="image/svg+xml" href="${mark}">` : ''}
+  <title>${escape(projectName)} · Flow Atlas</title><style>${sheet}\n${offlinePinStyles}\n${mapStyles}</style></head><body>
+  <header><div><div class="brand">${mark ? `<img src="${mark}" width="24" height="24" alt="">` : ''}Flow Atlas</div><h1 id="export-header-title">${escape(projectName)}</h1>
+  <p class="muted">${flows.length} flows · Interactive bird's-eye atlas${time ? ' · Captured ' + escape(time) : ''}</p></div><div class="header-actions"><button id="atlas-back" type="button" hidden>← Atlas</button><select id="atlas-flow-select" aria-label="Jump to flow">${selectOptions}</select><button id="play" type="button" hidden><span class="play-ico" aria-hidden="true">▶</span><span class="play-lbl">Play walkthrough</span></button><button id="feedback-btn" type="button" aria-expanded="false" aria-controls="feedback-drawer" hidden>Feedback</button><button id="theme-toggle" type="button" hidden>Dark</button></div></header>
+  ${overviewHtml}${panelsHtml}${offlinePinOverlaysMarkup}<script type="application/json" id="atlas-images">${storeJson}</script><script type="application/json" id="atlas-hitmaps">${hitMapsJson}</script><script type="application/json" id="atlas-feedback">${feedbackJson}</script><script>${script}</script></body></html>`;
+    return { blob: new Blob([html], { type: 'text/html;charset=utf-8' }), name: 'flow-atlas-overview.html' };
+  }
   const isMap = view === 'map', isExample = view === 'example';
   const paths = isMap ? includedPaths(context) : [];
   const changes = isExample ? [example] : context.changes;
@@ -650,7 +865,9 @@ export async function createSnapshot(context) {
 export function openShare(context) {
   const dialog = document.querySelector('#share-dialog'), download = dialog.querySelector('#download');
   const status = dialog.querySelector('#share-status');
-  dialog.querySelector('#share-title').textContent = context.view === 'map' ? context.scenario.title : context.view === 'example' ? context.example.title : context.flow.title + ' changes';
+  dialog.querySelector('#share-title').textContent = context.view === 'atlas'
+    ? (context.projectName || 'Flow Atlas overview')
+    : context.view === 'map' ? context.scenario.title : context.view === 'example' ? context.example.title : context.flow.title + ' changes';
   dialog.querySelector('#share-scope').textContent = scopeText(context);
   status.textContent = '';
   dialog.querySelector('#copy').onclick = async () => {

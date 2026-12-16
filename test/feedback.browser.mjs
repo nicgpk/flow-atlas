@@ -10,6 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { launchBrowser } from '../lib/capture.mjs';
 import { project } from '../lib/config.mjs';
 import { exportWalkthrough } from '../lib/export.mjs';
+import { encodePinsTokenSync, feedbackMarkdownPath } from '../lib/feedback.mjs';
 
 function cleanEnv(extra = {}) {
   const env = { ...process.env, FLOW_WATCH: '0', ...extra };
@@ -123,7 +124,7 @@ test('live viewer captures hit-maps, drops pins persisted to feedback.json, and 
     const visibleBadges = await page.locator('.node-pin-badge:not([hidden])').count();
     assert.ok(visibleBadges >= 1);
 
-    // Open Feedback drawer and Copy for Agent
+    // Open Feedback drawer, Copy for Agent, and test Import link into .flow-atlas/feedback.json + FEEDBACK.md
     await page.locator('#feedback-btn').click();
     await page.locator('#feedback-drawer:not([hidden])').waitFor({ state: 'visible' });
     await page.locator('#feedback-copy-all').click();
@@ -131,7 +132,29 @@ test('live viewer captures hit-maps, drops pins persisted to feedback.json, and 
     assert.match(copied, /Tighten header spacing on this state/);
     assert.match(copied, /npx flow-atlas capture review/);
 
-    // Export offline HTML with existing pin and verify interactive offline pinning with zero CSP errors
+    const importToken = encodePinsTokenSync([{
+      id: 'pin_from_link01',
+      flowId: 'review',
+      flowTitle: 'Review a change',
+      scenarioId: 'main',
+      pathTitle: 'Approve a change',
+      stepId: 'review',
+      stepTitle: 'In review',
+      x: 0.25,
+      y: 0.35,
+      note: 'Imported from review link'
+    }]);
+    await page.locator('#feedback-import-btn').click();
+    await page.locator('#feedback-import-input').fill(`https://example.com/walkthrough.html#pins=${importToken}`);
+    await page.locator('#feedback-import-submit').click();
+    await page.locator('.drawer-pin-note', { hasText: 'Imported from review link' }).waitFor({ state: 'visible' });
+
+    const afterImportDisk = JSON.parse(await readFile(feedbackFile, 'utf8'));
+    assert.equal(afterImportDisk.pins.length, 2);
+    const mdAfterImport = await readFile(feedbackMarkdownPath(feedbackFile), 'utf8');
+    assert.match(mdAfterImport, /Imported from review link/);
+
+    // Export offline HTML with existing pins and verify interactive offline pinning + compressed review link with zero CSP errors
     const outHtml = join(scratch, 'review-walkthrough.html');
     await exportWalkthrough({
       out: outHtml,
@@ -142,6 +165,16 @@ test('live viewer captures hit-maps, drops pins persisted to feedback.json, and 
       rootDir: project
     });
     const offlinePage = await context.newPage();
+    await offlinePage.addInitScript(() => {
+      let copied = '';
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async text => { copied = String(text); },
+          readText: async () => copied
+        }
+      });
+    });
     const offlineErrors = [];
     offlinePage.on('pageerror', err => offlineErrors.push(err.message));
     offlinePage.on('console', msg => {
@@ -149,7 +182,7 @@ test('live viewer captures hit-maps, drops pins persisted to feedback.json, and 
     });
     await offlinePage.goto('file:///' + outHtml.replace(/\\/g, '/'), { waitUntil: 'load' });
     await offlinePage.locator('#feedback-btn .pin-count-pill').waitFor({ state: 'visible' });
-    assert.equal(await offlinePage.locator('#feedback-btn .pin-count-pill').textContent(), '1');
+    assert.equal(await offlinePage.locator('#feedback-btn .pin-count-pill').textContent(), '2');
     // Expand screenshot in offline HTML and drop a new pin
     await offlinePage.locator('[data-step]:not([hidden]) [data-zoom-figure]').click();
     await offlinePage.locator('#lightbox[open]').waitFor({ state: 'visible' });
@@ -165,6 +198,26 @@ test('live viewer captures hit-maps, drops pins persisted to feedback.json, and 
     await offlinePage.reload({ waitUntil: 'load' });
     await offlinePage.locator('#feedback-btn').click();
     await offlinePage.locator('.drawer-pin-note', { hasText: 'Offline reviewer pin' }).waitFor({ state: 'visible' });
+
+    // Copy compressed review link/token and verify it loads in a brand-new context with empty localStorage
+    await offlinePage.locator('#feedback-copy-link').click();
+    await offlinePage.locator('#toast', { hasText: /Review (link|token) copied/ }).waitFor({ state: 'visible' });
+    const copiedReviewToken = await offlinePage.evaluate(() => navigator.clipboard.readText());
+    const tokenOnly = copiedReviewToken.replace(/^flow-atlas-pins:/, '');
+    assert.match(tokenOnly, /^(z1|u1)\.[A-Za-z0-9_-]+$/);
+
+    const freshContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const freshPage = await freshContext.newPage();
+    freshPage.on('pageerror', err => offlineErrors.push(err.message));
+    freshPage.on('console', msg => {
+      if (msg.type() === 'error') offlineErrors.push(msg.text());
+    });
+    await freshPage.goto('file:///' + outHtml.replace(/\\/g, '/') + '#pins=' + tokenOnly, { waitUntil: 'load' });
+    await freshPage.locator('#feedback-btn .pin-count-pill').waitFor({ state: 'visible' });
+    await freshPage.waitForFunction(() => document.querySelector('#feedback-btn .pin-count-pill')?.textContent === '3');
+    await freshPage.locator('#feedback-btn').click();
+    await freshPage.locator('.drawer-pin-note', { hasText: 'Offline reviewer pin' }).waitFor({ state: 'visible' });
+    await freshContext.close();
 
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(offlineErrors, []);

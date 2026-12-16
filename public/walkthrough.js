@@ -1,4 +1,4 @@
-import { flowGraph, flowGraphAll, graphLayouts, smoothEdge } from './flow-graph.js';
+import { atlasGraph, atlasLayouts, flowGraph, flowGraphAll, graphLayouts, smoothEdge } from './flow-graph.js';
 
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -278,7 +278,16 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
   return `<section class="map${showThumbs ? ' map-screens' : ' map-compact'}${multi ? ' map-multi' : ''}" id="${mapId}" aria-label="Flow map">
     ${branchBar}
     ${densityToggle ? `<div class="canvas-float-tr">${densityToggle}</div>` : ''}
-    <div class="canvas-float-bl">
+    ${zoomControlsMarkup()}
+    <div class="plot" tabindex="0" aria-label="Scrollable flow map"><div class="graph-stage" style="${style}"><div class="diagram">
+      ${wires(wide, 'wide')}${wires(narrow, 'narrow')}${wires(compact, 'compact')}${edgeLabels ? `<div class="edge-labels">${edgeLabels}</div>` : ''}<ol class="map-steps" role="list" aria-label="Flow steps">${nodes}</ol>
+    </div></div></div>
+    ${!multi && branch && (model.origin || model.join) ? `<p class="route-note sr-only">${model.origin ? 'Branches at ' + escape(model.origin.title) : ''}${model.origin && model.join ? ' · ' : ''}${model.join ? 'Rejoins at ' + escape(model.join.title) : ''}</p>` : ''}
+  </section>`;
+}
+
+function zoomControlsMarkup() {
+  return `<div class="canvas-float-bl">
       <div class="map-zoom" role="group" aria-label="Map zoom"><button type="button" data-map-zoom="out" aria-label="Zoom out" title="Zoom out (−)">−</button><button type="button" class="zoom-pct" data-map-zoom="actual" data-zoom-pct title="Reset to 100% (1)">100%</button><button type="button" data-map-zoom="in" aria-label="Zoom in" title="Zoom in (+)">+</button><button type="button" data-map-zoom="fit" aria-label="Fit map to view" title="Fit to view (0)">Fit</button><button type="button" data-map-reset aria-label="Reset node positions" title="Reset moved cards" hidden>Reset</button><button type="button" class="zoom-help-btn" data-zoom-help aria-label="Keyboard shortcuts" aria-expanded="false" title="Pan &amp; zoom shortcuts">?</button></div>
       <div class="zoom-help-pop" data-zoom-help-pop hidden>
         <div class="shortcut-row"><span>Move card</span><kbd>Drag card</kbd></div>
@@ -289,10 +298,179 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
         <div class="shortcut-row"><span>Fit / 100%</span><kbd>0</kbd> / <kbd>1</kbd></div>
         <div class="shortcut-row"><span>Step prev/next</span><kbd>←</kbd> <kbd>→</kbd></div>
       </div>
-    </div>
-    <div class="plot" tabindex="0" aria-label="Scrollable flow map"><div class="graph-stage" style="${style}"><div class="diagram">
-      ${wires(wide, 'wide')}${wires(narrow, 'narrow')}${wires(compact, 'compact')}${edgeLabels ? `<div class="edge-labels">${edgeLabels}</div>` : ''}<ol class="map-steps" role="list" aria-label="Flow steps">${nodes}</ol>
+    </div>`;
+}
+
+export function atlasView(report, selection = {}, mapId = 'atlas-map', options = {}) {
+  const atlas = atlasGraph(report?.flows || []);
+  const resolveAsset = typeof options.assetURL === 'function' ? options.assetURL : null;
+  const resolveImageRef = typeof options.imageRef === 'function' ? options.imageRef : null;
+  const allPinCounts = options.allPinCounts instanceof Map ? options.allPinCounts : null;
+  const flowPinTotals = new Map();
+  if (allPinCounts) {
+    for (const [key, count] of allPinCounts) {
+      const flowId = key.split('::')[0];
+      flowPinTotals.set(flowId, (flowPinTotals.get(flowId) || 0) + count);
+    }
+  }
+  const clusterMeta = atlas.clusters.map(c => {
+    const scenarioById = new Map(c.flow.scenarios.map(item => [item.id, item]));
+    const nodeMeta = point => {
+      const fallbackId = point.mainIndex !== undefined ? c.main.id : point.branchId;
+      const track = scenarioById.get(fallbackId) || c.main;
+      const idx = point.mainIndex !== undefined ? point.mainIndex : point.branchIndex;
+      return {
+        track,
+        index: idx,
+        state: track.frames[idx],
+        tracks: Object.keys(point.tracks || { [track.id]: idx }),
+        enters: Boolean(point.isEntry)
+      };
+    };
+    return { ...c, scenarioById, nodeMeta };
+  });
+  const hasThumbs = Boolean((resolveAsset || resolveImageRef) && clusterMeta.some(c =>
+    c.graph.nodes.some(point => {
+      const { state } = c.nodeMeta(point);
+      return Boolean(safeImage(state?.image) && (resolveImageRef ? resolveImageRef(state.image) : resolveAsset(state.image)));
+    })
+  ));
+  const density = hasThumbs && options.density !== 'compact' ? 'screens' : 'compact';
+  const showThumbs = density === 'screens';
+  const { wide, narrow, compact } = atlasLayouts(atlas, { thumbnails: showThumbs });
+  const clusterById = new Map(clusterMeta.map(c => [c.id, c]));
+  const encodeTracks = list => escape(list.map(id => encodeURIComponent(id)).join(' '));
+  const position = (box, prefix) => ['x', 'y', 'width', 'height'].map(k => `--${prefix}${k}:${box[k]}px`).join(';');
+
+  function wires(layoutData, direction) {
+    const id = mapId + '-' + direction;
+    const vertical = direction !== 'wide';
+    const heads = [
+      ...['active', 'other'].map(kind => `<marker id="${id}-${kind}" markerWidth="10" markerHeight="10" refX="7.8" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path class="arrow-${kind}" d="M1,1.4 L8.6,5 L1,8.6 L2.8,5 Z"/></marker>`),
+      `<marker id="${id}-cross" markerWidth="11" markerHeight="11" refX="8.5" refY="5.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path class="arrow-cross" d="M1,1.5 L9.5,5.5 L1,9.5 L3,5.5 Z"/></marker>`
+    ].join('');
+    const intra = layoutData.clusters.map((cGeom, ci) => {
+      const c = clusterMeta[ci];
+      return c.graph.edges.map((edge, ei) => {
+        const kind = edge.main ? 'active' : 'other';
+        const tracksAttr = encodeTracks(edge.tracks.map(t => `${c.id}::${t}`));
+        const geom = smoothEdge(cGeom.edges[ei], cGeom.nodes[edge.from], cGeom.nodes[edge.to], vertical, cGeom.nodes);
+        const port = geom.start ? `<circle class="port port-${kind}" data-tracks="${tracksAttr}" cx="${geom.start.x}" cy="${geom.start.y}" r="4"/>` : '';
+        return `<path class="route-edge edge-${kind}" data-tracks="${tracksAttr}" d="${geom.d}" marker-end="url(#${id}-${kind})"/>${port}`;
+      }).join('');
+    }).join('');
+    const cross = layoutData.links.map(link => {
+      const port = link.geom.start ? `<circle class="port port-cross" data-cross-from="${escape(link.fromFlow)}" data-cross-to="${escape(link.toFlow)}" cx="${link.geom.start.x}" cy="${link.geom.start.y}" r="4.5"/>` : '';
+      return `<path class="route-edge edge-cross" data-cross-from="${escape(link.fromFlow)}" data-cross-to="${escape(link.toFlow)}" d="${link.geom.d}" marker-end="url(#${id}-cross)"/>${port}`;
+    }).join('');
+    return `<svg class="wires wires-${direction}" viewBox="0 0 ${layoutData.width} ${layoutData.height}" aria-hidden="true" focusable="false"><defs>${heads}</defs>${intra}${cross}</svg>`;
+  }
+
+  const intraPills = wide.clusters.flatMap((cGeom, ci) => {
+    const c = clusterMeta[ci];
+    return c.graph.edges.map((edge, ei) => {
+      const targetPoint = c.graph.nodes[edge.to];
+      const targetInfo = c.nodeMeta(targetPoint);
+      const preferredTrackId = edge.tracks.includes(c.main.id) ? c.main.id : (edge.tracks[0] || targetInfo.track.id);
+      const preferredTrack = c.scenarioById.get(preferredTrackId) || targetInfo.track;
+      const targetIdx = targetPoint.tracks?.[preferredTrack.id];
+      const targetFrame = preferredTrack.frames[targetIdx] || targetInfo.state;
+      const trigger = normalizeText(targetFrame?.trigger);
+      if (!trigger || trigger === normalizeText(targetFrame?.title)) return '';
+      const kind = edge.main ? 'active' : 'other';
+      const { mid } = smoothEdge(cGeom.edges[ei], cGeom.nodes[edge.from], cGeom.nodes[edge.to], false, cGeom.nodes);
+      const tracksAttr = encodeTracks(edge.tracks.map(t => `${c.id}::${t}`));
+      return `<button class="edge-pill edge-pill-${kind}" type="button" data-flow="${escape(c.id)}" data-frame="${escape(targetFrame.id)}" data-track="${escape(preferredTrack.id)}" data-tracks="${tracksAttr}" style="left:${mid.x}px;top:${mid.y}px" title="${escape(trigger)}" aria-label="Jump via ${escape(trigger)} to ${escape(targetFrame.title)}">${escape(trigger)}</button>`;
+    }).filter(Boolean);
+  });
+
+  const crossPills = wide.links.map(link => {
+    const targetCluster = clusterById.get(link.toFlow);
+    if (!targetCluster) return '';
+    const targetPoint = targetCluster.graph.nodes[link.toNodeIdx];
+    const targetInfo = targetPoint ? targetCluster.nodeMeta(targetPoint) : { track: targetCluster.main, state: targetCluster.main.frames[0] };
+    const pillText = normalizeText(link.label) || targetCluster.flow.title;
+    const mid = link.geom.mid;
+    return `<button class="edge-pill edge-pill-cross" type="button" data-flow="${escape(link.toFlow)}" data-track="${escape(targetInfo.track.id)}" data-frame="${escape(targetInfo.state.id)}" style="left:${mid.x}px;top:${mid.y}px" title="${escape(targetCluster.flow.title)}" aria-label="Follow link to ${escape(targetCluster.flow.title)} · ${escape(targetInfo.state.title)}">→ ${escape(pillText)}</button>`;
+  }).filter(Boolean);
+
+  const edgeLabels = [...intraPills, ...crossPills].join('');
+
+  const clusterBoxes = clusterMeta.map((c, ci) => {
+    const wBox = wide.clusters[ci], nBox = narrow.clusters[ci], cBox = compact.clusters[ci];
+    const clusterPins = flowPinTotals.get(c.id) || 0;
+    const pinBadge = `<span class="node-pin-badge atlas-cluster-pin-badge" data-cluster-pin-badge="${escape(c.id)}"${clusterPins ? '' : ' hidden'} aria-label="${clusterPins} open ${clusterPins === 1 ? 'pin' : 'pins'}" title="${clusterPins} open ${clusterPins === 1 ? 'pin' : 'pins'}">${clusterPins || ''}</span>`;
+    const scenarioCount = c.flow.scenarios.length;
+    const stepCount = c.graph.nodes.length;
+    return `<div class="atlas-cluster" data-cluster-flow="${escape(c.id)}" data-status="${c.status}" style="${position(wBox, '')};${position(nBox, 'n-')};${position(cBox, 'c-')}">
+      <button type="button" class="atlas-cluster-head" data-atlas-flow="${escape(c.id)}" title="Open ${escape(c.flow.title)}">
+        <span class="path-status-dot" data-status="${c.status}" aria-hidden="true"></span>
+        <span class="atlas-cluster-title">${escape(c.flow.title)}</span>
+        <span class="atlas-cluster-meta">${scenarioCount} ${scenarioCount === 1 ? 'path' : 'paths'} · ${stepCount} ${stepCount === 1 ? 'step' : 'steps'}</span>
+        ${pinBadge}
+        <span class="atlas-cluster-open" aria-hidden="true">Open →</span>
+      </button>
+    </div>`;
+  }).join('');
+
+  let globalNodeIdx = 0;
+  const nodes = clusterMeta.flatMap((c, ci) => {
+    const wNodes = wide.clusters[ci].nodes;
+    const nNodes = narrow.clusters[ci].nodes;
+    const cNodes = compact.clusters[ci].nodes;
+    return c.graph.nodes.map((point, ni) => {
+      const { track, index, state, tracks, enters } = c.nodeMeta(point);
+      const cue = stateCue(state.status, index, track.frames.length, enters);
+      const label = cueLabels[cue], title = escape(state.title);
+      const note = cue === 'mismatch' || cue === 'unverified' ? '<small class="node-note">' + label + '</small>' : '';
+      const safeSrc = showThumbs ? safeImage(state.image) : '';
+      const imgRef = safeSrc && resolveImageRef ? resolveImageRef(safeSrc) : '';
+      const src = safeSrc && !imgRef && resolveAsset ? resolveAsset(safeSrc) : '';
+      const stepNum = String(index + 1).padStart(2, '0');
+      const thumbImg = imgRef
+        ? `<img data-img="${escape(imgRef)}" alt="" loading="lazy" draggable="false">`
+        : src
+          ? `<img src="${escape(src)}" alt="" loading="lazy" draggable="false">`
+          : '<span class="thumb-placeholder">No screen</span>';
+      const thumb = showThumbs ? `<span class="node-thumb${imgRef || src ? '' : ' is-empty'}" aria-hidden="true">${thumbImg}</span>` : '';
+      const branchChip = showThumbs && point.mainIndex === undefined ? '<span class="branch-pill" aria-hidden="true">Branch</span>' : '';
+      const numTag = showThumbs ? `<span class="node-num" aria-hidden="true">${stepNum}</span>` : '';
+      const pinCount = allPinCounts
+        ? tracks.reduce((sum, trackId) => sum + (allPinCounts.get(`${c.id}::${trackId}::${state.id}`) || 0), 0)
+        : 0;
+      const pinBadge = `<span class="node-pin-badge" data-pin-badge${pinCount ? '' : ' hidden'} aria-label="${pinCount} open ${pinCount === 1 ? 'pin' : 'pins'}" title="${pinCount} open ${pinCount === 1 ? 'pin' : 'pins'}">${pinCount || ''}</span>`;
+      const isSelected = selection?.flowId === c.id && selection?.scenarioId === track.id && selection?.frameId === state.id;
+      const namespacedTracks = encodeTracks(tracks.map(t => `${c.id}::${t}`));
+      return `<li class="vertex${point.mainIndex === undefined ? ' branch-node' : ''}" data-node-idx="${globalNodeIdx++}" data-tracks="${namespacedTracks}" style="${position(wNodes[ni], '')};${position(nNodes[ni], 'n-')};${position(cNodes[ni], 'c-')}">
+        <button class="node" type="button" data-flow="${escape(c.id)}" data-frame="${escape(state.id)}" data-track="${escape(track.id)}" data-tracks="${namespacedTracks}" aria-pressed="${isSelected}"
+          title="${escape(c.flow.title)} · ${title} · ${label}" aria-label="${escape(c.flow.title)}, step ${index + 1}, ${title}, ${label}">${thumb}<span class="node-meta"><span class="state-mark" data-cue="${cue}" aria-hidden="true"></span><span class="node-title"><span class="node-label">${title}</span>${note}</span><span class="node-right">${pinBadge}${branchChip}${numTag}</span></span></button></li>`;
+    });
+  }).join('');
+
+  const totalScenarios = clusterMeta.reduce((sum, c) => sum + c.flow.scenarios.length, 0);
+  const mismatchFlows = clusterMeta.filter(c => c.status === 'mismatch').length;
+  const quickPills = clusterMeta.length <= 5
+    ? clusterMeta.map(c => `<button class="fork-choice" type="button" data-atlas-flow="${escape(c.id)}" title="Open ${escape(c.flow.title)}"><span class="path-status-dot" data-status="${c.status}" aria-hidden="true"></span> ${escape(c.flow.title)}</button>`).join('')
+    : '';
+  const summaryBar = `<div class="fork-options atlas-summary-bar">
+    <span class="atlas-summary-pill">${clusterMeta.length} flows · ${totalScenarios} paths${atlas.links.length ? ` · ${atlas.links.length} ${atlas.links.length === 1 ? 'link' : 'links'}` : ''}</span>
+    ${mismatchFlows ? `<span class="atlas-summary-alert">${mismatchFlows} need${mismatchFlows === 1 ? 's' : ''} review</span>` : ''}
+    ${quickPills}
+  </div>`;
+  const densityToggle = hasThumbs && options.showDensityToggle !== false
+    ? `<div class="density-toggle" role="group" aria-label="Card density"><button type="button" data-map-density="screens" aria-pressed="${showThumbs}">Screens</button><button type="button" data-map-density="compact" aria-pressed="${!showThumbs}">Compact</button></div>`
+    : '';
+  const style = `--wide-width:${wide.width}px;--wide-height:${wide.height}px;--narrow-width:${narrow.width}px;--narrow-height:${narrow.height}px;--compact-width:${compact.width}px;--compact-height:${compact.height}px`;
+
+  return `<section class="map map-atlas${showThumbs ? ' map-screens' : ' map-compact'}" id="${mapId}" aria-label="Bird's-eye flow atlas">
+    ${summaryBar}
+    ${densityToggle ? `<div class="canvas-float-tr">${densityToggle}</div>` : ''}
+    ${zoomControlsMarkup()}
+    <div class="plot" tabindex="0" aria-label="Scrollable flow atlas"><div class="graph-stage" style="${style}"><div class="diagram">
+      <div class="atlas-clusters">${clusterBoxes}</div>
+      ${wires(wide, 'wide')}${wires(narrow, 'narrow')}${wires(compact, 'compact')}${edgeLabels ? `<div class="edge-labels">${edgeLabels}</div>` : ''}<ol class="map-steps" role="list" aria-label="All flow steps">${nodes}</ol>
     </div></div></div>
-    ${!multi && branch && (model.origin || model.join) ? `<p class="route-note sr-only">${model.origin ? 'Branches at ' + escape(model.origin.title) : ''}${model.origin && model.join ? ' · ' : ''}${model.join ? 'Rejoins at ' + escape(model.join.title) : ''}</p>` : ''}
   </section>`;
 }

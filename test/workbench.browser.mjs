@@ -171,12 +171,7 @@ test('record, replay and detect a real behavior change in an isolated portfolio 
     await picker.selectOption({label:'Adjust a room rate'});
     await recipient.goto(await downloadSnapshot('discount-main.html'));
     assert.equal(await recipient.locator('.navigator .path').count(),7);
-    await page.goto(url+'/?flow=activation&view=example');
-    await page.locator('.example-action strong').filter({hasText:'Confirm activation'}).waitFor();
-    await recipient.goto(await downloadSnapshot('comparison.html'));
-    assert.match(await recipient.locator('body').innerText(),/Tested comparison/);
-    assert.match(await recipient.locator('.pair').innerText(),/Confirm activation/);
-    assert.equal(await recipient.locator('.captures img').count(),2);
+    assert.equal(await page.locator('#compare').count(),0);
     const source = join(target,'js/demo-controls.mjs');
     const original = await readFile(source,'utf8');
     const reset = 'reviewed = false; button.textContent = label;';
@@ -189,16 +184,13 @@ test('record, replay and detect a real behavior change in an isolated portfolio 
     },'watching and comparing a portfolio edit');
     assert.equal(change.frame,'edited');
     await picker.selectOption({label:'Activate a promotion'});
-    await page.locator('#compare').click();
-    await page.locator('.change-grid .comparison-side').filter({hasText:'Now'})
-      .getByText('Confirm activation',{exact:true}).first().waitFor();
+    await page.getByRole('button',{name:/Edit after review/}).click();
+    await page.locator('.failure-card').getByText(/Needs review/).waitFor();
     const changedReport = await latest();
     const changedFlow = changedReport.flows.find(f=>f.id==='activation');
     const changedCase = changedFlow.scenarios.find(s=>s.id==='edit-review');
     assert.equal(changedCase.status,'mismatch');
     assert.equal(changedCase.frames.find(f=>f.id==='rechecked').status,'unverified');
-    await recipient.goto(await downloadSnapshot('latest-changes.html'));
-    assert.match(await recipient.locator('main').innerText(),/Review & go live[\s\S]*Confirm activation/);
     assert.deepEqual(requests,[]);
     await offline.close();
     if (process.env.FLOW_EXPORT_EXAMPLE==='1') {

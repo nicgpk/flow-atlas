@@ -5,7 +5,7 @@ import { dirname, join, basename } from 'node:path';
 import { capture, inspectSources, pinBaseline, readBaseline, readReport, reconcileReportBaseline, unpinBaseline } from './lib/capture.mjs';
 import { openTarget, sendFile, serveTarget, targetAvailable } from './lib/local.mjs';
 import { evidence, feedback, project, target } from './lib/config.mjs';
-import { addPin, deletePin, readFeedback, updatePin } from './lib/feedback.mjs';
+import { addPin, deletePin, importPins, readFeedback, updatePin } from './lib/feedback.mjs';
 import { saveRecording, validRecording } from './lib/recordings.mjs';
 
 const port = Number(process.env.PORT || 4328);
@@ -113,6 +113,16 @@ const server = createServer(async (req, res) => {
         const { pin, store } = await addPin(body, feedback);
         state.feedbackRevision = store.updated || '';
         json(res, 201, { pin, feedback: store });
+      } catch (e) { json(res, e.status || 400, { error: e.message }); }
+      return;
+    }
+    if (path === '/api/feedback/import' && req.method === 'POST') {
+      if (!trustedRequest(req)) { res.writeHead(403).end(); return; }
+      try {
+        const body = await readJsonBody(req, 524288);
+        const result = await importPins(body?.source, feedback, { allowFile: false });
+        state.feedbackRevision = result.store.updated || '';
+        json(res, 200, { imported: result.imported, skipped: result.skipped, feedback: result.store });
       } catch (e) { json(res, e.status || 400, { error: e.message }); }
       return;
     }

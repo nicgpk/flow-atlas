@@ -12,9 +12,9 @@ export function mountFlowMap(map) {
   const pathSearch = map.querySelector('[data-path-search]');
   const pathMatchCount = map.querySelector('[data-path-match-count]');
   const pathEmpty = map.querySelector('[data-path-empty]');
-  let factor = 1, fitted = false, fitFactor = 1, minimum = .45, currentScale = 1, initialScale = 1;
+  let factor = 1, fitted = false, fitFactor = 1, minimum = .45, maximum = 2.6, currentScale = 1, initialScale = 1;
   let panX = 0, panY = 0, spaceDown = false, pan = null, drag = null;
-  const maximum = 2.6;
+  const maxScale = 3.0;
 
   // Store original node positions & edge geometry across all layout modes so "Reset" restores exact Dagre layout
   const vertices = [...map.querySelectorAll('.vertex[data-node-idx]')];
@@ -194,18 +194,25 @@ export function mountFlowMap(map) {
     const availableWidth = Math.max(120, plot.clientWidth - padX - 8) / width;
     const availableHeight = Math.max(120, boxHeight - 8) / height;
     const mode = activeLayoutMode();
-    if (mode.vertical) {
+    const isAtlas = map.classList.contains('map-atlas');
+    if (isAtlas) {
+      initialScale = Math.min(1, Math.max(.08, Math.min(availableWidth, availableHeight)));
+    } else if (mode.vertical) {
       initialScale = Math.min(1, Math.max(.74, availableWidth * .94));
     } else {
       initialScale = Math.min(1.08, Math.max(.38, Math.min(availableWidth, availableHeight * 1.12)));
     }
-    fitFactor = Math.min(initialScale, availableWidth, availableHeight) / initialScale;
-    minimum = Math.min(.42, fitFactor);
+    const fitScale = Math.min(initialScale, availableWidth, availableHeight);
+    fitFactor = fitScale / initialScale;
+    const minScale = Math.min(fitScale, isAtlas ? .06 : .35);
+    minimum = Math.min(fitFactor, minScale / (initialScale || 1));
+    maximum = Math.max(2.6, maxScale / (initialScale || 1));
     if (fitted) {
       factor = fitFactor;
       panX = 0;
       panY = 0;
     }
+    factor = Math.max(minimum, Math.min(maximum, factor));
     currentScale = initialScale * factor;
     stage.style.setProperty('--map-scale', currentScale);
     applyPan();
@@ -241,8 +248,14 @@ export function mountFlowMap(map) {
 
   function zoomBy(delta, anchor) {
     fitted = false;
-    factor = Math.max(minimum, Math.min(maximum, factor + delta));
-    size(anchor);
+    const ratio = delta >= 0 ? (1 + delta) : 1 / (1 - delta);
+    factor = Math.max(minimum, Math.min(maximum, factor * ratio));
+    let zoomAnchor = anchor;
+    if (!zoomAnchor && plot.clientWidth) {
+      const rect = plot.getBoundingClientRect();
+      zoomAnchor = { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
+    }
+    size(zoomAnchor);
     if (!anchor) reveal();
   }
 
@@ -337,7 +350,7 @@ export function mountFlowMap(map) {
     if (!isMiddle && !isPrimary) return;
 
     // Primary drag on a node card (when not holding Space) moves the card
-    const nodeBtn = isPrimary && !spaceDown ? event.target.closest('.node') : null;
+    const nodeBtn = isPrimary && !spaceDown && !map.classList.contains('map-atlas') ? event.target.closest('.node') : null;
     if (nodeBtn) {
       const vertex = nodeBtn.closest('.vertex[data-node-idx]');
       if (vertex) {
@@ -545,7 +558,10 @@ export function mountFlowMap(map) {
     const target = event.target.closest('.node, .edge-pill');
     if (!target) return;
     const firstEncoded = (target.dataset.tracks || '').split(' ')[0];
-    const trackId = target.dataset.track || (firstEncoded ? decodeURIComponent(firstEncoded) : '');
+    const encodedTrack = firstEncoded ? decodeURIComponent(firstEncoded) : '';
+    const trackId = map.classList.contains('map-atlas')
+      ? (encodedTrack || target.dataset.track || '')
+      : (target.dataset.track || encodedTrack);
     if (trackId) setTrace(trackId);
   }
   function onPointerOut(event) {

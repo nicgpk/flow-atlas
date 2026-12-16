@@ -19,9 +19,9 @@
       <div class="bar-left">
         <a class="brand" href="/" aria-label="Flow Atlas home"><img src="/mark.svg?v=4" width="24" height="24" alt=""></a>
         <h1 id="flow-title">Flow map</h1>
-        <div class="view-switch" role="group" aria-label="View mode">
-          <button id="view-flow" type="button" aria-pressed="true">Flow</button>
-          <button id="compare" type="button" aria-pressed="false" disabled>Compare</button>
+        <div id="view-switch" class="view-switch" role="group" aria-label="Canvas view" hidden>
+          <button type="button" data-view="atlas" aria-pressed="false">Atlas</button>
+          <button type="button" data-view="map" aria-pressed="true">Flow</button>
         </div>
       </div>
       <div class="bar-right">
@@ -91,8 +91,16 @@
       <button type="button" id="feedback-tab-resolved" data-feedback-filter="resolved" aria-pressed="false">Resolved (0)</button>
     </div>
     <div id="feedback-drawer-list" class="feedback-drawer-list"></div>
+    <div id="feedback-import-box" class="feedback-import-box" hidden>
+      <input id="feedback-import-input" type="text" placeholder="Paste review link (#pins=...) or token…" aria-label="Review link or token">
+      <div class="feedback-import-actions">
+        <button id="feedback-import-cancel" type="button" class="text-button">Cancel</button>
+        <button id="feedback-import-submit" type="button" class="primary-action">Import</button>
+      </div>
+    </div>
     <div class="feedback-drawer-foot">
       <button id="feedback-copy-all" type="button" class="primary-action" disabled>Copy for Agent</button>
+      <button id="feedback-import-btn" type="button" class="text-button">Import link</button>
       <button id="feedback-download-json" type="button" class="text-button" disabled>Download JSON</button>
     </div>
   </aside>

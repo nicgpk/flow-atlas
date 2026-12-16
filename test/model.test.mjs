@@ -11,10 +11,10 @@ import { validRecording } from '../lib/recordings.mjs';
 import { inputBoundaries } from '../lib/boundaries.mjs';
 import { loadConfig, parseCliArgs, project } from '../lib/config.mjs';
 import { captureScenario, formatExpected, matchCheck, resolveScenarios } from '../lib/capture.mjs';
-import { exportWalkthrough, renderWalkthrough } from '../lib/export.mjs';
+import { exportWalkthrough, renderAtlasExport, renderWalkthrough } from '../lib/export.mjs';
 import { readFields } from '../public/read-fields.js';
-import { mapView } from '../public/walkthrough.js';
-import { flowGraph, graphLayouts, smoothEdge } from '../public/flow-graph.js';
+import { atlasView, mapView } from '../public/walkthrough.js';
+import { atlasGraph, atlasLayouts, flowGraph, flowGraphAll, graphLayouts, smoothEdge } from '../public/flow-graph.js';
 
 const exec = promisify(execFile);
 
@@ -470,5 +470,284 @@ test('complex flows use compact searchable path switcher, deduplicate images, an
       querySelector: () => ({ innerText: 'synthetic-bank-receipt.pdf\n0.0 MB · File attached\nReplace\nRemove', textContent: 'synthetic-bank-receipt.pdf0.0 MB · File attachedReplaceRemove' })
     };
     assert.equal(readFields(mockRoot, { Attachment: { selector: '.box', property: 'textContent' } }).Attachment, 'synthetic-bank-receipt.pdf 0.0 MB · File attached Replace Remove');
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('flowGraphAll merges verified mid-graph states into a cycle-free DAG and skips mismatch/unverified nodes', () => {
+  const s = (id, title, status = 'verified', expected = id) => ({
+    id, title, trigger: title, status, checks: [{ label: 'State', expected, passed: status === 'verified' }]
+  });
+  const main = { id: 'main', title: 'Main', frames: [s('start', 'Start'), s('review', 'Review'), s('done', 'Done')] };
+  const alt1 = { id: 'alt1', title: 'Alt 1', frames: [s('start', 'Start'), s('edit', 'Edit'), s('check', 'Check'), s('done', 'Done')] };
+  const alt2 = { id: 'alt2', title: 'Alt 2', frames: [s('start', 'Start'), s('edit', 'Edit'), s('fast', 'Fast'), s('done', 'Done')] };
+  const bad = { id: 'bad', title: 'Broken', frames: [s('start', 'Start'), s('edit', 'Edit', 'mismatch'), s('done', 'Done', 'unverified')] };
+  const reversed = { id: 'rev', title: 'Reversed', frames: [s('done', 'Done'), s('start', 'Start')] };
+
+  const model = flowGraphAll(main, [main, alt1, alt2, bad, reversed]);
+  // 'edit' shared between alt1 and alt2 merges into a single node; mismatch/unverified/cycle nodes stay separate
+  const editNodes = model.nodes.filter(n => n.frame.id === 'edit' && n.frame.status === 'verified');
+  assert.equal(editNodes.length, 1);
+  assert.deepEqual(Object.keys(editNodes[0].tracks).sort(), ['alt1', 'alt2']);
+  assert.equal(model.nodes.filter(n => n.frame.status === 'mismatch').length, 1);
+  // Cycle-free: Dagre layout succeeds without throwing and every node/edge stays in finite bounds
+  const { wide } = graphLayouts(model);
+  assert.ok(wide.width > 0 && wide.height > 0);
+  for (const n of wide.nodes) assert.ok(Number.isFinite(n.x) && Number.isFinite(n.y));
+});
+
+test('loadConfig validates cross-flow links and rejects unknown target flow or step IDs', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'flow-atlas-links-'));
+  try {
+    const file = join(dir, 'flow-atlas.config.json');
+    const write = async obj => { await writeFile(file, JSON.stringify(obj)); return file; };
+    await write({
+      baseURL: 'http://127.0.0.1:3000/',
+      flows: [
+        {
+          id: 'signup', title: 'Sign up', path: '/signup',
+          steps: { start: { title: 'Form' }, created: { title: 'Created' } },
+          links: [{ to: 'dashboard', fromStep: 'created', toStep: 'home', label: 'Enters dashboard' }]
+        },
+        {
+          id: 'dashboard', title: 'Dashboard', path: '/dashboard',
+          steps: { home: { title: 'Home' } }
+        }
+      ]
+    });
+    const cfg = loadConfig(file);
+    assert.deepEqual(cfg.flows[0].links, [{ to: 'dashboard', fromStep: 'created', toStep: 'home', label: 'Enters dashboard' }]);
+
+    for (const badLink of [
+      { to: 'missing-flow' },
+      { to: 'dashboard', fromStep: 'nope' },
+      { to: 'dashboard', toStep: 'nope' },
+      { to: 'dashboard', label: '' }
+    ]) {
+      await write({
+        baseURL: 'http://127.0.0.1:3000/',
+        flows: [
+          { id: 'signup', title: 'Sign up', steps: { start: { title: 'Form' } }, links: [badLink] },
+          { id: 'dashboard', title: 'Dashboard', steps: { home: { title: 'Home' } } }
+        ]
+      });
+      assert.throws(() => loadConfig(file));
+    }
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('atlasGraph, atlasLayouts, atlasView, and renderAtlasExport stitch flows and export self-contained HTML', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'flow-atlas-all-export-'));
+  try {
+    const evDir = join(dir, '.flow-atlas', 'evidence');
+    const imgDir = join(evDir, 'images');
+    await mkdir(imgDir, { recursive: true });
+    const imgA = '111111111111111111111111.jpg';
+    const imgB = '222222222222222222222222.jpg';
+    const bytesA = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x01]);
+    const bytesB = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x41, 0x42, 0x43, 0x44, 0x02]);
+    await writeFile(join(imgDir, imgA), bytesA);
+    await writeFile(join(imgDir, imgB), bytesB);
+
+    const reportData = {
+      version: 1,
+      id: 'rep-atlas',
+      captured: '2026-12-10T10:00:00.000Z',
+      flows: [
+        {
+          id: 'signup',
+          title: 'Sign up',
+          path: '/signup',
+          scenarios: [{
+            id: 'main', title: 'Sign up', status: 'verified', focus: 'form',
+            frames: [
+              { id: 'form', title: 'Form', trigger: 'Form', status: 'verified', pageUrl: '/signup', image: '/evidence/images/' + imgA, facts: {}, checks: [] },
+              { id: 'done', title: 'Account ready', trigger: 'Create account', status: 'verified', pageUrl: '/dashboard', image: '/evidence/images/' + imgB, facts: {}, checks: [] }
+            ]
+          }]
+        },
+        {
+          id: 'dashboard',
+          title: 'Dashboard',
+          path: '/dashboard',
+          links: [{ to: 'settings', label: 'Open settings' }],
+          scenarios: [{
+            id: 'main', title: 'Overview', status: 'verified', focus: 'home',
+            frames: [
+              { id: 'home', title: 'Home', trigger: 'Home', status: 'verified', pageUrl: '/dashboard', image: '/evidence/images/' + imgB, facts: {}, checks: [] }
+            ]
+          }]
+        },
+        {
+          id: 'settings',
+          title: 'Settings',
+          path: '/settings',
+          scenarios: [{
+            id: 'main', title: 'Settings', status: 'mismatch', focus: 'prefs',
+            frames: [
+              { id: 'prefs', title: 'Preferences', trigger: 'Preferences', status: 'mismatch', pageUrl: '/settings', image: '/evidence/images/' + imgA, facts: {}, checks: [] }
+            ]
+          }]
+        }
+      ]
+    };
+
+    const atlas = atlasGraph(reportData.flows);
+    assert.equal(atlas.clusters.length, 3);
+    // Implicit /signup -> /dashboard URL stitch + explicit dashboard -> settings link
+    assert.equal(atlas.links.length, 2);
+    assert.ok(atlas.links.some(l => l.fromFlow === 'signup' && l.toFlow === 'dashboard' && l.kind === 'url'));
+    assert.ok(atlas.links.some(l => l.fromFlow === 'dashboard' && l.toFlow === 'settings' && l.kind === 'explicit'));
+
+    const layouts = atlasLayouts(atlas, { thumbnails: true });
+    const onClusterBorder = (pt, box, tol = 1.5) => {
+      const onLeft = Math.abs(pt.x - box.x) <= tol && pt.y >= box.y - tol && pt.y <= box.y + box.height + tol;
+      const onRight = Math.abs(pt.x - (box.x + box.width)) <= tol && pt.y >= box.y - tol && pt.y <= box.y + box.height + tol;
+      const onTop = Math.abs(pt.y - box.y) <= tol && pt.x >= box.x - tol && pt.x <= box.x + box.width + tol;
+      const onBottom = Math.abs(pt.y - (box.y + box.height)) <= tol && pt.x >= box.x - tol && pt.x <= box.x + box.width + tol;
+      return onLeft || onRight || onTop || onBottom;
+    };
+    for (const [modeName, geom] of Object.entries(layouts)) {
+      assert.ok(geom.width > 0 && geom.height > 0, modeName + ' layout positive size');
+      assert.equal(geom.clusters.length, 3);
+      const byClusterId = new Map(geom.clusters.map(c => [c.id, c]));
+      for (const c of geom.clusters) {
+        assert.ok(c.x >= 0 && c.y >= 0 && c.x + c.width <= geom.width && c.y + c.height <= geom.height, modeName + ' cluster inside canvas');
+      }
+      for (const link of geom.links) {
+        const fromBox = byClusterId.get(link.fromFlow);
+        const toBox = byClusterId.get(link.toFlow);
+        assert.ok(link.geom?.d && !/NaN|undefined|Infinity/.test(link.geom.d), modeName + ' finite path d');
+        assert.ok(Number.isFinite(link.geom?.mid?.x) && Number.isFinite(link.geom?.mid?.y), modeName + ' finite mid');
+        assert.ok(onClusterBorder(link.geom.start, fromBox), modeName + ' start on source cluster border');
+        assert.ok(onClusterBorder(link.geom.end, toBox), modeName + ' end on target cluster border');
+      }
+    }
+
+    // 2-hop cross-link (signup -> settings) must bypass the intermediate cluster (dashboard)
+    const twoHopFlows = reportData.flows.map(f =>
+      f.id === 'signup' ? { ...f, links: [{ to: 'settings', label: 'Skip to settings' }] } : f
+    );
+    const twoHopLayouts = atlasLayouts(atlasGraph(twoHopFlows), { thumbnails: true });
+    for (const [modeName, geom] of Object.entries(twoHopLayouts)) {
+      const dash = geom.clusters.find(c => c.id === 'dashboard');
+      const skip = geom.links.find(l => l.fromFlow === 'signup' && l.toFlow === 'settings');
+      assert.ok(skip, modeName + ' skip link exists');
+      for (let i = 1; i < skip.geom.points.length - 1; i++) {
+        const p = skip.geom.points[i];
+        const insideDash = p.x > dash.x && p.x < dash.x + dash.width && p.y > dash.y && p.y < dash.y + dash.height;
+        assert.ok(!insideDash, modeName + ' 2-hop link waypoint stays clear of intermediate dashboard cluster');
+      }
+    }
+
+    // Staggered-width column + cycle: narrow target below wider sibling in same column must not clip sibling
+    const frame = (id, title) => ({ id, title, trigger: title, status: 'verified', pageUrl: '/' + id, facts: {}, checks: [] });
+    const staggeredFlows = [
+      {
+        id: 'source', title: 'Source', path: '/source',
+        links: [
+          { to: 'wide-top', label: 'Wide sibling' },
+          { to: 'narrow-bot', label: 'To narrow bottom' }
+        ],
+        scenarios: [{ id: 'main', title: 'Source', status: 'verified', focus: 's1', frames: [frame('s1', 'Step 1'), frame('s2', 'Step 2')] }]
+      },
+      {
+        id: 'wide-top', title: 'Wide Sibling', path: '/wide-top',
+        links: [{ to: 'narrow-bot', label: 'Down' }],
+        scenarios: [{
+          id: 'main', title: 'Wide', status: 'verified', focus: 'w1',
+          frames: [frame('w1', 'Wide 1'), frame('w2', 'Wide 2'), frame('w3', 'Wide 3'), frame('w4', 'Wide 4')]
+        }]
+      },
+      {
+        id: 'narrow-bot', title: 'Narrow Target', path: '/narrow-bot',
+        links: [{ to: 'source', label: 'Cycle back' }],
+        scenarios: [{ id: 'main', title: 'Narrow', status: 'verified', focus: 'n1', frames: [frame('n1', 'Narrow 1')] }]
+      }
+    ];
+    const staggeredLayouts = atlasLayouts(atlasGraph(staggeredFlows), { thumbnails: true });
+    const sampleSvgPath = (d, t) => {
+      const cmds = [...d.matchAll(/([MCLQ])([^MCLQ]+)/g)].map(m => ({
+        op: m[1],
+        nums: m[2].trim().split(/[\s,]+/).map(Number)
+      }));
+      const segs = [];
+      let cur = { x: cmds[0].nums[0], y: cmds[0].nums[1] };
+      for (const cmd of cmds.slice(1)) {
+        if (cmd.op === 'C') {
+          const [x1, y1, x2, y2, x, y] = cmd.nums;
+          const p0 = cur, p1 = { x: x1, y: y1 }, p2 = { x: x2, y: y2 }, p3 = { x, y };
+          segs.push(k => {
+            const u = 1 - k;
+            return {
+              x: u * u * u * p0.x + 3 * u * u * k * p1.x + 3 * u * k * k * p2.x + k * k * k * p3.x,
+              y: u * u * u * p0.y + 3 * u * u * k * p1.y + 3 * u * k * k * p2.y + k * k * k * p3.y
+            };
+          });
+          cur = p3;
+        } else if (cmd.op === 'Q') {
+          const [cx, cy, x, y] = cmd.nums;
+          const p0 = cur, pc = { x: cx, y: cy }, p2 = { x, y };
+          segs.push(k => {
+            const u = 1 - k;
+            return { x: u * u * p0.x + 2 * u * k * pc.x + k * k * p2.x, y: u * u * p0.y + 2 * u * k * pc.y + k * k * p2.y };
+          });
+          cur = p2;
+        } else if (cmd.op === 'L') {
+          const p0 = cur, p1 = { x: cmd.nums[0], y: cmd.nums[1] };
+          segs.push(k => ({ x: p0.x + (p1.x - p0.x) * k, y: p0.y + (p1.y - p0.y) * k }));
+          cur = p1;
+        }
+      }
+      const scaled = Math.min(segs.length - 1e-6, Math.max(0, t * segs.length));
+      const idx = Math.floor(scaled);
+      return segs[idx](scaled - idx);
+    };
+    for (const [modeName, geom] of Object.entries(staggeredLayouts)) {
+      for (const link of geom.links) {
+        for (let i = 1; i < 32; i++) {
+          const pt = sampleSvgPath(link.geom.d, i / 32);
+          for (const c of geom.clusters) {
+            if (c.id === link.fromFlow || c.id === link.toFlow) continue;
+            const inside = pt.x > c.x + 1 && pt.x < c.x + c.width - 1 && pt.y > c.y + 1 && pt.y < c.y + c.height - 1;
+            assert.equal(inside, false, `${modeName} link ${link.fromFlow}->${link.toFlow} clipped ${c.id}`);
+          }
+        }
+      }
+    }
+
+    const htmlFragment = atlasView(reportData, {}, 'atlas-map', { assetURL: p => p });
+    assert.match(htmlFragment, /class="map map-atlas map-screens"/);
+    assert.match(htmlFragment, /edge-cross/);
+    assert.match(htmlFragment, /data-tracks="signup%3A%3Amain"/);
+
+    await writeFile(join(evDir, 'report.json'), JSON.stringify(reportData));
+    await writeFile(join(dir, 'flow-atlas.config.json'), JSON.stringify({
+      name: 'Product Suite',
+      baseURL: 'http://127.0.0.1:9999/',
+      flows: [
+        { id: 'signup', title: 'Sign up', path: '/signup', steps: { form: { title: 'Form' } } },
+        { id: 'dashboard', title: 'Dashboard', path: '/dashboard', steps: { home: { title: 'Home' } } },
+        { id: 'settings', title: 'Settings', path: '/settings', steps: { prefs: { title: 'Preferences' } } }
+      ]
+    }));
+
+    const { html, defaultFilename } = await renderAtlasExport({ report: reportData, projectName: 'Product Suite', evidenceDir: evDir });
+    assert.equal(defaultFilename, 'flow-atlas.html');
+    assert.match(html, /http-equiv="Content-Security-Policy"/);
+    assert.match(html, /data-atlas-overview/);
+    assert.match(html, /edge-cross/);
+    assert.ok(!/\b(?:src|href)=["'](?:https?:|\/\/|\/[^/])/i.test(html));
+    // Deduplicated images across flows
+    const b64A = 'data:image/jpeg;base64,' + bytesA.toString('base64');
+    const b64B = 'data:image/jpeg;base64,' + bytesB.toString('base64');
+    assert.equal(html.split(b64A).length - 1, 1);
+    assert.equal(html.split(b64B).length - 1, 1);
+
+    const cli = join(project, 'bin', 'flow-atlas.mjs');
+    const outPath = join(dir, 'exports', 'suite.html');
+    await exec(process.execPath, [cli, 'export', '--config', join(dir, 'flow-atlas.config.json'), '--all', '--out', outPath], { windowsHide: true });
+    const exported = await readFile(outPath, 'utf8');
+    assert.match(exported, /Product Suite/);
+    assert.match(exported, /data-atlas-overview/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

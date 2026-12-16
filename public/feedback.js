@@ -130,7 +130,7 @@ export function createFeedbackRuntime() {
     const flowIds = [...byFlow.keys()].filter(Boolean);
     const verifyCmd = flowIds.length === 1 ? `npx flow-atlas capture ${flowIds[0]}` : 'npx flow-atlas capture';
     lines.push('### Verification');
-    lines.push(`After applying fixes, run \`${verifyCmd}\` and review the updated screens in Flow Atlas Compare.`);
+    lines.push(`After applying fixes, run \`${verifyCmd}\` and review the updated screens in Flow Atlas.`);
     return lines.join('\n').trim() + '\n';
   }
 
@@ -611,6 +611,105 @@ export function createFeedbackRuntime() {
     };
   }
 
+  function toBase64Url(bytes) {
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    }
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function fromBase64Url(str) {
+    const clean = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+    if (!clean || !/^[A-Za-z0-9+/]*={0,2}$/.test(clean)) return null;
+    const padded = clean + '='.repeat((4 - (clean.length % 4)) % 4);
+    const bin = atob(padded);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  function extractPinsToken(raw) {
+    const text = String(raw ?? '').trim();
+    if (!text) return '';
+    if (text.startsWith('flow-atlas-pins:')) {
+      const candidate = text.slice('flow-atlas-pins:'.length).trim();
+      return /^(z1|u1)\.[A-Za-z0-9_-]+$/.test(candidate) ? candidate : '';
+    }
+    const queryMatch = /(?:^|[#&?])pins=([A-Za-z0-9._-]+)/.exec(text);
+    if (queryMatch && /^(z1|u1)\.[A-Za-z0-9_-]+$/.test(queryMatch[1])) return queryMatch[1];
+    return /^(z1|u1)\.[A-Za-z0-9_-]+$/.test(text) ? text : '';
+  }
+
+  async function encodePinsToken(pins) {
+    const clean = (Array.isArray(pins) ? pins : []).map(pin => {
+      const copy = { ...pin };
+      if (!copy.resolution) delete copy.resolution;
+      return copy;
+    });
+    const bytes = new TextEncoder().encode(JSON.stringify({ v: 1, pins: clean }));
+    if (typeof CompressionStream === 'function') {
+      try {
+        const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+        const compressed = new Uint8Array(await new Response(stream).arrayBuffer());
+        return 'z1.' + toBase64Url(compressed);
+      } catch {}
+    }
+    return 'u1.' + toBase64Url(bytes);
+  }
+
+  async function decodePinsToken(raw) {
+    const text = String(raw ?? '').trim();
+    if (!text) return null;
+    try {
+      if (text.startsWith('{') || text.startsWith('[')) {
+        const parsed = JSON.parse(text);
+        return Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.pins) ? parsed.pins : null);
+      }
+      const token = extractPinsToken(text);
+      if (!token) return null;
+      const dot = token.indexOf('.');
+      if (dot < 0) return null;
+      const version = token.slice(0, dot);
+      const bytes = fromBase64Url(token.slice(dot + 1));
+      if (!bytes) return null;
+      const maxBytes = 512 * 1024;
+      let jsonBytes;
+      if (version === 'z1') {
+        if (typeof DecompressionStream !== 'function') return null;
+        const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+        const chunks = [];
+        let total = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > maxBytes) {
+            await reader.cancel().catch(() => {});
+            return null;
+          }
+          chunks.push(value);
+        }
+        jsonBytes = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+          jsonBytes.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+      } else if (version === 'u1') {
+        if (bytes.byteLength > maxBytes) return null;
+        jsonBytes = bytes;
+      } else {
+        return null;
+      }
+      const parsed = JSON.parse(new TextDecoder().decode(jsonBytes));
+      return Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.pins) ? parsed.pins : null);
+    } catch {
+      return null;
+    }
+  }
+
   return {
     clamp01,
     hitTestElement,
@@ -620,6 +719,9 @@ export function createFeedbackRuntime() {
     formatFeedbackMarkdown,
     pinCountMap,
     countNodeOpenPins,
+    extractPinsToken,
+    encodePinsToken,
+    decodePinsToken,
     mountPinLightbox
   };
 }
@@ -634,6 +736,9 @@ export const {
   formatFeedbackMarkdown,
   pinCountMap,
   countNodeOpenPins,
+  extractPinsToken,
+  encodePinsToken,
+  decodePinsToken,
   mountPinLightbox
 } = runtime;
 
@@ -724,7 +829,7 @@ export const offlinePinStyles = `
 .drawer-pin-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;width:100%}
 .drawer-pin-path{color:var(--muted);font-size:11px;margin-left:auto}
 .drawer-pin-note{font-size:12.5px;line-height:1.45;overflow-wrap:anywhere}
-.feedback-drawer-foot{padding:12px 14px;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.feedback-drawer-foot{padding:12px 14px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .feedback-drawer-foot .primary-action{flex:1}
 #toast{position:fixed;z-index:60;bottom:20px;left:50%;transform:translateX(-50%);padding:8px 15px;border-radius:10px;background:var(--inv-bg);color:var(--inv-ink);font-size:12.5px;font-weight:500;box-shadow:0 10px 26px rgba(0,0,0,.25)}
 @media(max-width:860px){#lightbox.has-pin-rail .lightbox-body{grid-template-columns:minmax(0,1fr)}.pin-rail{border-left:0;border-top:1px solid var(--line);max-height:44dvh}.lightbox-img-wrap img{max-height:44dvh}}
@@ -734,7 +839,7 @@ export const offlinePinOverlaysMarkup = `<aside id="feedback-drawer" class="feed
   <div class="feedback-drawer-head"><div><h2>Feedback</h2><p id="feedback-drawer-sub" class="minor"></p></div><button id="feedback-drawer-close" type="button" aria-label="Close feedback drawer">×</button></div>
   <div class="feedback-tabs" role="tablist" aria-label="Filter pins"><button type="button" id="feedback-tab-open" data-feedback-filter="open" aria-pressed="true">Open (0)</button><button type="button" id="feedback-tab-resolved" data-feedback-filter="resolved" aria-pressed="false">Resolved (0)</button></div>
   <div id="feedback-drawer-list" class="feedback-drawer-list"></div>
-  <div class="feedback-drawer-foot"><button id="feedback-copy-all" type="button" class="primary-action" disabled>Copy for Agent</button><button id="feedback-download-json" type="button" class="text-button" disabled>Download JSON</button></div>
+  <div class="feedback-drawer-foot"><button id="feedback-copy-all" type="button" class="primary-action" disabled>Copy for Agent</button><button id="feedback-copy-link" type="button" class="text-button" disabled>Copy review link</button><button id="feedback-download-json" type="button" class="text-button" disabled>Download JSON</button></div>
 </aside>
 <dialog id="lightbox" aria-labelledby="dialog-title">
   <div class="dialog-head"><div class="dialog-title-group"><h2 id="dialog-title">State capture</h2><span id="dialog-path" class="dialog-path" hidden></span></div><div class="dialog-head-actions"><div id="lightbox-step-nav" class="lightbox-step-nav" hidden><button id="lightbox-step-prev" type="button" aria-label="Previous step">‹</button><span id="lightbox-step-pos">1/1</span><button id="lightbox-step-next" type="button" aria-label="Next step">›</button></div><button id="lightbox-pin-toggle" type="button" class="pin-toggle-btn" aria-pressed="true" hidden>Pin mode: On</button><button id="close-dialog" type="button" aria-label="Close screenshot">×</button></div></div>

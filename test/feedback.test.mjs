@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { project } from '../lib/config.mjs';
-import { addPin, deletePin, readFeedback, updatePin, validatePinInput } from '../lib/feedback.mjs';
+import { addPin, deletePin, encodePinsTokenSync, feedbackMarkdownPath, importPins, readFeedback, updatePin, validatePinInput } from '../lib/feedback.mjs';
 import { renderWalkthrough } from '../lib/export.mjs';
-import { buildReproSteps, formatFeedbackMarkdown, hitTestElement, pinCountMap } from '../public/feedback.js';
+import { buildReproSteps, decodePinsToken, encodePinsToken, extractPinsToken, formatFeedbackMarkdown, hitTestElement, pinCountMap } from '../public/feedback.js';
 import { flowGraph, graphLayouts } from '../public/flow-graph.js';
 import { mapView } from '../public/walkthrough.js';
 
@@ -61,13 +61,70 @@ test('feedback store validates, persists atomically, updates, and deletes pins',
     assert.equal(loaded.pins.length, 1);
     assert.equal(loaded.pins[0].element.selector, '[data-status]');
 
+    const mdFile = feedbackMarkdownPath(file);
+    const mdOpen = await readFile(mdFile, 'utf8');
+    assert.match(mdOpen, /Tighten error banner spacing\./);
+
     const updated = await updatePin(pin.id, { status: 'resolved', resolution: 'Reduced margin to 12px' }, file);
     assert.equal(updated.pin.status, 'resolved');
     assert.equal(updated.pin.resolution, 'Reduced margin to 12px');
 
+    const mdResolved = await readFile(mdFile, 'utf8');
+    assert.match(mdResolved, /No open feedback pins\./);
+
     const removed = await deletePin(pin.id, file);
     assert.equal(removed.store.pins.length, 0);
     assert.equal(await deletePin('pin_missing', file), null);
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+});
+
+test('review-link codec round-trips z1/u1 tokens and importPins deduplicates while syncing FEEDBACK.md', async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'flow-atlas-import-'));
+  const file = join(scratch, 'feedback.json');
+  try {
+    const samplePins = [
+      {
+        id: 'pin_shared001',
+        flowId: 'review',
+        flowTitle: 'Review a change',
+        scenarioId: 'main',
+        pathTitle: 'Approve a change',
+        stepId: 'draft',
+        stepTitle: 'Draft',
+        x: 0.25,
+        y: 0.4,
+        note: 'Make primary button full width on mobile',
+        status: 'open'
+      }
+    ];
+    const token = await encodePinsToken(samplePins);
+    assert.match(token, /^(z1|u1)\.[A-Za-z0-9_-]+$/);
+    const url = `https://example.github.io/flow-atlas/#pins=${token}`;
+    assert.equal(extractPinsToken(url), token);
+    const decoded = await decodePinsToken(url);
+    assert.equal(decoded?.length, 1);
+    assert.equal(decoded[0].id, 'pin_shared001');
+
+    // Verify synchronous z1 codec and uncompressed u1 fallback
+    const syncToken = encodePinsTokenSync(samplePins);
+    assert.match(syncToken, /^z1\./);
+    const u1Token = 'u1.' + Buffer.from(JSON.stringify({ v: 1, pins: samplePins }), 'utf8').toString('base64url');
+    assert.equal((await decodePinsToken(`flow-atlas-pins:${u1Token}`))?.[0]?.note, 'Make primary button full width on mobile');
+
+    const first = await importPins(url, file);
+    assert.equal(first.imported, 1);
+    assert.equal(first.skipped, 0);
+    assert.equal(first.pins[0].id, 'pin_shared001');
+
+    const md = await readFile(feedbackMarkdownPath(file), 'utf8');
+    assert.match(md, /Make primary button full width on mobile/);
+
+    // Re-importing same link or matching pin coordinates+note is deduplicated
+    const second = await importPins(url, file);
+    assert.equal(second.imported, 0);
+    assert.equal(second.skipped, 1);
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }
