@@ -9,11 +9,11 @@ npx skills add nicgpk/flow-atlas --skill flow-atlas
 npx @ngweepk/flow-atlas discover http://localhost:3000 --capture
 ```
 
-[![Flow Atlas full-screen multi-flow Atlas overview showing five cross-linked PayFlow billing flows, collapsible branches, and single-row frosted-glass HUD.](demo/atlas-overview.png)](https://nicgpk.github.io/flow-atlas/)
+[![Flow Atlas full-screen multi-flow Atlas overview showing five cross-linked PayFlow billing flows, collapsible branches, and single-row frosted-glass HUD.](https://raw.githubusercontent.com/nicgpk/flow-atlas/main/demo/atlas-overview.png)](https://nicgpk.github.io/flow-atlas/)
 
 | Multi-branch flow & Step Inspector | Expanded 5-flow Atlas (Dark Mode) |
 | --- | --- |
-| [![Multi-branch Checkout flow map with distributed port routing and slide-over Step Inspector.](demo/flow-inspector.png)](https://nicgpk.github.io/flow-atlas/#flow-1-step-0-0) | [![Expanded 5-flow PayFlow Billing Suite Atlas in Dark Mode with live cross-flow links.](demo/atlas-dark.png)](https://nicgpk.github.io/flow-atlas/) |
+| [![Multi-branch Checkout flow map with distributed port routing and slide-over Step Inspector.](https://raw.githubusercontent.com/nicgpk/flow-atlas/main/demo/flow-inspector.png)](https://nicgpk.github.io/flow-atlas/#flow-1-step-0-0) | [![Expanded 5-flow PayFlow Billing Suite Atlas in Dark Mode with live cross-flow links.](https://raw.githubusercontent.com/nicgpk/flow-atlas/main/demo/atlas-dark.png)](https://nicgpk.github.io/flow-atlas/) |
 
 ## Try the map
 
@@ -38,7 +38,7 @@ npm run test:browser      # Chromium end-to-end tests
 
 ### Map your own project
 
-Install Flow Atlas from npm (or download the [offline tarball](releases/flow-atlas-0.4.0.tgz?raw=true)):
+Install Flow Atlas from npm (or download the [offline tarball](releases/flow-atlas-0.4.1.tgz?raw=true)):
 
 ```sh
 npm install -D @ngweepk/flow-atlas
