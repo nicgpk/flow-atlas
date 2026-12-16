@@ -12,7 +12,7 @@ export function mountFlowMap(map) {
   const pathSearch = map.querySelector('[data-path-search]');
   const pathMatchCount = map.querySelector('[data-path-match-count]');
   const pathEmpty = map.querySelector('[data-path-empty]');
-  let factor = 1, fitted = false, fitFactor = 1, minimum = .45, maximum = 2.6, currentScale = 1, initialScale = 1;
+  let factor = 1, fitted = true, fitFactor = 1, minimum = .45, maximum = 2.6, currentScale = 1, initialScale = 1;
   let panX = 0, panY = 0, spaceDown = false, pan = null, drag = null;
   const maxScale = 3.0;
 
@@ -32,6 +32,9 @@ export function mountFlowMap(map) {
   const originalPaths = [...map.querySelectorAll('.route-edge')].map(el => [el, el.getAttribute('d')]);
   const originalPorts = [...map.querySelectorAll('.port')].map(el => [el, el.getAttribute('cx'), el.getAttribute('cy')]);
   const originalPills = [...map.querySelectorAll('.edge-pill')].map(el => [el, el.style.left, el.style.top]);
+  const originalCrossPaths = [...map.querySelectorAll('.edge-cross')].map(el => [el, el.getAttribute('d')]);
+  const originalCrossPorts = [...map.querySelectorAll('.port-cross')].map(el => [el, el.getAttribute('cx'), el.getAttribute('cy')]);
+  const originalCrossPills = [...map.querySelectorAll('.edge-pill-cross')].map(el => [el, el.style.left, el.style.top]);
 
   map.classList.add('is-pannable');
 
@@ -51,11 +54,219 @@ export function mountFlowMap(map) {
     };
   }
 
+  function readClusterBox(el, prefix) {
+    const collapsed = el.dataset.branchesCollapsed === 'true' && el.style.getPropertyValue('--' + prefix + 'col-width');
+    const tag = collapsed ? prefix + 'col-' : prefix;
+    return {
+      x: parseFloat(el.style.getPropertyValue('--' + tag + 'x')),
+      y: parseFloat(el.style.getPropertyValue('--' + tag + 'y')),
+      width: parseFloat(el.style.getPropertyValue('--' + tag + 'width')),
+      height: parseFloat(el.style.getPropertyValue('--' + tag + 'height'))
+    };
+  }
+
+  function rightObstacleWidth() {
+    if (!plot.clientWidth || plot.clientWidth <= 760) return 0;
+    const shell = map.closest('.flow-shell');
+    const pane = shell?.querySelector('.walkthrough-pane:not(.is-collapsed)');
+    if (!pane || pane.hidden || pane.offsetWidth <= 0) return 0;
+    if (getComputedStyle(pane).position !== 'fixed') return 0;
+    return pane.offsetWidth + 20;
+  }
+
+  function visibleAtlasBounds(prefix) {
+    const clusters = [...map.querySelectorAll('.atlas-cluster[data-cluster-flow]')];
+    if (!clusters.length) return null;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const c of clusters) {
+      const box = readClusterBox(c, prefix);
+      if (!Number.isFinite(box.x) || !Number.isFinite(box.width)) continue;
+      minX = Math.min(minX, box.x);
+      minY = Math.min(minY, box.y);
+      maxX = Math.max(maxX, box.x + box.width);
+      maxY = Math.max(maxY, box.y + box.height);
+    }
+    if (!Number.isFinite(minX)) return null;
+    return { minX: minX - 24, minY: minY - 24, maxX: maxX + 24, maxY: maxY + 24 };
+  }
+
+  function reanchorAtlasCrossLinks() {
+    if (!map.classList.contains('map-atlas')) return;
+    const anyCollapsed = Boolean(map.querySelector('.atlas-cluster[data-branches-collapsed="true"]'));
+    if (!anyCollapsed) {
+      for (const [el, d] of originalCrossPaths) if (d !== null) el.setAttribute('d', d);
+      for (const [el, cx, cy] of originalCrossPorts) {
+        if (cx !== null) el.setAttribute('cx', cx);
+        if (cy !== null) el.setAttribute('cy', cy);
+      }
+      for (const [el, left, top] of originalCrossPills) {
+        el.style.left = left;
+        el.style.top = top;
+      }
+      return;
+    }
+
+    const r10 = n => Math.round(n * 10) / 10;
+    const clampVal = (v, lo, hi) => lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v));
+    const chooseSides = (fromBox, toBox, vertical) => {
+      if (!vertical) {
+        if (toBox.x >= fromBox.x + fromBox.width - 8) return ['right', 'left'];
+        if (fromBox.x >= toBox.x + toBox.width - 8) return ['left', 'right'];
+        return (toBox.y + toBox.height / 2) >= (fromBox.y + fromBox.height / 2) ? ['bottom', 'top'] : ['top', 'bottom'];
+      }
+      if (toBox.y >= fromBox.y + fromBox.height - 8) return ['bottom', 'top'];
+      if (fromBox.y >= toBox.y + toBox.height - 8) return ['top', 'bottom'];
+      return (toBox.x + toBox.width / 2) >= (fromBox.x + fromBox.width / 2) ? ['right', 'left'] : ['left', 'right'];
+    };
+    const sideNorm = s => s === 'left' ? { x: -1, y: 0 } : s === 'right' ? { x: 1, y: 0 } : s === 'top' ? { x: 0, y: -1 } : { x: 0, y: 1 };
+    const cubicPt = (p0, p1, p2, p3, t) => {
+      const u = 1 - t;
+      return {
+        x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+        y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y
+      };
+    };
+    const inBox = (p, box, pad = 6) =>
+      p.x > box.x - pad && p.x < box.x + box.width + pad &&
+      p.y > box.y - pad && p.y < box.y + box.height + pad;
+
+    const modes = [
+      { prefix: '', wiresSel: '.wires-wide', vertical: false },
+      { prefix: 'n-', wiresSel: '.wires-narrow', vertical: true },
+      { prefix: 'c-', wiresSel: '.wires-compact', vertical: true }
+    ];
+    for (const mode of modes) {
+      const wiresEl = map.querySelector(mode.wiresSel);
+      if (!wiresEl) continue;
+      const clusterBoxes = new Map();
+      for (const cEl of map.querySelectorAll('.atlas-cluster[data-cluster-flow]')) {
+        const box = readClusterBox(cEl, mode.prefix);
+        if (Number.isFinite(box.x) && Number.isFinite(box.width)) {
+          clusterBoxes.set(cEl.dataset.clusterFlow, box);
+        }
+      }
+      const allBoxes = [...clusterBoxes.values()];
+      const headerHeight = mode.vertical ? 44 : 50;
+      const edges = [...wiresEl.querySelectorAll('.edge-cross[data-cross-from][data-cross-to]')];
+      const items = edges.map((el, listIdx) => {
+        const fromFlow = el.dataset.crossFrom;
+        const toFlow = el.dataset.crossTo;
+        const fromBox = clusterBoxes.get(fromFlow);
+        const toBox = clusterBoxes.get(toFlow);
+        if (!fromBox || !toBox) return null;
+        const [fromSide, toSide] = chooseSides(fromBox, toBox, mode.vertical);
+        return {
+          el,
+          idx: el.dataset.crossIdx ?? String(listIdx),
+          fromFlow,
+          toFlow,
+          fromBox,
+          toBox,
+          fromSide,
+          toSide
+        };
+      }).filter(Boolean);
+
+      for (const isSource of [true, false]) {
+        const groups = new Map();
+        for (const item of items) {
+          const flowId = isSource ? item.fromFlow : item.toFlow;
+          const side = isSource ? item.fromSide : item.toSide;
+          const key = `${flowId}::${side}`;
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(item);
+        }
+        for (const group of groups.values()) {
+          const first = group[0];
+          const box = isSource ? first.fromBox : first.toBox;
+          const side = isSource ? first.fromSide : first.toSide;
+          const horiz = side === 'left' || side === 'right';
+          const lo = horiz ? box.y + headerHeight + 18 : box.x + 24;
+          const hi = horiz ? box.y + box.height - 18 : box.x + box.width - 24;
+          group.sort((a, b) => {
+            const oppA = isSource ? a.toBox : a.fromBox;
+            const oppB = isSource ? b.toBox : b.fromBox;
+            const cA = horiz ? oppA.y + oppA.height / 2 : oppA.x + oppA.width / 2;
+            const cB = horiz ? oppB.y + oppB.height / 2 : oppB.x + oppB.width / 2;
+            return cA - cB;
+          });
+          const center = (lo + hi) / 2;
+          const step = group.length > 1 ? Math.min(44, Math.max(0, hi - lo) / (group.length - 1)) : 0;
+          const half = (step * (group.length - 1)) / 2;
+          const baseCenter = clampVal(center, lo + half, hi - half);
+          group.forEach((item, i) => {
+            const coord = r10(group.length === 1 ? center : baseCenter - half + i * step);
+            const pt = side === 'left' ? { x: box.x, y: coord }
+              : side === 'right' ? { x: box.x + box.width, y: coord }
+                : side === 'top' ? { x: coord, y: box.y }
+                  : { x: coord, y: box.y + box.height };
+            if (isSource) item.p0 = pt;
+            else item.p3 = pt;
+          });
+        }
+      }
+
+      for (const item of items) {
+        const { p0, p3, fromBox, toBox, fromSide, toSide } = item;
+        if (!p0 || !p3) continue;
+        const n0 = sideNorm(fromSide), n3 = sideNorm(toSide);
+        const dist = Math.hypot(p3.x - p0.x, p3.y - p0.y);
+        const span = Math.max(36, Math.min(dist * 0.48, 150));
+        const p1 = { x: r10(p0.x + n0.x * span), y: r10(p0.y + n0.y * span) };
+        const p2 = { x: r10(p3.x + n3.x * span), y: r10(p3.y + n3.y * span) };
+        let d = `M${r10(p0.x)},${r10(p0.y)} C${p1.x},${p1.y} ${p2.x},${p2.y} ${r10(p3.x)},${r10(p3.y)}`;
+        let mid = cubicPt(p0, p1, p2, p3, 0.5);
+
+        const others = allBoxes.filter(b => b !== fromBox && b !== toBox);
+        let blocked = false;
+        for (let k = 1; k < 16; k++) {
+          const pt = cubicPt(p0, p1, p2, p3, k / 16);
+          if (others.some(b => inBox(pt, b, 8))) { blocked = true; break; }
+        }
+        if (blocked && others.length) {
+          const horizSide = fromSide === 'left' || fromSide === 'right' || toSide === 'left' || toSide === 'right';
+          const bMinY = Math.min(...others.map(b => b.y)), bMaxY = Math.max(...others.map(b => b.y + b.height));
+          const bMinX = Math.min(...others.map(b => b.x)), bMaxX = Math.max(...others.map(b => b.x + b.width));
+          if (horizSide) {
+            const topY = bMinY - 28, botY = bMaxY + 28;
+            const clearY = Math.abs(p0.y - topY) <= Math.abs(botY - p0.y) ? topY : botY;
+            const out0 = { x: r10(p0.x + n0.x * 28), y: r10(p0.y) };
+            const in3 = { x: r10(p3.x + n3.x * 28), y: r10(p3.y) };
+            const c1 = { x: out0.x, y: r10(clearY) }, c2 = { x: in3.x, y: r10(clearY) };
+            d = `M${r10(p0.x)},${r10(p0.y)} Q${out0.x},${out0.y} ${(out0.x + c1.x) / 2},${(out0.y + c1.y) / 2} Q${c1.x},${c1.y} ${(c1.x + c2.x) / 2},${(c1.y + c2.y) / 2} Q${c2.x},${c2.y} ${(c2.x + in3.x) / 2},${(c2.y + in3.y) / 2} L${r10(p3.x)},${r10(p3.y)}`;
+            mid = { x: r10((c1.x + c2.x) / 2), y: r10(clearY) };
+          } else {
+            const leftX = bMinX - 28, rightX = bMaxX + 28;
+            const clearX = Math.abs(p0.x - leftX) <= Math.abs(rightX - p0.x) ? leftX : rightX;
+            const out0 = { x: r10(p0.x), y: r10(p0.y + n0.y * 28) };
+            const in3 = { x: r10(p3.x), y: r10(p3.y + n3.y * 28) };
+            const c1 = { x: r10(clearX), y: out0.y }, c2 = { x: r10(clearX), y: in3.y };
+            d = `M${r10(p0.x)},${r10(p0.y)} Q${out0.x},${out0.y} ${(out0.x + c1.x) / 2},${(out0.y + c1.y) / 2} Q${c1.x},${c1.y} ${(c1.x + c2.x) / 2},${(c1.y + c2.y) / 2} Q${c2.x},${c2.y} ${(c2.x + in3.x) / 2},${(c2.y + in3.y) / 2} L${r10(p3.x)},${r10(p3.y)}`;
+            mid = { x: r10(clearX), y: r10((c1.y + c2.y) / 2) };
+          }
+        }
+        item.el.setAttribute('d', d);
+        const port = wiresEl.querySelector(`.port-cross[data-cross-idx="${CSS.escape(item.idx)}"]`);
+        if (port) {
+          port.setAttribute('cx', r10(p0.x));
+          port.setAttribute('cy', r10(p0.y));
+        }
+        if (!mode.vertical) {
+          const pill = map.querySelector(`.edge-pill-cross[data-cross-idx="${CSS.escape(item.idx)}"]`);
+          if (pill) {
+            pill.style.left = r10(mid.x) + 'px';
+            pill.style.top = r10(mid.y) + 'px';
+          }
+        }
+      }
+    }
+  }
+
   function computeEdge(from, to, vertical) {
     const r = n => Math.round(n * 10) / 10;
-    const cubic = (p0, p1, p2, p3) => ({
+    const cubic = (p0, p1, p2, p3, customMid = null) => ({
       d: `M${r(p0.x)},${r(p0.y)} C${r(p1.x)},${r(p1.y)} ${r(p2.x)},${r(p2.y)} ${r(p3.x)},${r(p3.y)}`,
-      mid: {
+      mid: customMid || {
         x: r(0.125 * p0.x + 0.375 * p1.x + 0.375 * p2.x + 0.125 * p3.x),
         y: r(0.125 * p0.y + 0.375 * p1.y + 0.375 * p2.y + 0.125 * p3.y)
       },
@@ -67,53 +278,30 @@ export function mountFlowMap(map) {
       const midY = (p0.y + p3.y) / 2;
       return cubic(p0, { x: p0.x, y: midY }, { x: p3.x, y: midY }, p3);
     }
-    const dy = to.y - from.y, dx = to.x - from.x;
-    if (Math.abs(dy) < 24 && dx > 0) {
-      const p0 = { x: from.x + from.width / 2, y: from.y };
-      const p3 = { x: to.x - to.width / 2, y: to.y };
+    const p0 = { x: from.x + from.width / 2, y: from.y };
+    const p3 = { x: to.x - to.width / 2, y: to.y };
+    const dy = p3.y - p0.y, dx = p3.x - p0.x;
+    if (Math.abs(dy) < 10 && dx > 0) {
       return {
         d: `M${r(p0.x)},${r(p0.y)} L${r(p3.x)},${r(p3.y)}`,
         mid: { x: r((p0.x + p3.x) / 2), y: r((p0.y + p3.y) / 2) - 14 },
         start: p0
       };
     }
-    // Deep downward branch elbow (when target center is clearly below source bottom)
-    if (to.y > from.y + from.height / 2 + 16) {
-      const x1 = from.x, y1 = from.y + from.height / 2;
-      const x2 = to.x - to.width / 2, y2 = to.y;
-      if (x2 > x1 + 14) {
-        const res = cubic({ x: x1, y: y1 }, { x: x1, y: y2 }, { x: x1 + (x2 - x1) * 0.18, y: y2 }, { x: x2, y: y2 });
-        res.mid = { x: r(x1), y: r(y1 + (y2 - y1) * 0.56) };
-        return res;
-      }
-      const topEnd = { x: to.x, y: to.y - to.height / 2 };
-      const midY = (y1 + topEnd.y) / 2;
-      return cubic({ x: x1, y: y1 }, { x: x1, y: midY }, { x: topEnd.x, y: midY }, topEnd);
+    if (dx > 20) {
+      const cx = Math.max(36, Math.min(dx * 0.48, 148));
+      return cubic(p0, { x: p0.x + cx, y: p0.y }, { x: p3.x - cx, y: p3.y }, p3);
     }
-    // Deep upward rejoin elbow (when source center is clearly below target bottom)
-    if (from.y > to.y + to.height / 2 + 16) {
-      const x1 = from.x + from.width / 2, y1 = from.y;
-      const x2 = to.x, y2 = to.y + to.height / 2;
-      if (x2 > x1 + 14) {
-        const res = cubic({ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y1 - (y1 - y2) * 0.18 }, { x: x2, y: y2 });
-        res.mid = { x: r(x2), y: r(y2 + (y1 - y2) * 0.56) };
-        return res;
-      }
-      const botStart = { x: from.x, y: from.y - from.height / 2 };
-      const midY = (botStart.y + y2) / 2;
-      return cubic(botStart, { x: botStart.x, y: midY }, { x: x2, y: midY }, { x: x2, y: y2 });
+    if (to.y >= from.y) {
+      const s = { x: from.x, y: from.y + from.height / 2 };
+      const e = { x: to.x, y: to.y - to.height / 2 };
+      const midY = (s.y + e.y) / 2;
+      return cubic(s, { x: s.x, y: midY }, { x: e.x, y: midY }, e);
     }
-    // Target dragged left of source: route from left edge to right edge
-    if (dx < -(from.width / 2 + to.width / 2)) {
-      const p0 = { x: from.x - from.width / 2, y: from.y };
-      const p3 = { x: to.x + to.width / 2, y: to.y };
-      const midX = (p0.x + p3.x) / 2;
-      return cubic(p0, { x: midX, y: p0.y }, { x: midX, y: p3.y }, p3);
-    }
-    const p0 = { x: from.x + from.width / 2, y: from.y };
-    const p3 = { x: to.x - to.width / 2, y: to.y };
-    const midX = (p0.x + p3.x) / 2;
-    return cubic(p0, { x: midX, y: p0.y }, { x: midX, y: p3.y }, p3);
+    const s = { x: from.x, y: from.y - from.height / 2 };
+    const e = { x: to.x, y: to.y + to.height / 2 };
+    const midY = (s.y + e.y) / 2;
+    return cubic(s, { x: s.x, y: midY }, { x: e.x, y: midY }, e);
   }
 
   function updateConnectedEdges(idx) {
@@ -190,11 +378,22 @@ export function mountFlowMap(map) {
     const padX = (parseFloat(plotStyle.paddingLeft) || 0) + (parseFloat(plotStyle.paddingRight) || 0);
     const padY = (parseFloat(plotStyle.paddingTop) || 0) + (parseFloat(plotStyle.paddingBottom) || 0);
     const maxH = parseFloat(plotStyle.maxHeight);
-    const boxHeight = plot.clientHeight > 40 ? plot.clientHeight - padY : (Number.isFinite(maxH) ? maxH - padY : 480);
-    const availableWidth = Math.max(120, plot.clientWidth - padX - 8) / width;
-    const availableHeight = Math.max(120, boxHeight - 8) / height;
+    const pRect = plot.getBoundingClientRect();
+    const topBar = map.querySelector('.fork-options');
+    const topBarBottom = topBar ? Math.max(0, topBar.getBoundingClientRect().bottom - pRect.top) : 0;
+    const safeTop = plot.clientWidth <= 760 ? Math.max(52, topBarBottom + 10) : Math.max(64, topBarBottom + 14);
+    const safeBottom = plot.clientWidth <= 760 ? 52 : 68;
+    const boxHeight = plot.clientHeight > 120
+      ? Math.max(120, plot.clientHeight - safeTop - safeBottom)
+      : (Number.isFinite(maxH) ? maxH - padY : 480);
     const mode = activeLayoutMode();
     const isAtlas = map.classList.contains('map-atlas');
+    const rightInset = rightObstacleWidth();
+    const bounds = isAtlas ? visibleAtlasBounds(mode.prefix) : null;
+    const contentWidth = bounds ? Math.max(240, bounds.maxX - bounds.minX) : width;
+    const contentHeight = bounds ? Math.max(160, bounds.maxY - bounds.minY) : height;
+    const availableWidth = Math.max(160, plot.clientWidth - padX - rightInset - 12) / contentWidth;
+    const availableHeight = Math.max(120, boxHeight - 8) / contentHeight;
     if (isAtlas) {
       initialScale = Math.min(1, Math.max(.08, Math.min(availableWidth, availableHeight)));
     } else if (mode.vertical) {
@@ -207,14 +406,24 @@ export function mountFlowMap(map) {
     const minScale = Math.min(fitScale, isAtlas ? .06 : .35);
     minimum = Math.min(fitFactor, minScale / (initialScale || 1));
     maximum = Math.max(2.6, maxScale / (initialScale || 1));
-    if (fitted) {
-      factor = fitFactor;
-      panX = 0;
-      panY = 0;
-    }
+    if (fitted) factor = fitFactor;
     factor = Math.max(minimum, Math.min(maximum, factor));
     currentScale = initialScale * factor;
     stage.style.setProperty('--map-scale', currentScale);
+    if (fitted) {
+      panX = 0;
+      panY = 0;
+      applyPan();
+      const sRect = stage.getBoundingClientRect();
+      const safeLeft = pRect.left + 20;
+      const safeRight = pRect.right - 20 - rightInset;
+      const targetCx = (safeLeft + safeRight) / 2;
+      const targetCy = pRect.top + safeTop + Math.max(40, (pRect.height - safeTop - safeBottom) / 2);
+      const contentCx = bounds ? (bounds.minX + bounds.maxX) / 2 : width / 2;
+      const contentCy = bounds ? (bounds.minY + bounds.maxY) / 2 : height / 2;
+      panX = targetCx - (sRect.left + contentCx * currentScale);
+      panY = targetCy - (sRect.top + contentCy * currentScale);
+    }
     applyPan();
     if (zoomPct) zoomPct.textContent = Math.round(currentScale * 100) + '%';
     if (zoomOut) zoomOut.disabled = factor <= minimum + 0.001;
@@ -233,10 +442,13 @@ export function mountFlowMap(map) {
     if (!selected || !plot.clientWidth) return;
     const node = selected.getBoundingClientRect(), area = plot.getBoundingClientRect();
     const topBar = map.querySelector('.fork-options');
-    const marginX = 24, marginTop = Math.max(58, (topBar ? topBar.offsetHeight + 24 : 58)), marginBottom = 76;
+    const marginX = 24;
+    const marginRight = 24 + rightObstacleWidth();
+    const marginTop = Math.max(58, (topBar ? topBar.offsetHeight + 24 : 58));
+    const marginBottom = 76;
     let dx = 0, dy = 0;
     if (node.left < area.left + marginX) dx = (area.left + marginX) - node.left;
-    else if (node.right > area.right - marginX) dx = (area.right - marginX) - node.right;
+    else if (node.right > area.right - marginRight) dx = (area.right - marginRight) - node.right;
     if (node.top < area.top + marginTop) dy = (area.top + marginTop) - node.top;
     else if (node.bottom > area.bottom - marginBottom) dy = (area.bottom - marginBottom) - node.bottom;
     if (dx || dy) {
@@ -310,7 +522,119 @@ export function mountFlowMap(map) {
     }
   }
 
+  function syncAtlasBranchesAllBtn() {
+    const allBtn = map.querySelector('[data-atlas-branches-all]');
+    if (!allBtn) return;
+    const clusters = [...map.querySelectorAll('.atlas-cluster[data-cluster-flow]')].filter(c =>
+      map.querySelector(`[data-atlas-toggle-branches="${CSS.escape(c.dataset.clusterFlow)}"]`)
+    );
+    const anyCollapsed = clusters.some(c => c.dataset.branchesCollapsed === 'true');
+    allBtn.setAttribute('aria-pressed', String(!anyCollapsed));
+    allBtn.textContent = anyCollapsed ? 'Expand all' : 'Happy path';
+  }
+
+  function setAtlasClusterCollapsed(flowId, collapsed) {
+    const esc = CSS.escape(flowId);
+    const cluster = map.querySelector(`.atlas-cluster[data-cluster-flow="${esc}"]`);
+    if (!cluster) return;
+    if (collapsed) cluster.dataset.branchesCollapsed = 'true';
+    else delete cluster.dataset.branchesCollapsed;
+    for (const el of map.querySelectorAll(`[data-cluster-owner="${esc}"][data-is-branch="true"]`)) {
+      el.toggleAttribute('hidden', Boolean(collapsed));
+    }
+    for (const el of map.querySelectorAll(`.vertex[data-cluster-owner="${esc}"]:not([data-is-branch="true"])`)) {
+      if (collapsed) el.dataset.clusterCollapsed = 'true';
+      else delete el.dataset.clusterCollapsed;
+    }
+    for (const el of map.querySelectorAll(`.route-edge[data-cluster-owner="${esc}"][data-d-col]`)) {
+      const nextD = collapsed ? el.dataset.dCol : el.dataset.dExp;
+      if (nextD) el.setAttribute('d', nextD);
+    }
+    for (const el of map.querySelectorAll(`.port[data-cluster-owner="${esc}"][data-cx-col]`)) {
+      const cx = collapsed ? el.dataset.cxCol : el.dataset.cxExp;
+      const cy = collapsed ? el.dataset.cyCol : el.dataset.cyExp;
+      if (cx) el.setAttribute('cx', cx);
+      if (cy) el.setAttribute('cy', cy);
+    }
+    for (const el of map.querySelectorAll(`.edge-pill[data-cluster-owner="${esc}"][data-lx-col]`)) {
+      const lx = collapsed ? el.dataset.lxCol : el.dataset.lxExp;
+      const ly = collapsed ? el.dataset.lyCol : el.dataset.lyExp;
+      if (lx) el.style.left = lx + 'px';
+      if (ly) el.style.top = ly + 'px';
+    }
+    const toggleBtn = cluster.querySelector('.atlas-branch-toggle[data-atlas-toggle-branches]');
+    if (toggleBtn) {
+      const count = toggleBtn.dataset.branchCount || '';
+      toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+      toggleBtn.textContent = collapsed ? `▸ +${count}` : `▾ ${count}`;
+      toggleBtn.title = `${collapsed ? 'Expand' : 'Collapse'} ${count} alternate ${count === '1' ? 'branch' : 'branches'}`;
+    }
+    reanchorAtlasCrossLinks();
+    syncAtlasBranchesAllBtn();
+  }
+
+  function setFlowBranchesHidden(hidden) {
+    if (hidden) map.dataset.flowBranchesHidden = 'true';
+    else delete map.dataset.flowBranchesHidden;
+    for (const el of map.querySelectorAll('.branch-node, .route-edge[data-is-branch="true"], .port[data-is-branch="true"], .edge-pill[data-is-branch="true"]')) {
+      el.toggleAttribute('hidden', Boolean(hidden));
+    }
+    const btn = map.querySelector('[data-flow-toggle-branches]');
+    if (btn) {
+      const count = btn.dataset.branchCount || '';
+      btn.setAttribute('aria-pressed', String(!hidden));
+      btn.textContent = hidden ? `+${count} branches` : `Branches (${count})`;
+    }
+  }
+
+  for (const cluster of map.querySelectorAll('.atlas-cluster[data-branches-collapsed="true"]')) {
+    setAtlasClusterCollapsed(cluster.dataset.clusterFlow, true);
+  }
+
   function onMapClick(event) {
+    const clusterToggle = event.target.closest('[data-atlas-toggle-branches]');
+    if (clusterToggle) {
+      const wasFitted = fitted;
+      const flowId = clusterToggle.dataset.atlasToggleBranches;
+      const cluster = map.querySelector(`.atlas-cluster[data-cluster-flow="${CSS.escape(flowId)}"]`);
+      setAtlasClusterCollapsed(flowId, cluster?.dataset.branchesCollapsed !== 'true');
+      if (wasFitted) fitView();
+      return;
+    }
+    if (event.target.closest('[data-atlas-branches-all]')) {
+      const clusters = [...map.querySelectorAll('.atlas-cluster[data-cluster-flow]')].filter(c =>
+        map.querySelector(`[data-atlas-toggle-branches="${CSS.escape(c.dataset.clusterFlow)}"]`)
+      );
+      const anyCollapsed = clusters.some(c => c.dataset.branchesCollapsed === 'true');
+      for (const c of clusters) setAtlasClusterCollapsed(c.dataset.clusterFlow, !anyCollapsed);
+      fitView();
+      return;
+    }
+    if (event.target.closest('[data-focus-mismatch]')) {
+      const mismatchEl = map.querySelector('.atlas-cluster[data-status="mismatch"]');
+      if (mismatchEl && plot.clientWidth) {
+        const mode = activeLayoutMode();
+        const box = readClusterBox(mismatchEl, mode.prefix);
+        const targetScale = Math.min(1, Math.max(0.75, initialScale * fitFactor * 1.45));
+        fitted = false;
+        factor = Math.max(minimum, Math.min(maximum, targetScale / (initialScale || 1)));
+        size();
+        const sRect = stage.getBoundingClientRect();
+        const pRect = plot.getBoundingClientRect();
+        const targetCx = pRect.left + (pRect.width - rightObstacleWidth()) / 2;
+        const targetCy = pRect.top + pRect.height / 2;
+        const boxCx = box.x + box.width / 2;
+        const boxCy = box.y + box.height / 2;
+        panX += targetCx - (sRect.left + boxCx * currentScale);
+        panY += targetCy - (sRect.top + boxCy * currentScale);
+        applyPan();
+      }
+      return;
+    }
+    if (event.target.closest('[data-flow-toggle-branches]')) {
+      setFlowBranchesHidden(map.dataset.flowBranchesHidden !== 'true');
+      return;
+    }
     if (event.target.closest('[data-path-menu-toggle]')) {
       setPathMenuOpen(Boolean(pathMenuPop?.hidden));
       return;
@@ -534,9 +858,17 @@ export function mountFlowMap(map) {
     drag = null;
   }
 
-  // Hover path-tracing across nodes, connectors, ports, and edge pills
+  // Hover path-tracing across nodes, connectors, ports, edge pills, and cross-flow links
   let tracedTrack = null;
+  let tracedCross = null;
+  function clearCrossTrace() {
+    if (!tracedCross) return;
+    tracedCross = null;
+    map.classList.remove('has-cross-trace');
+    for (const el of map.querySelectorAll('.is-cross-traced')) el.classList.remove('is-cross-traced');
+  }
   function clearTrace() {
+    clearCrossTrace();
     if (!tracedTrack) return;
     tracedTrack = null;
     map.classList.remove('has-trace');
@@ -553,8 +885,39 @@ export function mountFlowMap(map) {
       if (list.includes(encoded) || list.includes(trackId)) el.classList.add('is-traced');
     }
   }
+  function setCrossTraceByIdx(idx) {
+    const key = 'idx:' + idx;
+    if (key === tracedCross) return;
+    clearCrossTrace();
+    tracedCross = key;
+    map.classList.add('has-cross-trace');
+    for (const el of map.querySelectorAll(`[data-cross-idx="${CSS.escape(idx)}"]`)) {
+      el.classList.add('is-cross-traced');
+    }
+  }
+  function setCrossTraceByFlow(flowId) {
+    const key = 'flow:' + flowId;
+    if (key === tracedCross) return;
+    clearCrossTrace();
+    tracedCross = key;
+    const esc = CSS.escape(flowId);
+    const matching = map.querySelectorAll(`[data-cross-from="${esc}"], [data-cross-to="${esc}"]`);
+    if (!matching.length) { tracedCross = null; return; }
+    map.classList.add('has-cross-trace');
+    for (const el of matching) el.classList.add('is-cross-traced');
+  }
   function onPointerOver(event) {
     if (pan || drag?.moved) return;
+    const crossPill = event.target.closest('.edge-pill-cross[data-cross-idx]');
+    if (crossPill) {
+      setCrossTraceByIdx(crossPill.dataset.crossIdx);
+      return;
+    }
+    const clusterHead = event.target.closest('.atlas-cluster-head[data-atlas-flow]');
+    if (clusterHead) {
+      setCrossTraceByFlow(clusterHead.dataset.atlasFlow);
+      return;
+    }
     const target = event.target.closest('.node, .edge-pill');
     if (!target) return;
     const firstEncoded = (target.dataset.tracks || '').split(' ')[0];
@@ -565,7 +928,7 @@ export function mountFlowMap(map) {
     if (trackId) setTrace(trackId);
   }
   function onPointerOut(event) {
-    const from = event.target.closest('.node, .edge-pill');
+    const from = event.target.closest('.node, .edge-pill, .atlas-cluster-head');
     if (!from) return;
     if (event.relatedTarget && from.contains(event.relatedTarget)) return;
     clearTrace();
@@ -597,11 +960,14 @@ export function mountFlowMap(map) {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
-  const observer = new ResizeObserver(() => { size(); reveal(); });
+  const observer = new ResizeObserver(() => { reanchorAtlasCrossLinks(); size(); reveal(); });
   observer.observe(plot);
+  reanchorAtlasCrossLinks();
   size();
   return {
     reveal,
+    size,
+    fit: fitView,
     dispose() {
       observer.disconnect();
       clearTrace();

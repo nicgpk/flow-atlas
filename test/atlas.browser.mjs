@@ -267,10 +267,100 @@ test('bird-eye Atlas overview connects multiple flows, drills into all-branch fl
     }
     await offlinePage.setViewportSize({ width: 1280, height: 860 });
 
-    // Click a step inside the offline Atlas -> drills into that flow panel
+    const dashCluster = offlinePage.locator('[data-atlas-overview] .atlas-cluster[data-cluster-flow="dashboard"]');
+    await waitFor(async () => {
+      const ok = await dashCluster.evaluate(el => {
+        const targetH = parseFloat(el.style.getPropertyValue('--height'));
+        return Number.isFinite(targetH) && Math.abs(el.offsetHeight - targetH) <= 2;
+      });
+      return ok ? true : null;
+    }, 'dashboard cluster settled to wide dimensions', 3000);
+
+    // Verify per-cluster branch collapse/expand hides BOTH branch nodes & SVG edges, keeps cross-wires anchored, and restores cleanly
+    const verifyCrossWiresAnchored = async label => {
+      const floating = await offlinePage.evaluate(() => {
+        const root = document.querySelector('[data-atlas-overview]');
+        const clusters = new Map();
+        for (const c of root.querySelectorAll('.atlas-cluster[data-cluster-flow]')) {
+          const collapsed = c.dataset.branchesCollapsed === 'true' && c.style.getPropertyValue('--col-width');
+          const p = collapsed ? 'col-' : '';
+          clusters.set(c.dataset.clusterFlow, {
+            x: parseFloat(c.style.getPropertyValue('--' + p + 'x')),
+            y: parseFloat(c.style.getPropertyValue('--' + p + 'y')),
+            width: parseFloat(c.style.getPropertyValue('--' + p + 'width')),
+            height: parseFloat(c.style.getPropertyValue('--' + p + 'height'))
+          });
+        }
+        const distToBox = (pt, box) => Math.hypot(
+          Math.max(box.x - pt.x, 0, pt.x - (box.x + box.width)),
+          Math.max(box.y - pt.y, 0, pt.y - (box.y + box.height))
+        );
+        const bad = [];
+        for (const edge of root.querySelectorAll('.wires-wide .edge-cross')) {
+          const fromBox = clusters.get(edge.dataset.crossFrom);
+          const toBox = clusters.get(edge.dataset.crossTo);
+          const total = edge.getTotalLength();
+          const start = edge.getPointAtLength(0);
+          const end = edge.getPointAtLength(total);
+          const d0 = distToBox(start, fromBox);
+          const d1 = distToBox(end, toBox);
+          if (d0 > 6 || d1 > 6) bad.push({ from: edge.dataset.crossFrom, to: edge.dataset.crossTo, d0, d1 });
+        }
+        return bad;
+      });
+      assert.deepEqual(floating, [], `floating cross wires (${label})`);
+    };
+
+    const dashExpandedBox = await dashCluster.evaluate(el => ({ width: el.offsetWidth, height: el.offsetHeight }));
+    const dashToggle = offlinePage.locator('[data-atlas-overview] .atlas-branch-toggle[data-atlas-toggle-branches="dashboard"]');
+    await dashToggle.click();
+    assert.equal(await dashCluster.getAttribute('data-branches-collapsed'), 'true');
+    assert.equal(await dashToggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await offlinePage.locator('[data-atlas-overview] .vertex[data-cluster-owner="dashboard"][data-is-branch="true"]:not([hidden])').count(), 0);
+    assert.equal(await offlinePage.locator('[data-atlas-overview] .edge-pill[data-cluster-owner="dashboard"][data-is-branch="true"]:not([hidden])').count(), 0);
+    assert.equal(await offlinePage.locator('[data-atlas-overview] .wires-wide .route-edge[data-cluster-owner="dashboard"][data-is-branch="true"]:not([hidden])').count(), 0);
+    const branchEdgeDisplayCollapsed = await offlinePage.locator('[data-atlas-overview] .wires-wide .route-edge[data-cluster-owner="dashboard"][data-is-branch="true"]').first().evaluate(el => getComputedStyle(el).display);
+    assert.equal(branchEdgeDisplayCollapsed, 'none');
+    await waitFor(async () => {
+      const box = await dashCluster.evaluate(el => ({ width: el.offsetWidth, height: el.offsetHeight }));
+      return box.height < dashExpandedBox.height || box.width < dashExpandedBox.width ? box : null;
+    }, 'collapsed cluster dimensions should shrink', 3000);
+    await verifyCrossWiresAnchored('collapsed');
+
+    await dashToggle.click();
+    assert.equal(await dashToggle.getAttribute('aria-expanded'), 'true');
+    assert.ok(await offlinePage.locator('[data-atlas-overview] .vertex[data-cluster-owner="dashboard"][data-is-branch="true"]:not([hidden])').count() >= 2);
+    const expandedBranchEdges = await offlinePage.locator('[data-atlas-overview] .wires-wide .route-edge[data-cluster-owner="dashboard"][data-is-branch="true"]').evaluateAll(els =>
+      els.map(el => ({ hidden: el.hasAttribute('hidden'), display: getComputedStyle(el).display }))
+    );
+    assert.ok(expandedBranchEdges.length >= 2);
+    for (const st of expandedBranchEdges) {
+      assert.equal(st.hidden, false, 'expanded branch SVG edge must not remain hidden');
+      assert.notEqual(st.display, 'none', 'expanded branch SVG edge must render visually');
+    }
+    await verifyCrossWiresAnchored('expanded');
+
+    // Verify single-flow branch toggle hides and restores SVG edges too
+    await offlinePage.locator('[data-atlas-overview] .atlas-cluster-head[data-atlas-flow="dashboard"]').click();
+    const flowBranchBtn = offlinePage.locator('[data-flow-panel]:visible [data-flow-toggle-branches]').first();
+    await flowBranchBtn.waitFor({ state: 'visible' });
+    await flowBranchBtn.click();
+    assert.equal(await offlinePage.locator('[data-flow-panel]:visible .wires-wide .route-edge[data-is-branch="true"]:not([hidden])').count(), 0);
+    await flowBranchBtn.click();
+    assert.ok(await offlinePage.locator('[data-flow-panel]:visible .wires-wide .route-edge[data-is-branch="true"]:not([hidden])').count() >= 2);
+    await offlinePage.locator('#atlas-back').click();
+    await offlinePage.locator('[data-atlas-overview] .map-atlas').waitFor({ state: 'visible' });
+
+    // Click a step inside the offline Atlas -> drills into that flow panel with slide-over inspector
     await offlinePage.locator('[data-atlas-overview] .node[data-flow="settings"][data-frame="saved"]').click();
     await offlinePage.locator('[data-step]:visible h2', { hasText: 'Saved' }).waitFor({ state: 'visible' });
     await offlinePage.locator('#atlas-back').waitFor({ state: 'visible' });
+
+    // Close slide-over inspector to reveal 100% canvas, then reopen via #inspector-toggle
+    await offlinePage.locator('[data-flow-panel]:visible [data-inspector-close]').click();
+    assert.equal(await offlinePage.locator('[data-step]:visible').count(), 0);
+    await offlinePage.locator('#inspector-toggle').click();
+    await offlinePage.locator('[data-step]:visible h2', { hasText: 'Saved' }).waitFor({ state: 'visible' });
 
     // Return to offline Atlas overview
     await offlinePage.locator('#atlas-back').click();

@@ -19,7 +19,14 @@ function scopeText(context) {
     paths.length > 1 ? `the main path and ${paths.length - 1} alternate ${paths.length === 2 ? 'path' : 'paths'}` : 'the main path';
   return `Opens at “${frame.title}”. Includes ${scope}, with screenshots and check results.`;
 }
-const when = timestamp => timestamp ? new Date(timestamp).toLocaleString() : '';
+const when = timestamp => {
+  if (!timestamp) return '';
+  const d = new Date(timestamp);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false
+  }).format(d);
+};
 
 function pair(field, interactive = true) {
   const from = summarizeValue(field.from, { maxLen: 84 });
@@ -126,13 +133,24 @@ function snapshotReader(mountMap, createFeedback) {
     }
   }
   const themeBtn = document.querySelector('#theme-toggle');
+  const moonSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  const sunSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+  const syncThemeBtn = () => {
+    if (!themeBtn) return;
+    const dark = document.documentElement.dataset.theme === 'dark';
+    themeBtn.innerHTML = dark ? sunSvg : moonSvg;
+    const label = dark ? 'Switch to light mode' : 'Switch to dark mode';
+    themeBtn.setAttribute('aria-label', label);
+    themeBtn.title = label;
+  };
   if (themeBtn) {
     themeBtn.hidden = false;
+    syncThemeBtn();
     themeBtn.onclick = () => {
       const dark = document.documentElement.dataset.theme === 'dark';
       if (dark) delete document.documentElement.dataset.theme;
       else document.documentElement.dataset.theme = 'dark';
-      themeBtn.textContent = dark ? 'Dark' : 'Light';
+      syncThemeBtn();
     };
   }
   const sections = [...document.querySelectorAll('[data-step]')];
@@ -148,7 +166,28 @@ function snapshotReader(mountMap, createFeedback) {
   const links = [...document.querySelectorAll('[data-jump].node, .moves [data-jump]')];
   const maps = [...document.querySelectorAll('[data-map]')];
   const graphs = new Map();
-  let active, timer, inAtlas = false;
+  const inspectorToggle = document.querySelector('#inspector-toggle');
+  const installPill = document.querySelector('[data-install-pill]');
+  let active, timer, inAtlas = false, inspectorOpen = true;
+  function syncInspector() {
+    for (const pane of document.querySelectorAll('.walkthrough-pane')) {
+      pane.classList.toggle('is-collapsed', !inspectorOpen);
+    }
+    if (inspectorToggle) {
+      inspectorToggle.hidden = inAtlas;
+      inspectorToggle.setAttribute('aria-pressed', String(inspectorOpen));
+      inspectorToggle.textContent = 'Inspector';
+      const tip = inspectorOpen ? 'Hide step inspector' : 'Show step inspector';
+      inspectorToggle.title = tip;
+      inspectorToggle.setAttribute('aria-label', tip);
+    }
+    document.body.classList.toggle('has-inspector', !inAtlas && inspectorOpen);
+    if (!inAtlas) {
+      const activeMapEl = maps.find(m => !m.hidden);
+      const ctrl = activeMapEl && graphs.get(activeMapEl);
+      if (ctrl) { ctrl.size?.(); ctrl.reveal?.(); }
+    }
+  }
   const lightbox = document.querySelector('#lightbox');
   const pinLightbox = fb?.mountPinLightbox(lightbox, {
     getPins(ctx) {
@@ -390,9 +429,12 @@ function snapshotReader(mountMap, createFeedback) {
   });
   function setPlayState(playing) {
     if (!play) return;
-    const label = playing ? 'Pause walkthrough' : 'Play walkthrough';
-    if (playLbl) playLbl.textContent = label;
-    else play.textContent = label;
+    const aria = playing ? 'Pause walkthrough' : 'Play walkthrough';
+    const text = playing ? 'Pause' : 'Play';
+    play.setAttribute('aria-label', aria);
+    play.title = aria;
+    if (playLbl) playLbl.textContent = text;
+    else play.textContent = text;
     if (playIco) playIco.textContent = playing ? '❚❚' : '▶';
   }
   function stop() {
@@ -409,6 +451,7 @@ function snapshotReader(mountMap, createFeedback) {
     if (play) play.hidden = true;
     if (atlasSelect) atlasSelect.value = '__atlas__';
     if (headerTitle && seedFeedback.projectTitle) headerTitle.textContent = seedFeedback.projectTitle;
+    syncInspector();
     hydrate(atlasOverview);
     const atlasMapEl = atlasOverview.querySelector('.map');
     if (atlasMapEl) {
@@ -429,7 +472,8 @@ function snapshotReader(mountMap, createFeedback) {
     if (atlasBack) atlasBack.hidden = !flowPanels.length;
     if (play) play.hidden = false;
     if (atlasSelect && activePanel) atlasSelect.value = activePanel.dataset.flowPanel;
-    if (headerTitle && active.dataset.flowTitle) headerTitle.textContent = active.dataset.flowTitle;
+    if (headerTitle && !atlasSelect && active.dataset.flowTitle) headerTitle.textContent = active.dataset.flowTitle;
+    syncInspector();
     for (const section of sections) {
       section.hidden = section !== active;
       if (section.dataset.path === active.dataset.path) hydrate(section);
@@ -443,7 +487,9 @@ function snapshotReader(mountMap, createFeedback) {
       if (!map.hidden) {
         hydrate(map);
         if (!graphs.has(map)) graphs.set(map, mountMap(map.querySelector('.map')));
-        graphs.get(map).reveal();
+        const ctrl = graphs.get(map);
+        ctrl.size?.();
+        ctrl.reveal();
       }
     }
     if (focus) active.querySelector('h2').focus({preventScroll:true});
@@ -454,6 +500,34 @@ function snapshotReader(mountMap, createFeedback) {
   }
   if (atlasBack) {
     atlasBack.onclick = () => go('atlas', false);
+  }
+  if (inspectorToggle) {
+    inspectorToggle.onclick = () => { inspectorOpen = !inspectorOpen; syncInspector(); };
+  }
+  if (installPill) {
+    const installCode = installPill.querySelector('[data-install-code]');
+    const commands = {
+      skill: 'npx skills add nicgpk/flow-atlas --skill flow-atlas',
+      cli: 'npx @ngweepk/flow-atlas discover http://localhost:3000 --capture'
+    };
+    installPill.addEventListener('click', event => {
+      const tab = event.target.closest('[data-install-tab]');
+      if (tab) {
+        const mode = tab.dataset.installTab;
+        for (const btn of installPill.querySelectorAll('[data-install-tab]')) {
+          btn.setAttribute('aria-pressed', String(btn === tab));
+        }
+        if (installCode && commands[mode]) installCode.textContent = commands[mode];
+        return;
+      }
+      if (event.target.closest('[data-install-copy]')) {
+        void copyText(installCode?.textContent || commands.skill, 'Command copied.');
+        return;
+      }
+      if (event.target.closest('[data-install-close]')) {
+        installPill.hidden = true;
+      }
+    });
   }
   if (atlasSelect) {
     atlasSelect.onchange = () => {
@@ -476,6 +550,7 @@ function snapshotReader(mountMap, createFeedback) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault(); stop();
     const stepId = link.hash.slice(1);
+    inspectorOpen = true;
     go(stepId, true);
     if (event.target.closest('[data-pin-badge]')) {
       const step = document.getElementById(stepId);
@@ -483,6 +558,11 @@ function snapshotReader(mountMap, createFeedback) {
     }
   });
   document.addEventListener('click', event => {
+    if (event.target.closest('[data-inspector-close]')) {
+      inspectorOpen = false;
+      syncInspector();
+      return;
+    }
     const toggle = event.target.closest('[data-toggle-next]');
     if (toggle) {
       const panel = toggle.nextElementSibling;
@@ -647,9 +727,10 @@ function mapContent(context, paths, imageIds, pinCounts, options = {}) {
       const anchor = document.createElement('a');
       anchor.className = button.className;
       if (button.title) anchor.title = button.title;
-      for (const attr of ['style', 'data-from', 'data-to', 'data-track', 'data-tracks', 'data-frame', 'data-search-text']) {
+      for (const attr of ['style', 'data-from', 'data-to', 'data-track', 'data-tracks', 'data-frame', 'data-search-text', 'data-is-branch']) {
         if (button.hasAttribute(attr)) anchor.setAttribute(attr, button.getAttribute(attr));
       }
+      if (button.hidden) anchor.hidden = true;
       if (button.hasAttribute('data-path-item')) anchor.setAttribute('data-path-item', '');
       anchor.dataset.jump = '';
       anchor.href = '#' + prefix + 'step-' + paths.indexOf(track) + '-' + track.frames.findIndex(item => item.id === step);
@@ -661,7 +742,7 @@ function mapContent(context, paths, imageIds, pinCounts, options = {}) {
     return `<div class="path" data-map="${escape(prefix + index)}" id="${escape(prefix + 'path-' + index)}"${path === scenario ? '' : ' hidden'}>${template.innerHTML}</div>`;
   }).join('');
   return `<div class="flow-shell"><nav aria-label="Walkthrough paths" id="${escape(prefix + 'paths')}" class="navigator">${maps}</nav>
-    <main id="${escape(prefix + 'walkthrough')}" class="walkthrough-pane">${paths.flatMap((path, p) =>
+    <main id="${escape(prefix + 'walkthrough')}" class="walkthrough-pane"><div class="inspector-head"><span class="inspector-label">Step inspector</span><button type="button" class="inspector-close" data-inspector-close aria-label="Hide step inspector" title="Hide step inspector">×</button></div>${paths.flatMap((path, p) =>
     path.frames.map((item, i) => framePage(path, item, p, i, path === scenario && item.id === frame.id, imageIds, {
       prefix, flowId: flow.id, flowTitle: flow.title
     }))).join('')}</main></div>`;
@@ -684,9 +765,10 @@ function convertAtlasMarkup(markup, flows) {
     const anchor = document.createElement('a');
     anchor.className = button.className;
     if (button.title) anchor.title = button.title;
-    for (const attr of ['style', 'data-from', 'data-to', 'data-flow', 'data-atlas-flow', 'data-track', 'data-tracks', 'data-frame']) {
+    for (const attr of ['style', 'data-from', 'data-to', 'data-flow', 'data-atlas-flow', 'data-track', 'data-tracks', 'data-frame', 'data-cluster-owner', 'data-is-branch', 'data-cross-idx', 'data-cross-from', 'data-cross-to', 'data-lx-exp', 'data-ly-exp', 'data-lx-col', 'data-ly-col']) {
       if (button.hasAttribute(attr)) anchor.setAttribute(attr, button.getAttribute(attr));
     }
+    if (button.hidden) anchor.hidden = true;
     anchor.dataset.jump = '';
     anchor.href = `#flow-${flowIdx}-step-${pathIdx}-${stepIdx}`;
     if (button.hasAttribute('aria-label')) anchor.setAttribute('aria-label', button.getAttribute('aria-label'));
@@ -713,36 +795,69 @@ function comparisonContent(context, changes, images) {
     `<div><h3>${label}</h3>${captureImage(images, path, label + ' capture of ' + change.title)}</div>`).join('')}</div></article>`).join('')}</main>`;
 }
 const sheet = `
-:root{color-scheme:light;--font-sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--base:#f5f5f4;--panel:#ffffff;--raised:#f5f5f4;--hover:#ececeb;--dot:#d6d3d1;--line:#e5e5e4;--line-strong:#d4d4d2;--ink:#111111;--muted:#666666;--subtle:#8a8a8a;--inv-bg:#111111;--inv-ink:#ffffff;--thumb-bg:#161618;--shadow-sm:0 1px 2px rgba(0,0,0,.04),0 2px 8px rgba(0,0,0,.03);--shadow-card:0 1px 3px rgba(0,0,0,.05),0 10px 26px rgba(0,0,0,.06);--shadow-selected:0 0 0 3px rgba(17,17,17,.12),0 14px 32px rgba(0,0,0,.1);--ok-ink:#047857;--ok-bg:#ecfdf5;--ok-border:#a7f3d0;--ok-dot:#10b981;--ok-ring:rgba(16,185,129,.2);--warn-ink:#b45309;--warn-bg:#fffbeb;--warn-border:#fde68a;--warn-dot:#f59e0b;--err-ink:#be123c;--err-bg:#fff1f2;--err-border:#fecdd3;--err-dot:#e11d48;--info-dot:#3b82f6;--neutral-dot:#9ca3af;font:14px/1.5 var(--font-sans);color:var(--ink);background:var(--base)}
-:root[data-theme="dark"]{color-scheme:dark;--base:#0c0c0d;--panel:#151517;--raised:#1d1d20;--hover:#252529;--dot:#262629;--line:#27272a;--line-strong:#3a3a3f;--ink:#f5f5f5;--muted:#a1a1aa;--subtle:#71717a;--inv-bg:#f5f5f5;--inv-ink:#0c0c0d;--thumb-bg:#09090b;--shadow-sm:0 2px 8px rgba(0,0,0,.35);--shadow-card:0 2px 6px rgba(0,0,0,.45),0 14px 30px rgba(0,0,0,.5);--shadow-selected:0 0 0 3px rgba(255,255,255,.18),0 16px 36px rgba(0,0,0,.65);--ok-ink:#34d399;--ok-bg:rgba(16,185,129,.14);--ok-border:rgba(52,211,153,.3);--ok-dot:#34d399;--ok-ring:rgba(52,211,153,.22);--warn-ink:#fbbf24;--warn-bg:rgba(245,158,11,.14);--warn-border:rgba(251,191,36,.3);--warn-dot:#fbbf24;--err-ink:#fda4af;--err-bg:rgba(244,63,94,.16);--err-border:rgba(251,113,133,.32);--err-dot:#fb7185;--info-dot:#60a5fa;--neutral-dot:#71717a}
+:root{color-scheme:light;--font-sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--base:#f5f5f4;--panel:#ffffff;--raised:#f5f5f4;--hover:#ececeb;--dot:#d6d3d1;--line:#e5e5e4;--line-strong:#d4d4d2;--ink:#111111;--muted:#666666;--subtle:#8a8a8a;--inv-bg:#111111;--inv-ink:#ffffff;--thumb-bg:#161618;--thumb-mat:#f0efec;--shadow-sm:0 1px 2px rgba(0,0,0,.04),0 2px 8px rgba(0,0,0,.03);--shadow-card:0 1px 3px rgba(0,0,0,.05),0 10px 26px rgba(0,0,0,.06);--shadow-selected:0 0 0 3px rgba(17,17,17,.12),0 14px 32px rgba(0,0,0,.1);--ok-ink:#047857;--ok-bg:#ecfdf5;--ok-border:#a7f3d0;--ok-dot:#10b981;--ok-ring:rgba(16,185,129,.2);--warn-ink:#b45309;--warn-bg:#fffbeb;--warn-border:#fde68a;--warn-dot:#f59e0b;--err-ink:#be123c;--err-bg:#fff1f2;--err-border:#fecdd3;--err-dot:#e11d48;--info-dot:#3b82f6;--neutral-dot:#9ca3af;font:14px/1.5 var(--font-sans);color:var(--ink);background:var(--base)}
+:root[data-theme="dark"]{color-scheme:dark;--base:#0c0c0d;--panel:#151517;--raised:#1d1d20;--hover:#252529;--dot:#262629;--line:#27272a;--line-strong:#3a3a3f;--ink:#f5f5f5;--muted:#a1a1aa;--subtle:#71717a;--inv-bg:#f5f5f5;--inv-ink:#0c0c0d;--thumb-bg:#09090b;--thumb-mat:#1a1a1e;--shadow-sm:0 2px 8px rgba(0,0,0,.35);--shadow-card:0 2px 6px rgba(0,0,0,.45),0 14px 30px rgba(0,0,0,.5);--shadow-selected:0 0 0 3px rgba(255,255,255,.18),0 16px 36px rgba(0,0,0,.65);--ok-ink:#34d399;--ok-bg:rgba(16,185,129,.14);--ok-border:rgba(52,211,153,.3);--ok-dot:#34d399;--ok-ring:rgba(52,211,153,.22);--warn-ink:#fbbf24;--warn-bg:rgba(245,158,11,.14);--warn-border:rgba(251,191,36,.3);--warn-dot:#fbbf24;--err-ink:#fda4af;--err-bg:rgba(244,63,94,.16);--err-border:rgba(251,113,133,.32);--err-dot:#fb7185;--info-dot:#60a5fa;--neutral-dot:#71717a}
 *{box-sizing:border-box}body{width:min(100% - 28px,1560px);height:100dvh;margin:0 auto;padding:10px 0 12px;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}a{color:inherit;text-underline-offset:3px}
+body.is-canvas{width:100%;height:100dvh;margin:0;padding:0;overflow:hidden}
 button,summary{cursor:pointer;font:inherit}button{padding:6px 12px;border-radius:8px;color:var(--inv-ink);background:var(--inv-bg);border:1px solid var(--inv-bg);font-size:12px;font-weight:600}
-#theme-toggle{background:var(--panel);color:var(--ink);border-color:var(--line-strong);font-weight:500}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:12px;flex:none}
-.header-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:100%}
+body.is-canvas header{position:fixed;top:12px;left:14px;right:14px;z-index:25;pointer-events:none;border-bottom:0;padding-bottom:0;margin-bottom:0;align-items:flex-start}
+.export-hud-left,.header-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%}
+body.is-canvas .export-hud-left{pointer-events:auto;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:6px;height:40px;padding:4px 8px;border-radius:12px;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+body.is-canvas .export-hud-left .brand{gap:0;font-size:0;flex:none}
+body.is-canvas .export-hud-left h1{font-size:13.5px;line-height:1.2;letter-spacing:-.015em;font-weight:650;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:26ch}
+body.is-canvas .header-actions{pointer-events:auto;flex-wrap:nowrap;gap:3px;height:40px;padding:4px 6px;border-radius:12px;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+body.is-canvas .header-actions button{height:30px;padding:0 9px;border-radius:7px;font-size:12px;font-weight:550;background:transparent;color:var(--muted);border:1px solid transparent;white-space:nowrap}
+body.is-canvas .header-actions button:enabled:hover{background:var(--hover);color:var(--ink)}
+body.is-canvas .header-actions #play{background:var(--inv-bg);color:var(--inv-ink);border-color:var(--inv-bg);padding:0 11px;font-weight:600}
+body.is-canvas .header-actions #play:enabled:hover{opacity:.88;background:var(--inv-bg);color:var(--inv-ink)}
+body.is-canvas .header-actions #inspector-toggle[aria-pressed="true"]{background:var(--raised);color:var(--ink)}
+body.is-canvas .header-actions #theme-toggle,#theme-toggle{width:30px;height:30px;padding:0;display:inline-grid;place-items:center;background:transparent;color:var(--muted);border:1px solid transparent}
+#theme-toggle:enabled:hover{background:var(--hover);color:var(--ink)}
+.hud-sep{width:1px;height:16px;background:var(--line);margin:0 2px;flex:none}
+.hud-slash{color:var(--line-strong);font-size:14px;font-weight:400;padding:0 1px;user-select:none;flex:none}
+.hud-select-wrap{position:relative;display:inline-flex;align-items:center;min-width:0}
+#atlas-flow-select{appearance:none;border:0;background:transparent;color:var(--ink);height:30px;padding:0 22px 0 8px;border-radius:7px;font:12.5px/1.2 var(--font-sans);font-weight:550;max-width:min(220px,36vw);min-width:0;cursor:pointer;text-overflow:ellipsis}
+#atlas-flow-select:hover{background:var(--hover)}
+.hud-chevron{position:absolute;right:7px;pointer-events:none;font-size:10px;color:var(--muted)}
 #play{display:inline-flex;align-items:center;gap:6px}
 .play-ico{font-size:10px;line-height:1}
-.brand{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:650;color:var(--ink)}.brand img{margin:0;border-radius:7px}
+.brand{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:650;color:var(--ink)}.brand img{margin:0;border-radius:6px;display:block}
 .kicker,dt,.muted,.trigger,.path p,.path-sub{color:var(--muted)}.kicker,.pair>span{font:10.5px/1.4 var(--font-mono);text-transform:uppercase;letter-spacing:.05em}
 .path-sub{font-size:11.5px;margin:2px 0 4px}
-h1,h2,h3,p,figure,dl,dd{margin:0}h1{font-size:clamp(18px,2vw,23px);line-height:1.18;letter-spacing:-.025em;font-weight:650;margin:3px 0 1px}
+h1,h2,h3,p,figure,dl,dd{margin:0}h1{font-size:clamp(15px,1.5vw,19px);line-height:1.18;letter-spacing:-.025em;font-weight:650;margin:2px 0 1px}
 h2{font-size:17px;line-height:1.25;font-weight:650;letter-spacing:-.015em;margin:3px 0}p+p{margin-top:5px}
-.flow-shell{display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,31vw,470px);gap:14px;flex:1;min-height:0;align-items:stretch}
+.flow-shell{position:relative;display:block;flex:1;min-height:0;width:100%;height:100%}
 .navigator,#walkthrough,.walkthrough-pane{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-sm);overflow:hidden;height:100%;display:flex;flex-direction:column}
+body.is-canvas .navigator{border:0;border-radius:0;box-shadow:none;background:transparent;height:100%;width:100%}
 .navigator .path{flex:1;min-height:0;display:flex;flex-direction:column}
 #walkthrough,.walkthrough-pane{overflow-y:auto;scrollbar-width:thin}
-.atlas-overview-shell{flex:1;min-height:0;display:flex;flex-direction:column}
+body.is-canvas .walkthrough-pane{position:fixed;top:64px;right:14px;bottom:auto;height:auto;max-height:calc(100dvh - 128px);width:min(390px,calc(100vw - 28px));z-index:20;border-radius:16px;background:color-mix(in srgb,var(--panel) 95%,transparent);backdrop-filter:blur(14px);border:1px solid var(--line-strong);box-shadow:var(--shadow-card)}
+.walkthrough-pane.is-collapsed{display:none!important}
+.inspector-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--raised) 85%,transparent);position:sticky;top:0;z-index:2}
+.inspector-label{font:10.5px/1.3 var(--font-mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.inspector-close{min-width:26px;min-height:26px;padding:0;border-radius:7px;font-size:15px;line-height:1;background:var(--panel);color:var(--ink);border:1px solid var(--line-strong)}
+.inspector-close:hover{background:var(--hover)}
+.atlas-overview-shell{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;height:100%}
 .atlas-overview-shell .navigator{flex:1;min-height:0}
-.atlas-flow-panel{flex:1;min-height:0;display:flex;flex-direction:column}
-#atlas-back{background:var(--panel);color:var(--ink);border-color:var(--line-strong);font-weight:550}
-#atlas-back:hover{background:var(--hover)}
-#atlas-flow-select{padding:5px 10px;border-radius:8px;border:1px solid var(--line-strong);background:var(--panel);color:var(--ink);font:12px/1.3 var(--font-sans);font-weight:550;max-width:min(240px,100%);min-width:0}
+.atlas-flow-panel{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;height:100%}
+#atlas-back{width:28px;height:28px;padding:0;display:inline-grid;place-items:center;border:0;border-radius:7px;background:transparent;color:var(--muted);font-size:14px;flex:none}
+#atlas-back:hover{background:var(--hover);color:var(--ink)}
+.install-pill{position:fixed;bottom:14px;right:14px;z-index:22;display:inline-flex;align-items:center;gap:6px;max-width:min(580px,calc(100vw - 250px));padding:5px 7px;border-radius:12px;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(12px);border:1px solid var(--line-strong);box-shadow:var(--shadow-sm)}
+.install-tabs{display:inline-flex;gap:2px;background:var(--raised);padding:2px;border-radius:7px;border:1px solid var(--line);flex:none}
+.install-tabs button{padding:3px 7px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:11px;font-weight:600}
+.install-tabs button[aria-pressed="true"]{background:var(--inv-bg);color:var(--inv-ink)}
+.install-pill code{font-family:var(--font-mono);font-size:11.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.install-copy{padding:4px 9px;border-radius:7px;font-size:11px;flex:none}
+.install-close{min-width:24px;min-height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:14px;flex:none}
+.install-close:hover{background:var(--hover);color:var(--ink)}
 .state{padding:16px 18px 18px;overflow-wrap:anywhere}.state h2:focus{outline:0}.trigger{font-size:12px;margin:8px 0 10px;padding:8px 11px;border-radius:10px;background:var(--raised);border:1px solid var(--line);color:var(--ink)}
 .pair{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:8px 11px;margin:8px 0}.pair>span{display:block;color:var(--subtle);margin-bottom:4px}.pair-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 5px}.pair s{font-family:var(--font-mono);font-size:11px;color:var(--muted);padding:1px 6px;border-radius:5px;background:var(--panel);border:1px solid var(--line)}.pair strong{font-family:var(--font-mono);font-size:11px;color:var(--inv-ink);background:var(--inv-bg);padding:2px 7px;border-radius:5px}
 .inline-toggle{display:inline-block;margin-top:6px;padding:2px 7px;border-radius:6px;border:1px solid var(--line-strong);background:var(--panel);color:var(--muted);font-size:11px;font-weight:500}.inline-toggle:hover{color:var(--ink);background:var(--hover)}
 .pair-full{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);display:grid;gap:6px}.pair-full small{display:block;font:10px/1.3 var(--font-mono);text-transform:uppercase;color:var(--subtle);margin-bottom:2px}.pair-full p{font-family:var(--font-mono);font-size:11px;line-height:1.45;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 8px;max-height:150px;overflow-y:auto}
-figure{position:relative;background:var(--thumb-bg);border:1px solid var(--line-strong);border-radius:11px;text-align:center;margin:10px 0;padding:8px}
+figure{position:relative;background:var(--thumb-mat,var(--raised));border:1px solid var(--line-strong);border-radius:12px;text-align:center;margin:10px 0;padding:6px}
+figure img{border:1px solid var(--line)}
 .shot-figure{cursor:zoom-in;transition:border-color .15s ease}.shot-figure:hover{border-color:var(--ink)}
 .shot-expand-hint{position:absolute;right:10px;bottom:10px;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:550;color:#fff;background:rgba(17,17,17,.8);border:1px solid rgba(255,255,255,.16);opacity:.82;pointer-events:none;transition:opacity .15s ease}.shot-figure:hover .shot-expand-hint{opacity:1}
 img{display:block;max-width:100%;max-height:min(44dvh,400px);margin:auto;object-fit:contain;border-radius:6px}
@@ -758,8 +873,9 @@ dialog::backdrop{background:rgba(0,0,0,.58);backdrop-filter:blur(4px)}
 .dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}.dialog-head h2{font-size:15px;font-weight:600;margin:0}.dialog-head button{min-width:30px;min-height:30px;padding:0;border-radius:8px;font-size:16px;background:var(--panel);color:var(--ink);border:1px solid var(--line-strong)}
 dialog img{display:block;max-height:80dvh;max-width:92vw;width:auto;height:auto;margin:auto;background:var(--thumb-bg);border-radius:0}
 [hidden]{display:none!important}
-@media(max-width:1040px){body{height:auto;display:block}.flow-shell{grid-template-columns:minmax(0,1fr);height:auto;min-height:0}.navigator{height:auto;overflow:hidden}#walkthrough,.walkthrough-pane{height:auto;overflow:visible}}
-@media print{.flow-shell{display:block;height:auto}.navigator,#play,#theme-toggle,.moves,.shot-expand-hint,.inline-toggle{display:none!important}.state[hidden]{display:block!important}.state,figure{break-inside:avoid}}
+@media(max-width:1040px){.install-pill{max-width:min(460px,calc(100vw - 240px))}}
+@media(max-width:760px){body.is-canvas{height:auto;overflow:auto;padding:10px 12px 20px;gap:10px}body.is-canvas header{position:static;pointer-events:auto;gap:6px 10px;align-items:center}body.is-canvas .export-hud-left,body.is-canvas .header-actions{background:transparent;border:0;box-shadow:none;padding:0;backdrop-filter:none;border-radius:0;height:auto;min-height:0;flex-wrap:wrap}body.is-canvas .export-hud-left{flex:1 1 auto;gap:6px}body.is-canvas .export-hud-left h1{font-size:14.5px;max-width:none}body.is-canvas #atlas-flow-select{border:1px solid var(--line-strong);background:var(--panel);max-width:100%}.flow-shell{height:auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.navigator,body.is-canvas .navigator{height:auto;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:var(--shadow-sm)}body.is-canvas .walkthrough-pane,#walkthrough,.walkthrough-pane{position:static;width:100%;height:auto;max-height:none;overflow:visible;border-radius:14px;box-shadow:var(--shadow-sm);backdrop-filter:none}.inspector-head,#inspector-toggle{display:none!important}.install-pill{position:static;width:100%;max-width:100%;justify-content:space-between;flex-wrap:wrap}.install-pill code{flex:1 1 180px;overflow-x:auto}}
+@media print{.flow-shell{display:block;height:auto}.navigator,#play,#theme-toggle,#inspector-toggle,.inspector-head,.install-pill,.moves,.shot-expand-hint,.inline-toggle{display:none!important}.state[hidden]{display:block!important}.state,figure{break-inside:avoid}}
 `;
 export async function createSnapshot(context) {
   const { flow, scenario, view, example, report, projectName = 'Flow Atlas' } = context;
@@ -806,8 +922,8 @@ export async function createSnapshot(context) {
       return `<div class="atlas-flow-panel" data-flow-panel="${flowIdx}" hidden>${content}</div>`;
     }).join('');
     const selectOptions = [
-      '<option value="__atlas__">Atlas overview (' + flows.length + ' flows)</option>',
-      ...flows.map((f, i) => `<option value="${i}">${escape(f.title)} (${f.scenarios.length})</option>`)
+      '<option value="__atlas__">All flows</option>',
+      ...flows.map((f, i) => `<option value="${i}">${escape(f.title)}</option>`)
     ].join('');
     const time = when(report.captured);
     const script = `(${snapshotReader.toString()})(${mountFlowMap.toString()},${createFeedbackRuntime.toString()});`.replace(/\r\n?/g, '\n');
@@ -816,9 +932,8 @@ export async function createSnapshot(context) {
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src ${scriptPolicy}; base-uri 'none'; form-action 'none'">
   ${mark ? `<link rel="icon" type="image/svg+xml" href="${mark}">` : ''}
-  <title>${escape(projectName)} · Flow Atlas</title><style>${sheet}\n${offlinePinStyles}\n${mapStyles}</style></head><body>
-  <header><div><div class="brand">${mark ? `<img src="${mark}" width="24" height="24" alt="">` : ''}Flow Atlas</div><h1 id="export-header-title">${escape(projectName)}</h1>
-  <p class="muted">${flows.length} flows · Interactive bird's-eye atlas${time ? ' · Captured ' + escape(time) : ''}</p></div><div class="header-actions"><button id="atlas-back" type="button" hidden>← Atlas</button><select id="atlas-flow-select" aria-label="Jump to flow">${selectOptions}</select><button id="play" type="button" hidden><span class="play-ico" aria-hidden="true">▶</span><span class="play-lbl">Play walkthrough</span></button><button id="feedback-btn" type="button" aria-expanded="false" aria-controls="feedback-drawer" hidden>Feedback</button><button id="theme-toggle" type="button" hidden>Dark</button></div></header>
+  <title>${escape(projectName)} · Flow Atlas</title><style>${sheet}\n${offlinePinStyles}\n${mapStyles}</style></head><body class="is-canvas">
+  <header><div class="export-hud-left"><button id="atlas-back" type="button" aria-label="Back to all flows" title="Back to all flows" hidden>←</button><div class="brand">${mark ? `<img src="${mark}" width="22" height="22" alt="">` : ''}<span>Flow Atlas</span></div><h1 id="export-header-title"${time ? ` title="Captured ${escape(time)}"` : ''}>${escape(projectName)}</h1><span class="hud-slash" aria-hidden="true">/</span><div class="hud-select-wrap"><select id="atlas-flow-select" aria-label="Jump to flow">${selectOptions}</select><span class="hud-chevron" aria-hidden="true">▾</span></div></div><div class="header-actions"><button id="play" type="button" aria-label="Play walkthrough" title="Play walkthrough" hidden><span class="play-ico" aria-hidden="true">▶</span><span class="play-lbl">Play</span></button><button id="inspector-toggle" type="button" aria-pressed="true" aria-label="Hide step inspector" title="Hide step inspector" hidden>Inspector</button><button id="feedback-btn" type="button" aria-expanded="false" aria-controls="feedback-drawer" hidden>Feedback</button><span class="hud-sep" aria-hidden="true"></span><button id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode" hidden></button></div></header>
   ${overviewHtml}${panelsHtml}${offlinePinOverlaysMarkup}<script type="application/json" id="atlas-images">${storeJson}</script><script type="application/json" id="atlas-hitmaps">${hitMapsJson}</script><script type="application/json" id="atlas-feedback">${feedbackJson}</script><script>${script}</script></body></html>`;
     return { blob: new Blob([html], { type: 'text/html;charset=utf-8' }), name: 'flow-atlas-overview.html' };
   }
@@ -855,9 +970,8 @@ export async function createSnapshot(context) {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src ${scriptPolicy}; base-uri 'none'; form-action 'none'">
   ${mark ? `<link rel="icon" type="image/svg+xml" href="${mark}">` : ''}
-  <title>${escape(title)} · Flow Atlas</title><style>${sheet}\n${isMap ? offlinePinStyles + '\n' : ''}${mapStyles}</style></head><body>
-  <header><div><div class="brand">${mark ? `<img src="${mark}" width="24" height="24" alt="">` : ''}Flow Atlas</div><h1>${escape(title)}</h1>
-  <p class="muted">${isExample ? 'Tested comparison · ' : ''}Interactive walkthrough${time ? ' · Captured ' + escape(time) : ''}</p></div><div class="header-actions">${isMap ? '<button id="play" type="button" hidden><span class="play-ico" aria-hidden="true">▶</span><span class="play-lbl">Play walkthrough</span></button><button id="feedback-btn" type="button" aria-expanded="false" aria-controls="feedback-drawer" hidden>Feedback</button>' : ''}<button id="theme-toggle" type="button" hidden>Dark</button></div></header>
+  <title>${escape(title)} · Flow Atlas</title><style>${sheet}\n${isMap ? offlinePinStyles + '\n' : ''}${mapStyles}</style></head><body${isMap ? ' class="is-canvas"' : ''}>
+  <header><div class="export-hud-left"><div class="brand">${mark ? `<img src="${mark}" width="22" height="22" alt="">` : ''}<span>Flow Atlas</span></div><h1${time ? ` title="Captured ${escape(time)}"` : ''}>${escape(title)}</h1></div><div class="header-actions">${isMap ? '<button id="play" type="button" aria-label="Play walkthrough" title="Play walkthrough" hidden><span class="play-ico" aria-hidden="true">▶</span><span class="play-lbl">Play</span></button><button id="inspector-toggle" type="button" aria-pressed="true" aria-label="Hide step inspector" title="Hide step inspector">Inspector</button><button id="feedback-btn" type="button" aria-expanded="false" aria-controls="feedback-drawer" hidden>Feedback</button><span class="hud-sep" aria-hidden="true"></span>' : ''}<button id="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode" hidden></button></div></header>
   ${body}${mapExtras}${script ? `<script>${script}</script>` : ''}</body></html>`;
   return { blob: new Blob([html], {type:'text/html;charset=utf-8'}), name: `flow-atlas-${flow.id}-${isMap ? scenario.id : view}.html` };
 }

@@ -16,7 +16,9 @@ Record clicks in Chromium with no JSON, map branches and save a baseline, hover-
 
 ## Try the map
 
-Explore the interactive map directly in your browser—choose **Play walkthrough** or select any step to see its screenshot. This is the exact same self-contained file a teammate gets from **Share → Download HTML**, and it works offline too. [Open live example](https://nicgpk.github.io/flow-atlas/) · [Download offline HTML](public/examples/review-walkthrough.html?raw=true)
+Explore the **full-screen multi-flow Atlas demo** (*PayFlow Billing Suite*: 5 payment flows, collapsible branches, distributed port routing, slide-over Step Inspector, and offline pinning): [Open live Atlas demo](https://nicgpk.github.io/flow-atlas/) · [Direct link](https://nicgpk.github.io/flow-atlas/atlas-demo.html) · [Download offline Atlas](public/examples/atlas-demo.html?raw=true)
+
+Explore the **single-flow review walkthrough**—choose **Play** or select any step to inspect its screenshot (same self-contained offline HTML format as **Share → Download HTML**): [Open walkthrough](https://nicgpk.github.io/flow-atlas/review-walkthrough.html) · [Download offline HTML](public/examples/review-walkthrough.html?raw=true)
 
 To explore the live local viewer, run `npm start` from this checkout with Node.js 22 or newer. [Open the local demo](http://127.0.0.1:4328/)
 
@@ -37,7 +39,7 @@ npm run test:browser      # Chromium end-to-end tests
 
 ### Map your own project
 
-Install Flow Atlas from npm (or download the [offline tarball](releases/flow-atlas-0.3.0.tgz?raw=true)):
+Install Flow Atlas from npm (or download the [offline tarball](releases/flow-atlas-0.4.0.tgz?raw=true)):
 
 ```sh
 npm install -D @ngweepk/flow-atlas
@@ -45,12 +47,13 @@ npm install -D @ngweepk/flow-atlas
 
 #### Auto-discover your whole app (no JSON needed)
 
-Start your app, then crawl safe same-origin routes and interactive states to build a cross-linked multi-flow Atlas in one command:
+Install as a coding agent skill or run the CLI directly against your app to crawl safe same-origin routes and interactive states into a cross-linked multi-flow Atlas:
 
 ```sh
-npx flow-atlas discover http://localhost:3000 --capture
-npx flow-atlas discover http://localhost:3000 --routes-dir . --capture
-npx flow-atlas export --all --out flow-atlas.html
+npx skills add nicgpk/flow-atlas --skill flow-atlas
+npx @ngweepk/flow-atlas discover http://localhost:3000 --capture
+npx @ngweepk/flow-atlas discover http://localhost:3000 --routes-dir . --capture
+npx @ngweepk/flow-atlas export --all --out flow-atlas.html
 ```
 
 Discovery never clicks destructive controls (e.g. delete/logout), optionally scans static Next.js/Pages/SvelteKit/HTML routes via `--routes-dir`, stitches flows into `flow-atlas.config.json`, and captures every screen for the **Atlas** overview.
@@ -170,7 +173,8 @@ Flow Atlas also auto-updates `.flow-atlas/FEEDBACK.md` whenever pins change, so 
 
 ## Using the viewer
 
-- **Bird's-eye Atlas & visual flowboard:** Multi-flow projects open on the **Atlas** overview canvas showing all flows as health-coded clusters linked by obstacle-avoiding border-to-border cross-flow connectors and high-contrast intra-section branch wires—click any flow header, link pill, or screen card to drill in, or switch between **Atlas (N)** and **Flow** in the top bar. Switch between **Screens** (screen-thumbnail cards with floating connector pills) and **Compact** density, view **All (N)** branches at once (or filter large branch sets via the searchable path switcher), hover any node or pill to trace its route, and drag cards to rearrange (hold `Shift` to snap to the 20px grid, click **Reset** to restore). Pan with drag, `Space+Drag`, or `Shift+Arrows`; zoom proportionally up to `300%` (including `100%` actual-size and `Fit` down to `6%` on large Atlases) with `−` / `100%` / `+` / `Fit`, `Ctrl+Scroll`, or `+`/`-`/`0`/`1` (click **?** for the full shortcut list). Step through frames with the floating **Step Dock**, `←`/`→`, or **Play**, double-click any card (or click **Expand**) to inspect full-screen, and toggle **Light / Dark** in the top bar.
+- **Bird's-eye Atlas & full-screen dot-grid canvas:** Multi-flow projects open on a `100vw × 100dvh` **Atlas** overview showing all flows as health-coded clusters linked by live-reanchoring border-to-border cross-flow connectors and distributed multi-branch cubic curves with de-conflicted trigger pills. A single-row frosted-glass HUD combines a clean breadcrumb switcher (**All flows** / flow dropdown), centered flow & branch summary (`Expand all` / `Happy path` plus a clickable `1 review` jump), and borderless icon actions (**Feedback**, **Inspector**, moon/sun **Theme**).
+- **Progressive disclosure & dismissible Step Inspector:** Large clusters (`collapseBranchesThreshold`) start collapsed to their compact main spine with a `+N branches · ... ▸` expand chip, and multi-branch Flow views include a **Branches (N)** toggle. Drilling into a flow opens a content-hugging glass **Step Inspector** overlay (`Inspector` button or `×` to dismiss and reclaim the full canvas) while automatically reframing the graph cleanly to the left. Switch between **Screens** and **Compact** density, view **All (N)** branches or filter via the searchable path switcher, hover any node/pill/cluster to trace its route, drag cards to rearrange (`Shift+Drag` snaps to the 20px grid), and pan/zoom freely (`300%` max, `100%`, `Fit` down to `6%`, `Ctrl+Scroll`, `+`/`-`/`0`/`1`, `?` for shortcuts).
 - **Pin & Prompt design feedback:** Expand any step screenshot (live or offline) to hover-snap DOM elements, drop numbered pins with comments, and copy Markdown feedback (`Copy for Agent`) or compressed `#pins=` review links. Open pins badge directly on Atlas clusters and step cards, sync to `.flow-atlas/FEEDBACK.md`, and can be read/resolved via `flow-atlas feedback` or the local MCP server.
 - **Status indicators:** Semantic status pills and node markers highlight verified steps (emerald), intermediate progress (blue), alternate branches/alerts (amber), and failed checks (**Needs review**, rose). Failed steps show the mismatched expectation inline in the Step Dock automatically.
 - **Compare & baselines:** Open **Compare** in the top bar for a clear **`Baseline → Latest`** view and three-step loop: click **Save as baseline** to lock a reference snapshot, edit your app, and click **Recheck now** right inside Compare (or use **Update baseline** / **Clear baseline** anytime). Review changed values above full-width **Side-by-side** screenshots or switch to **Swipe** to drag across pixel differences.

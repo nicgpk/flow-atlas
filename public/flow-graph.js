@@ -148,10 +148,10 @@ const narrow = { rankdir: 'TB', ranksep: 38, nodesep: 34, edgesep: 40, marginx: 
 const compact = { ...narrow, ranksep: 32, nodesep: 20, edgesep: 28, marginx: 8, marginy: 16,
   minWidth: 90, maxWidth: 128, minHeight: 38, inset: 34, thumbHeight: 0, maxLines: 2 };
 
-const wideThumb = { rankdir: 'LR', ranksep: 132, nodesep: 84, edgesep: 76, marginx: 36, marginy: 36,
-  minWidth: 224, maxWidth: 256, minHeight: 204, charWidth: 7.4, inset: 72, branchInset: 46, lineHeight: 17, padding: 26, thumbHeight: 160, maxLines: 2 };
-const narrowThumb = { rankdir: 'TB', ranksep: 52, nodesep: 34, edgesep: 38, marginx: 16, marginy: 22,
-  minWidth: 184, maxWidth: 224, minHeight: 142, charWidth: 7.4, inset: 66, branchInset: 44, lineHeight: 16, padding: 24, thumbHeight: 102, maxLines: 2 };
+const wideThumb = { rankdir: 'LR', ranksep: 118, nodesep: 56, edgesep: 52, marginx: 32, marginy: 32,
+  minWidth: 232, maxWidth: 264, minHeight: 176, charWidth: 7.5, inset: 74, branchInset: 48, lineHeight: 17, padding: 26, thumbHeight: 124, maxLines: 2 };
+const narrowThumb = { rankdir: 'TB', ranksep: 48, nodesep: 28, edgesep: 34, marginx: 16, marginy: 20,
+  minWidth: 192, maxWidth: 228, minHeight: 138, charWidth: 7.4, inset: 66, branchInset: 44, lineHeight: 16, padding: 22, thumbHeight: 96, maxLines: 2 };
 
 function wrappedLines(title, columns) {
   let rows = 1, used = 0;
@@ -244,11 +244,57 @@ function dagreRoutedDetour(points, from, to) {
   return false;
 }
 
-export function smoothEdge(points, from, to, vertical = false, obstacles = null) {
+export function computeEdgePorts(edges = [], nodes = [], vertical = false) {
+  const out = edges.map(() => ({ outOffset: 0, inOffset: 0, fanOut: 1, fanIn: 1 }));
+  const outGroups = new Map();
+  const inGroups = new Map();
+  edges.forEach((edge, i) => {
+    if (!edge || !nodes[edge.from] || !nodes[edge.to]) return;
+    if (!outGroups.has(edge.from)) outGroups.set(edge.from, []);
+    outGroups.get(edge.from).push(i);
+    if (!inGroups.has(edge.to)) inGroups.set(edge.to, []);
+    inGroups.get(edge.to).push(i);
+  });
+  const assignOffsets = (groups, isOut) => {
+    for (const [nodeIdx, list] of groups) {
+      const box = nodes[nodeIdx];
+      if (!box) continue;
+      list.sort((a, b) => {
+        const oppA = nodes[isOut ? edges[a].to : edges[a].from];
+        const oppB = nodes[isOut ? edges[b].to : edges[b].from];
+        const coordA = vertical ? oppA.x : oppA.y;
+        const coordB = vertical ? oppB.x : oppB.y;
+        return coordA - coordB || a - b;
+      });
+      const count = list.length;
+      const maxHalf = vertical ? Math.min(44, (box.width * 0.44) / 2) : Math.min(36, (box.height * 0.42) / 2);
+      const totalSpan = count > 1 ? Math.min(maxHalf * 2, (count - 1) * 18) : 0;
+      const half = totalSpan / 2;
+      list.forEach((edgeIdx, k) => {
+        const offset = count > 1 ? Math.round((-half + (k / (count - 1)) * totalSpan) * 10) / 10 : 0;
+        if (isOut) {
+          out[edgeIdx].outOffset = offset;
+          out[edgeIdx].fanOut = count;
+        } else {
+          out[edgeIdx].inOffset = offset;
+          out[edgeIdx].fanIn = count;
+        }
+      });
+    }
+  };
+  assignOffsets(outGroups, true);
+  assignOffsets(inGroups, false);
+  return out;
+}
+
+export function smoothEdge(points, from, to, vertical = false, obstacles = null, portOpts = null) {
   if (!from || !to) {
     return { d: routeLine(points), mid: routeMidpoint(points), start: points[0], end: points.at(-1) };
   }
   const r = n => Math.round(n * 10) / 10;
+  const outOffset = portOpts?.outOffset || 0;
+  const inOffset = portOpts?.inOffset || 0;
+  const fanOut = portOpts?.fanOut || 1;
   const fallbackRoute = () => ({
     d: routeLine(points),
     mid: routeMidpoint(points),
@@ -267,70 +313,52 @@ export function smoothEdge(points, from, to, vertical = false, obstacles = null)
       x: r(0.125 * p0.x + 0.375 * p1.x + 0.375 * p2.x + 0.125 * p3.x),
       y: r(0.125 * p0.y + 0.375 * p1.y + 0.375 * p2.y + 0.125 * p3.y)
     },
-    start: p0,
-    end: p3
+    start: { x: r(p0.x), y: r(p0.y) },
+    end: { x: r(p3.x), y: r(p3.y) }
   }, t => cubicPoint(p0, p1, p2, p3, t));
 
   if (vertical) {
-    const p0 = { x: from.x, y: from.y + from.height / 2 };
-    const p3 = { x: to.x, y: to.y - to.height / 2 };
+    const p0 = { x: from.x + outOffset, y: from.y + from.height / 2 };
+    const p3 = { x: to.x + inOffset, y: to.y - to.height / 2 };
     const midY = (p0.y + p3.y) / 2;
     return cubic(p0, { x: p0.x, y: midY }, { x: p3.x, y: midY }, p3);
   }
 
-  const dy = to.y - from.y;
-  const dx = to.x - from.x;
+  const p0 = { x: from.x + from.width / 2, y: from.y + outOffset };
+  const p3 = { x: to.x - to.width / 2, y: to.y + inOffset };
+  const dy = p3.y - p0.y;
+  const dx = p3.x - p0.x;
 
   // Same horizontal lane: clean straight connector (unless Dagre routed a shortcut around intermediate cards)
-  if (Math.abs(dy) < 24 && dx > 0) {
-    const p0 = { x: from.x + from.width / 2, y: from.y };
-    const p3 = { x: to.x - to.width / 2, y: to.y };
+  if (Math.abs(dy) < 10 && dx > 0) {
     return finish({
       d: `M${r(p0.x)},${r(p0.y)} L${r(p3.x)},${r(p3.y)}`,
       mid: { x: r((p0.x + p3.x) / 2), y: r((p0.y + p3.y) / 2) - 14 },
-      start: p0,
-      end: p3
+      start: { x: r(p0.x), y: r(p0.y) },
+      end: { x: r(p3.x), y: r(p3.y) }
     }, t => ({ x: p0.x + (p3.x - p0.x) * t, y: p0.y + (p3.y - p0.y) * t }));
   }
 
-  // Forking downward onto a branch lane: exit bottom -> enter left cleanly
-  if (dy >= 24) {
-    const x1 = from.x, y1 = from.y + from.height / 2;
-    const x2 = to.x - to.width / 2, y2 = to.y;
-    if (x2 > x1 + 14) {
-      return cubic(
-        { x: x1, y: y1 },
-        { x: x1, y: y2 },
-        { x: x1 + (x2 - x1) * 0.18, y: y2 },
-        { x: x2, y: y2 },
-        { x: r(x1), y: r(y1 + (y2 - y1) * 0.56) }
-      );
-    }
-    const topEnd = { x: to.x, y: to.y - to.height / 2 };
-    const midY = (y1 + topEnd.y) / 2;
-    return cubic({ x: x1, y: y1 }, { x: x1, y: midY }, { x: topEnd.x, y: midY }, topEnd);
+  // Forward multi-branch LR flow: smooth horizontal-tangent cubic bezier (React Flow / FigJam style)
+  if (dx > 8) {
+    const cx = Math.max(36, Math.min(dx * 0.48, 148));
+    const p1 = { x: p0.x + cx, y: p0.y };
+    const p2 = { x: p3.x - cx, y: p3.y };
+    const rawMid = cubicPoint(p0, p1, p2, p3, fanOut > 2 ? 0.64 : 0.5);
+    return cubic(p0, p1, p2, p3, { x: r(rawMid.x), y: r(rawMid.y) });
   }
 
-  // Rejoining upward to main lane: exit right -> enter bottom cleanly
-  if (dy <= -24) {
-    const x1 = from.x + from.width / 2, y1 = from.y;
-    const x2 = to.x, y2 = to.y + to.height / 2;
-    if (x2 > x1 + 14) {
-      return cubic(
-        { x: x1, y: y1 },
-        { x: x2, y: y1 },
-        { x: x2, y: y1 - (y1 - y2) * 0.18 },
-        { x: x2, y: y2 },
-        { x: r(x2), y: r(y2 + (y1 - y2) * 0.56) }
-      );
-    }
+  // Same-column / backward vertical transition: exit bottom/top cleanly into top/bottom
+  if (to.y >= from.y) {
+    const s = { x: from.x + outOffset, y: from.y + from.height / 2 };
+    const e = { x: to.x + inOffset, y: to.y - to.height / 2 };
+    const midY = (s.y + e.y) / 2;
+    return cubic(s, { x: s.x, y: midY }, { x: e.x, y: midY }, e);
   }
-
-  // Fallback smooth horizontal S-curve
-  const p0 = { x: from.x + from.width / 2, y: from.y };
-  const p3 = { x: to.x - to.width / 2, y: to.y };
-  const midX = (p0.x + p3.x) / 2;
-  return cubic(p0, { x: midX, y: p0.y }, { x: midX, y: p3.y }, p3);
+  const s = { x: from.x + outOffset, y: from.y - from.height / 2 };
+  const e = { x: to.x + inOffset, y: to.y + to.height / 2 };
+  const midY = (s.y + e.y) / 2;
+  return cubic(s, { x: s.x, y: midY }, { x: e.x, y: midY }, e);
 }
 
 export function routeLine(points) {
@@ -770,18 +798,47 @@ function buildCrossLinks(links, clusters, clusterById, vertical, routedClusterEd
 
 function arrangeAtlas(atlas, view) {
   const vertical = view.rankdir === 'TB';
-  const headerHeight = vertical ? 42 : 48;
-  const padX = vertical ? 16 : 24;
+  const headerHeight = vertical ? 44 : 50;
+  const padX = vertical ? 16 : 20;
   const padTop = 10;
-  const padBottom = vertical ? 14 : 20;
-  const margin = vertical ? 16 : 28;
+  const padBottom = vertical ? 16 : 18;
+  const margin = vertical ? 16 : 24;
   const prepared = atlas.clusters.map(cluster => {
     const inner = arrange(cluster.graph, view);
+    const width = inner.width + padX * 2;
+    const height = headerHeight + padTop + inner.height + padBottom;
+    const hasBranches = cluster.graph.nodes.some(n => n.mainIndex === undefined);
+    let compactMeta = null;
+    if (hasBranches) {
+      const mainMap = new Map();
+      const mainNodes = [];
+      cluster.graph.nodes.forEach((n, ni) => {
+        if (n.mainIndex !== undefined) {
+          mainMap.set(ni, mainNodes.length);
+          mainNodes.push(n);
+        }
+      });
+      const mainEdges = [];
+      const edgeToCompact = new Map();
+      cluster.graph.edges.forEach((e, ei) => {
+        if (e.main && mainMap.has(e.from) && mainMap.has(e.to)) {
+          edgeToCompact.set(ei, mainEdges.length);
+          mainEdges.push({ ...e, from: mainMap.get(e.from), to: mainMap.get(e.to) });
+        }
+      });
+      if (mainNodes.length) {
+        const compactInner = arrange({ nodes: mainNodes, edges: mainEdges }, view);
+        const collapsedWidth = Math.min(width, Math.max(compactInner.width + padX * 2, vertical ? 228 : 340));
+        const collapsedHeight = Math.min(height, headerHeight + padTop + compactInner.height + (vertical ? 44 : 48));
+        compactMeta = { mainMap, edgeToCompact, compactInner, collapsedWidth, collapsedHeight };
+      }
+    }
     return {
       cluster,
       inner,
-      width: inner.width + padX * 2,
-      height: headerHeight + padTop + inner.height + padBottom
+      width,
+      height,
+      compactMeta
     };
   });
   if (!prepared.length) return { width: 320, height: 180, clusters: [], links: [] };
@@ -791,9 +848,9 @@ function arrangeAtlas(atlas, view) {
   if (atlas.links.length > 0) {
     const cg = new Graph().setGraph({
       rankdir: vertical ? 'TB' : 'LR',
-      ranksep: vertical ? 76 : 164,
-      nodesep: vertical ? 36 : 64,
-      edgesep: vertical ? 24 : 36,
+      ranksep: vertical ? 64 : 124,
+      nodesep: vertical ? 32 : 48,
+      edgesep: vertical ? 20 : 32,
       marginx: margin,
       marginy: margin
     });
@@ -923,6 +980,32 @@ function arrangeAtlas(atlas, view) {
       for (const p of pts) { p.x += shiftX; p.y += shiftY; }
     }
   }
+  const r10 = n => Math.round(n * 10) / 10;
+  clusters.forEach((c, ci) => {
+    const cm = prepared[ci].compactMeta;
+    if (!cm) return;
+    const { mainMap, edgeToCompact, compactInner, collapsedWidth, collapsedHeight } = cm;
+    const colX = c.x + Math.round((c.width - collapsedWidth) / 2);
+    const colY = c.y + Math.round((c.height - collapsedHeight) / 2);
+    const colInnerX = colX + Math.round((collapsedWidth - compactInner.width) / 2);
+    const colInnerY = colY + headerHeight + padTop;
+    c.collapsed = {
+      x: colX,
+      y: colY,
+      width: collapsedWidth,
+      height: collapsedHeight,
+      headerHeight,
+      nodes: c.nodes.map((_, ni) => {
+        if (!mainMap.has(ni)) return null;
+        const n = compactInner.nodes[mainMap.get(ni)];
+        return { x: r10(n.x + colInnerX), y: r10(n.y + colInnerY), width: n.width, height: n.height };
+      }),
+      edges: c.edges.map((_, ei) => {
+        if (!edgeToCompact.has(ei)) return null;
+        return compactInner.edges[edgeToCompact.get(ei)].map(p => ({ x: r10(p.x + colInnerX), y: r10(p.y + colInnerY) }));
+      })
+    };
+  });
   const links = buildCrossLinks(atlas.links, clusters, clusterById, vertical, routedClusterEdges);
 
   return {

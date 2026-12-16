@@ -22,7 +22,7 @@
   --inv-bg: #111111;
   --inv-ink: #ffffff;
   --thumb-bg: #161618;
-  --thumb-mat: #efefed;
+  --thumb-mat: #f0efec;
   --shot-rim: rgba(0, 0, 0, .09);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .04), 0 2px 8px rgba(0, 0, 0, .03);
   --shadow-card: 0 1px 3px rgba(0, 0, 0, .05), 0 10px 26px rgba(0, 0, 0, .06);
@@ -73,7 +73,7 @@
   --inv-bg: #f5f5f5;
   --inv-ink: #0c0c0d;
   --thumb-bg: #09090b;
-  --thumb-mat: #101012;
+  --thumb-mat: #1a1a1e;
   --shot-rim: rgba(255, 255, 255, .12);
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, .35);
   --shadow-card: 0 2px 6px rgba(0, 0, 0, .45), 0 14px 30px rgba(0, 0, 0, .5);
@@ -125,24 +125,34 @@ a:hover { color: var(--ink); }
 
 .top-inner { width: min(100% - clamp(16px, 2.5vw, 36px), 1680px); margin: auto; }
 .page { width: min(100% - clamp(16px, 2.5vw, 36px), 1180px); margin: auto; padding: 18px 0 32px; }
+.page:not(.mode-map) { padding-top: 72px; }
 .page.mode-map { width: 100%; max-width: none; padding: 0; }
 
-/* ===== Unified Single Topbar ===== */
+/* ===== Unified Floating Glass HUD Topbar ===== */
 .topbar {
-  position: sticky; top: 0; z-index: 30;
-  background: color-mix(in srgb, var(--panel) 95%, transparent);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--line);
+  position: fixed; top: 12px; left: 14px; right: 14px; z-index: 30;
+  pointer-events: none;
+  background: transparent;
   color: var(--ink);
 }
 .top-inner {
-  min-height: 52px;
-  padding: 6px 0;
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; flex-wrap: wrap;
+  width: 100%; max-width: none; margin: 0;
+  min-height: 0; padding: 0;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap;
 }
-.bar-left, .bar-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.bar-right { gap: 6px; flex-wrap: wrap; }
+.bar-left, .bar-right {
+  pointer-events: auto;
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
+.bar-right { gap: 4px; padding: 4px 6px; flex-wrap: wrap; }
 .bar-sep { width: 1px; height: 18px; background: var(--line); margin: 0 3px; }
 .brand {
   display: inline-flex; align-items: center; gap: 8px; flex: none;
@@ -208,12 +218,13 @@ a:hover { color: var(--ink); }
 .select-wrap { position: relative; width: 188px; max-width: 100%; }
 .picker-row .select-wrap { flex: 1; min-width: 0; }
 .select-wrap select {
-  display: block; width: 100%; min-height: 32px;
-  padding: 4px 28px 4px 10px;
-  appearance: none; font-size: 12px; font-weight: 500;
-  border-radius: 8px; background: var(--panel);
+  display: block; width: 100%; min-height: 30px;
+  padding: 4px 26px 4px 9px;
+  appearance: none; font-size: 12px; font-weight: 550;
+  border: 1px solid transparent; border-radius: 7px; background: transparent;
   text-overflow: ellipsis;
 }
+.bar-right .select-wrap select:hover { background: var(--hover); border-color: transparent; }
 .select-chevron { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted); }
 
 .status-badge {
@@ -244,11 +255,11 @@ a:hover { color: var(--ink); }
 }
 .replay {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  flex: none; min-height: 32px; padding: 5px 10px; border-radius: 8px;
-  color: var(--ink); background: var(--panel); border: 1px solid var(--line-strong);
+  flex: none; min-height: 30px; padding: 4px 9px; border-radius: 7px;
+  color: var(--ink); background: transparent; border: 1px solid transparent;
   font-size: 12px; font-weight: 550; white-space: nowrap;
 }
-.replay:enabled:hover { background: var(--hover); border-color: var(--muted); }
+.replay:enabled:hover { background: var(--hover); border-color: transparent; }
 .replay[data-playing="true"] {
   background: var(--inv-bg); color: var(--inv-ink); border-color: var(--inv-bg);
 }
@@ -269,8 +280,8 @@ a:hover { color: var(--ink); }
   position: relative;
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 53px);
-  min-height: 520px;
+  height: 100dvh;
+  min-height: 480px;
   gap: 0;
 }
 .review-column.view-map > #map-panel {
@@ -1006,6 +1017,17 @@ dialog img { display: block; max-height: 78dvh; max-width: 100%; width: auto; he
   .bar-sep { display: none; }
 }
 @media (max-width: 760px) {
+  .topbar {
+    position: sticky; top: 0; left: auto; right: auto;
+    pointer-events: auto;
+    background: color-mix(in srgb, var(--panel) 95%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+  .top-inner { width: min(100% - clamp(16px, 2.5vw, 36px), 1680px); margin: auto; min-height: 52px; padding: 6px 0; align-items: center; }
+  .bar-left, .bar-right { background: transparent; border: 0; box-shadow: none; padding: 0; backdrop-filter: none; border-radius: 0; }
+  .select-wrap select, .replay { background: var(--panel); border-color: var(--line-strong); }
+  .page:not(.mode-map) { padding-top: 18px; }
   .compare-steps { grid-template-columns: minmax(0, 1fr); }
   .page.mode-map { padding: 10px 12px 24px; }
   .review-column.view-map {
