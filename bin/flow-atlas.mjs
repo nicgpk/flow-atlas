@@ -10,7 +10,7 @@ const usage = [
   '                                                             Record a visual-first flow in Chromium.',
   'flow-atlas discover <url> [--config <file>] [--routes-dir <dir>] [--name <title>] [--max-pages <n>] [--max-depth <n>] [--mobile] [--viewport <WxH>] [--no-interactions] [--force] [--capture]',
   '                                                             Explore an app and synthesize a multi-flow, cross-linked config.',
-  'flow-atlas [--config <file>]                                 Start the local viewer and capture your flow.',
+  'flow-atlas [--config <file>] [--agent <preset|cmd>]          Start the local viewer and capture your flow (optionally connect Codex/Herdr/Claude CLI).',
   'flow-atlas capture [--config <file>] [--save-baseline] [flowId...]',
   '                                                             Run headless capture and exit 1 on failure.',
   'flow-atlas baseline [--config <file>] [--clear]              Pin latest capture as baseline, or clear pinned baseline.',
@@ -50,6 +50,7 @@ try {
       'no-interactions': { type: 'boolean' },
       force: { type: 'boolean' },
       name: { type: 'string' },
+      agent: { type: 'string' },
       help: { type: 'boolean', short: 'h' }
     },
     allowPositionals: true,
@@ -306,6 +307,7 @@ if (parsed) {
       }
     }
   } else if (command === undefined && ['out', 'flow', 'case', ...baselineFlags, ...recordFlags, ...discoverFlags, ...feedbackFlags, ...mcpFlags].every(k => values[k] === undefined)) {
+    if (values.agent) process.env.FLOW_ATLAS_AGENT = values.agent;
     await import('../server.mjs');
   } else {
     console.error(usage);

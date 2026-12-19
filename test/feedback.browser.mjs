@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -95,10 +95,10 @@ test('live viewer captures hit-maps, drops pins persisted to feedback.json, and 
     page.on('pageerror', err => pageErrors.push(err.message));
 
     await page.goto(baseUrl + '/', { waitUntil: 'networkidle' });
-    await page.locator('[data-zoom]').waitFor({ state: 'visible' });
+    await page.locator('.node').first().waitFor({ state: 'visible' });
 
-    // Open expanded screenshot modal
-    await page.locator('[data-zoom]').click();
+    // Click node directly to open unified screenshot modal
+    await page.locator('.node').first().click();
     await page.locator('#lightbox[open]').waitFor({ state: 'visible' });
     const img = page.locator('#large-image');
     await img.waitFor({ state: 'visible' });
@@ -183,8 +183,8 @@ test('live viewer captures hit-maps, drops pins persisted to feedback.json, and 
     await offlinePage.goto('file:///' + outHtml.replace(/\\/g, '/'), { waitUntil: 'load' });
     await offlinePage.locator('#feedback-btn .pin-count-pill').waitFor({ state: 'visible' });
     assert.equal(await offlinePage.locator('#feedback-btn .pin-count-pill').textContent(), '2');
-    // Expand screenshot in offline HTML and drop a new pin
-    await offlinePage.locator('[data-step]:not([hidden]) [data-zoom-figure]').click();
+    // Click step node directly in offline HTML to open screenshot modal and drop a new pin
+    await offlinePage.locator('[data-map]:not([hidden]) .node').first().click();
     await offlinePage.locator('#lightbox[open]').waitFor({ state: 'visible' });
     const offBox = await offlinePage.locator('#large-image').boundingBox();
     assert.ok(offBox && offBox.width > 50);
@@ -192,6 +192,8 @@ test('live viewer captures hit-maps, drops pins persisted to feedback.json, and 
     await offlinePage.locator('#pin-note-input').fill('Offline reviewer pin');
     await offlinePage.locator('#pin-save-btn').click();
     await offlinePage.locator('.pin-note', { hasText: 'Offline reviewer pin' }).waitFor({ state: 'visible' });
+    assert.equal(await offlinePage.locator('#pin-send-all:visible').count(), 0);
+    assert.equal(await offlinePage.locator('#lightbox [data-pin-send]').count(), 0);
     await offlinePage.locator('#close-dialog').click();
 
     // Reload offline HTML and verify localStorage persistence
@@ -218,6 +220,38 @@ test('live viewer captures hit-maps, drops pins persisted to feedback.json, and 
     await freshPage.locator('#feedback-btn').click();
     await freshPage.locator('.drawer-pin-note', { hasText: 'Offline reviewer pin' }).waitFor({ state: 'visible' });
     await freshContext.close();
+
+    // Separated topbar Agent popover opt-in, skip, reconnect from Feedback footer, and auto-resolve dispatch
+    const mockAgent = join(scratch, 'mock-cli-agent.mjs');
+    await writeFile(mockAgent, "console.log('Fixed button spacing via local CLI agent');\n", 'utf8');
+    // Feedback drawer stays focused on pins (no embedded agent setup card)
+    assert.equal(await page.locator('#feedback-drawer [data-agent-command]').count(), 0);
+    await page.locator('#agent-btn').click();
+    await page.locator('#agent-popover .agent-setup-title', { hasText: 'Connect a local agent' }).waitFor({ state: 'visible' });
+    await page.locator('#agent-popover [data-agent-skip]').click();
+    await page.locator('#agent-popover').waitFor({ state: 'hidden' });
+    // Reconnect cleanly from the quiet footer link inside Feedback drawer
+    await page.locator('#feedback-btn').click();
+    await page.locator('#feedback-agent-reconnect').waitFor({ state: 'visible' });
+    await page.locator('#feedback-agent-reconnect').click();
+    await page.locator('#agent-popover [data-agent-preset="custom"]').click();
+    await page.locator('#agent-popover [data-agent-command]').fill(`${JSON.stringify(process.execPath)} ${JSON.stringify(mockAgent)}`);
+    await page.locator('#agent-popover [data-agent-connect]').click();
+    await page.locator('#agent-btn.is-connected').waitFor({ state: 'visible' });
+    // Dispatch directly from inside the screenshot lightbox and verify live auto-resolve
+    await page.locator('#agent-btn').click();
+    await page.locator('#agent-popover').waitFor({ state: 'hidden' });
+    await page.locator('.node').first().click();
+    await page.locator('#lightbox[open]').waitFor({ state: 'visible' });
+    await page.locator('#pin-send-all').waitFor({ state: 'visible' });
+    assert.ok((await page.locator('#lightbox [data-pin-send]').count()) >= 1);
+    await page.locator('#pin-send-all').click();
+    await page.locator('#lightbox .drawer-pin-resolution', { hasText: 'Fixed button spacing via local CLI agent' }).first().waitFor({ state: 'visible', timeout: 10000 });
+    await page.locator('#close-dialog').click();
+    await page.locator('#feedback-btn').click();
+    await page.waitForFunction(() => document.querySelector('#feedback-tab-open')?.textContent === 'Open (0)', { timeout: 10000 });
+    await page.locator('#feedback-tab-resolved').click();
+    await page.locator('.drawer-pin-resolution', { hasText: 'Fixed button spacing via local CLI agent' }).first().waitFor({ state: 'visible' });
 
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(offlineErrors, []);

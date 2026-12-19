@@ -175,11 +175,29 @@ test('bird-eye Atlas overview connects multiple flows, drills into all-branch fl
       assert.notEqual(e.stroke, 'rgb(212, 212, 210)', 'intra-cluster branch edge must be darker than --line-strong');
     }
 
-    // Drill into Dashboard flow by clicking its cluster header; all 3 branches should display by default
+    // Drill into Dashboard flow by clicking its cluster header; opens clean canvas, then clicking a step opens unified screenshot modal
     await page.locator('.atlas-cluster-head[data-atlas-flow="dashboard"]').click();
     await page.getByRole('heading', { name: 'Dashboard', exact: true }).waitFor();
     await page.locator('.map-multi').waitFor({ state: 'visible' });
     assert.equal(await page.locator('[data-map-branches="toggle"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#lightbox').evaluate(el => el.open), false);
+    await page.locator('.map-multi .node[data-frame="overview"]').click();
+    await page.locator('#lightbox[open]').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#dialog-title').textContent(), 'Overview');
+    assert.ok(await page.locator('#lightbox .inspector-branch-btn').count() >= 2, 'expected outgoing branch chips on Overview fork');
+    await page.keyboard.press('Escape');
+    await page.locator('#lightbox[open]').waitFor({ state: 'hidden' });
+
+    // In-place branch switching preserves current zoom/pan in multi-branch view
+    await page.locator('[data-map-zoom="in"]').click();
+    const zoomedScale = await page.locator('.graph-stage').evaluate(el => Number(el.style.getPropertyValue('--map-scale')));
+    await page.locator('.map-multi .node[data-frame="exported"]').click();
+    await page.locator('#lightbox[open]').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#dialog-title').textContent(), 'Exported');
+    const afterBranchScale = await page.locator('.graph-stage').evaluate(el => Number(el.style.getPropertyValue('--map-scale')));
+    assert.equal(afterBranchScale, zoomedScale, 'in-place branch click must preserve zoom scale');
+    await page.keyboard.press('Escape');
+    await page.locator('#lightbox[open]').waitFor({ state: 'hidden' });
 
     // Return to bird's-eye Atlas via view-switch
     await page.locator('#view-switch [data-view="atlas"]').click();
@@ -187,8 +205,11 @@ test('bird-eye Atlas overview connects multiple flows, drills into all-branch fl
 
     // Jump straight to Settings -> Saved by clicking a step card on the Atlas
     await page.locator('.map-atlas .node[data-flow="settings"][data-frame="saved"]').click();
-    await page.locator('#state-evidence h2', { hasText: 'Saved' }).waitFor();
+    await page.locator('#lightbox[open]').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#dialog-title').textContent(), 'Saved');
     assert.equal(await page.locator('#flow-title').textContent(), 'Settings');
+    await page.keyboard.press('Escape');
+    await page.locator('#lightbox[open]').waitFor({ state: 'hidden' });
 
     // Responsive check in Atlas view across desktop and mobile widths
     await page.locator('#view-switch [data-view="atlas"]').click();
@@ -340,6 +361,39 @@ test('bird-eye Atlas overview connects multiple flows, drills into all-branch fl
     }
     await verifyCrossWiresAnchored('expanded');
 
+    // Drag an Atlas cluster by its header -> moves cluster + inner steps, re-anchors cross-links, does not drill into flow, and resets cleanly
+    const dashBefore = await dashCluster.evaluate(el => ({
+      x: parseFloat(el.style.getPropertyValue('--x')),
+      y: parseFloat(el.style.getPropertyValue('--y')),
+      nodeX: parseFloat(document.querySelector('[data-atlas-overview] .vertex[data-cluster-owner="dashboard"]')?.style.getPropertyValue('--x'))
+    }));
+    const dashHeadBox = await offlinePage.locator('[data-atlas-overview] .atlas-cluster-head[data-atlas-flow="dashboard"]').boundingBox();
+    assert.ok(dashHeadBox, 'expected dashboard cluster header bounding box');
+    await offlinePage.mouse.move(dashHeadBox.x + dashHeadBox.width / 2, dashHeadBox.y + dashHeadBox.height / 2);
+    await offlinePage.mouse.down();
+    await offlinePage.mouse.move(dashHeadBox.x + dashHeadBox.width / 2 + 40, dashHeadBox.y + dashHeadBox.height / 2 + 55, { steps: 6 });
+    await offlinePage.mouse.up();
+    assert.equal(await offlinePage.locator('[data-atlas-overview] .map-atlas').isVisible(), true, 'dragging cluster header should not drill into flow');
+    const dashAfterDrag = await dashCluster.evaluate(el => ({
+      x: parseFloat(el.style.getPropertyValue('--x')),
+      y: parseFloat(el.style.getPropertyValue('--y')),
+      nodeX: parseFloat(document.querySelector('[data-atlas-overview] .vertex[data-cluster-owner="dashboard"]')?.style.getPropertyValue('--x'))
+    }));
+    assert.ok(Math.abs(dashAfterDrag.x - dashBefore.x) > 20, 'cluster x should shift on drag');
+    assert.ok(Math.abs(dashAfterDrag.y - dashBefore.y) > 20, 'cluster y should shift on drag');
+    assert.ok(Math.abs((dashAfterDrag.nodeX - dashBefore.nodeX) - (dashAfterDrag.x - dashBefore.x)) <= 1, 'inner nodes should translate with their cluster');
+    await verifyCrossWiresAnchored('after cluster drag');
+    const atlasResetBtn = offlinePage.locator('[data-atlas-overview] [data-map-reset]');
+    await atlasResetBtn.waitFor({ state: 'visible' });
+    await atlasResetBtn.click();
+    const dashAfterReset = await dashCluster.evaluate(el => ({
+      x: parseFloat(el.style.getPropertyValue('--x')),
+      y: parseFloat(el.style.getPropertyValue('--y'))
+    }));
+    assert.equal(dashAfterReset.x, dashBefore.x, 'reset should restore original cluster x');
+    assert.equal(dashAfterReset.y, dashBefore.y, 'reset should restore original cluster y');
+    await verifyCrossWiresAnchored('after cluster reset');
+
     // Verify single-flow branch toggle hides and restores SVG edges too
     await offlinePage.locator('[data-atlas-overview] .atlas-cluster-head[data-atlas-flow="dashboard"]').click();
     const flowBranchBtn = offlinePage.locator('[data-flow-panel]:visible [data-flow-toggle-branches]').first();
@@ -351,16 +405,13 @@ test('bird-eye Atlas overview connects multiple flows, drills into all-branch fl
     await offlinePage.locator('#atlas-back').click();
     await offlinePage.locator('[data-atlas-overview] .map-atlas').waitFor({ state: 'visible' });
 
-    // Click a step inside the offline Atlas -> drills into that flow panel with slide-over inspector
+    // Click a step inside the offline Atlas -> drills into that flow panel and opens unified screenshot modal
     await offlinePage.locator('[data-atlas-overview] .node[data-flow="settings"][data-frame="saved"]').click();
-    await offlinePage.locator('[data-step]:visible h2', { hasText: 'Saved' }).waitFor({ state: 'visible' });
+    await offlinePage.locator('#lightbox[open]').waitFor({ state: 'visible' });
+    assert.equal(await offlinePage.locator('#dialog-title').textContent(), 'Saved');
+    await offlinePage.locator('#close-dialog').click();
+    await offlinePage.locator('#lightbox[open]').waitFor({ state: 'hidden' });
     await offlinePage.locator('#atlas-back').waitFor({ state: 'visible' });
-
-    // Close slide-over inspector to reveal 100% canvas, then reopen via #inspector-toggle
-    await offlinePage.locator('[data-flow-panel]:visible [data-inspector-close]').click();
-    assert.equal(await offlinePage.locator('[data-step]:visible').count(), 0);
-    await offlinePage.locator('#inspector-toggle').click();
-    await offlinePage.locator('[data-step]:visible h2', { hasText: 'Saved' }).waitFor({ state: 'visible' });
 
     // Return to offline Atlas overview
     await offlinePage.locator('#atlas-back').click();

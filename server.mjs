@@ -4,7 +4,8 @@ import { mkdir } from 'node:fs/promises';
 import { dirname, join, basename } from 'node:path';
 import { capture, inspectSources, pinBaseline, readBaseline, readReport, reconcileReportBaseline, unpinBaseline } from './lib/capture.mjs';
 import { openTarget, sendFile, serveTarget, targetAvailable } from './lib/local.mjs';
-import { evidence, feedback, project, target } from './lib/config.mjs';
+import { agentCommand, evidence, feedback, project, target } from './lib/config.mjs';
+import { createAgentRunner } from './lib/agent.mjs';
 import { addPin, deletePin, importPins, readFeedback, updatePin } from './lib/feedback.mjs';
 import { saveRecording, validRecording } from './lib/recordings.mjs';
 
@@ -14,7 +15,20 @@ const { flows } = target;
 const connected = targetAvailable();
 const targetBase = target.baseURL || '/target/';
 const state = { running: false, progress: '', error: '', revision: '', feedbackRevision: '', watching: false, connected,
-  project: target.name, targetBase, recordable: connected && !target.baseURL, demo: target.demo, featured: target.featured };
+  project: target.name, targetBase, recordable: connected && !target.baseURL, demo: target.demo, featured: target.featured, agent: null };
+const agentRunner = createAgentRunner({
+  cwd: target.sourceRoot || process.cwd(),
+  feedbackFile: feedback,
+  evidenceDir: evidence,
+  seedDir: target.seed,
+  flows,
+  initialCommand: agentCommand,
+  getReport: () => readReport(),
+  onStateChange: next => { state.agent = next; },
+  onFeedbackUpdated: store => { state.feedbackRevision = store.updated || ''; },
+  onRecapture: ids => { if (connected && ids.length) queue(ids); }
+});
+state.agent = agentRunner.getState();
 const pending = new Set();
 let debounce;
 function queue(ids) {
@@ -112,8 +126,41 @@ const server = createServer(async (req, res) => {
         const body = await readJsonBody(req);
         const { pin, store } = await addPin(body, feedback);
         state.feedbackRevision = store.updated || '';
-        json(res, 201, { pin, feedback: store });
+        let dispatched = false;
+        if (agentRunner.shouldAutoSend()) {
+          try {
+            const sent = await agentRunner.dispatch({ pinIds: [pin.id] });
+            dispatched = sent.accepted > 0;
+          } catch {}
+        }
+        json(res, 201, { pin, feedback: store, dispatched, agent: agentRunner.getState() });
       } catch (e) { json(res, e.status || 400, { error: e.message }); }
+      return;
+    }
+    if (path === '/api/feedback/dispatch' && req.method === 'POST') {
+      if (!trustedRequest(req)) { res.writeHead(403).end(); return; }
+      try {
+        const body = await readJsonBody(req);
+        const result = await agentRunner.dispatch({
+          pinIds: Array.isArray(body?.pinIds) ? body.pinIds : null,
+          flowId: typeof body?.flowId === 'string' ? body.flowId : ''
+        });
+        json(res, 202, result);
+      } catch (e) { json(res, e.status || 400, { error: e.message }); }
+      return;
+    }
+    if (path === '/api/agent/config' && req.method === 'POST') {
+      if (!trustedRequest(req)) { res.writeHead(403).end(); return; }
+      try {
+        const body = await readJsonBody(req);
+        const agent = await agentRunner.configure(body);
+        json(res, 200, { agent });
+      } catch (e) { json(res, e.status || 400, { error: e.message }); }
+      return;
+    }
+    if (path === '/api/agent/cancel' && req.method === 'POST') {
+      if (!trustedRequest(req)) { res.writeHead(403).end(); return; }
+      json(res, 200, { agent: agentRunner.cancel() });
       return;
     }
     if (path === '/api/feedback/import' && req.method === 'POST') {
@@ -148,6 +195,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
     if (path === '/api/status') { json(res, 200, state); return; }
+    if (path === '/api/agent') { await agentRunner.init(); json(res, 200, agentRunner.getState()); return; }
     if (path === '/api/feedback') { json(res, 200, await readFeedback(feedback)); return; }
     if (path === '/api/report') {
       const [report, baseline] = await Promise.all([readReport(), readBaseline().catch(() => null)]);
@@ -174,7 +222,11 @@ const server = createServer(async (req, res) => {
 });
 server.listen(port, '127.0.0.1', async () => {
   console.log('Flow Atlas listening at ' + base + '/');
-  const [report, initialFeedback] = await Promise.all([readReport(), readFeedback(feedback).catch(() => null)]);
+  const [report, initialFeedback] = await Promise.all([
+    readReport(),
+    readFeedback(feedback).catch(() => null),
+    agentRunner.init().catch(() => null)
+  ]);
   state.revision = report?.id || '';
   state.feedbackRevision = initialFeedback?.updated || '';
   await mkdir(evidence, { recursive:true });

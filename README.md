@@ -17,7 +17,7 @@ npx @ngweepk/flow-atlas discover http://localhost:3000 --capture
 
 ## Try the map
 
-- **Multi-flow Atlas demo (5 PayFlow flows, collapsible branches, Step Inspector, offline pinning):** [Open live Atlas demo](https://nicgpk.github.io/flow-atlas/) · [Direct link](https://nicgpk.github.io/flow-atlas/atlas-demo.html) · [Download offline Atlas](public/examples/atlas-demo.html?raw=true)
+- **Multi-flow Atlas demo (5 PayFlow flows, collapsible & draggable clusters, Step Inspector, offline feedback):** [Open live Atlas demo](https://nicgpk.github.io/flow-atlas/) · [Direct link](https://nicgpk.github.io/flow-atlas/atlas-demo.html) · [Download offline Atlas](public/examples/atlas-demo.html?raw=true)
 - **Single-flow review walkthrough:** [Open walkthrough](https://nicgpk.github.io/flow-atlas/review-walkthrough.html) · [Download offline HTML](public/examples/review-walkthrough.html?raw=true)
 - **Production & signed-in app examples:** [Open production examples](https://nicgpk.github.io/flow-atlas/graph-preview.html) · [Download offline HTML](public/examples/graph-preview.html?raw=true) · [Browser app tests](evaluation/production-repos/) · [Signed-in app tests](evaluation/fullstack/)
 - **Local live viewer:** Run `npm start` from this checkout with Node.js 22+ and open [`http://127.0.0.1:4328/`](http://127.0.0.1:4328/).
@@ -38,7 +38,7 @@ npm run test:browser      # Chromium end-to-end tests
 
 ### Map your own project
 
-Install Flow Atlas from npm (or download the [offline tarball](releases/flow-atlas-0.4.1.tgz?raw=true)):
+Install Flow Atlas from npm (or download the [offline tarball](releases/flow-atlas-0.5.0.tgz?raw=true)):
 
 ```sh
 npm install -D @ngweepk/flow-atlas
@@ -90,23 +90,30 @@ Open the printed URL (`http://127.0.0.1:4328/` by default) to explore your map.
 | `flow-atlas init` | Create a two-step starter `flow-atlas.config.json` in the current folder. |
 | `flow-atlas discover <url> [--config <file>] [--routes-dir <dir>] [--name <title>] [--max-pages <n>] [--max-depth <n>] [--mobile] [--viewport <WxH>] [--no-interactions] [--force] [--capture]` | Explore a running app (plus optional static routes) to generate a multi-flow, cross-linked `flow-atlas.config.json` in one pass. |
 | `flow-atlas record <url> [--config <file>] [--flow <id>] [--title <name>] [--path <id>] [--mobile] [--viewport <WxH>] [--capture]` | Open `<url>` in Chromium with a floating recorder HUD to save a visual-first flow or branch (`--mobile` sets `390×844`). |
-| `flow-atlas [--config <file>]` | Start the local viewer and capture configured flows (`--portfolio` loads the saved portfolio flows in this repo). |
+| `flow-atlas [--config <file>] [--agent <preset\|cmd>]` | Start the local viewer and capture configured flows (`--portfolio` loads the saved portfolio flows; `--agent codex\|herdr\|claude\|"<cmd>"` pre-connects a local CLI coding agent). |
 | `flow-atlas capture [--config <file>] [--save-baseline] [flowId...]` | Run headless capture for all or listed flows (exits `1` if any scenario is not verified). Pass `--save-baseline` to pin the captured flow(s) in `.flow-atlas/evidence/baseline.json`. |
 | `flow-atlas baseline [--config <file>] [--clear]` | Pin the latest capture as the comparison baseline (`.flow-atlas/evidence/baseline.json`), or remove it with `--clear` to compare with the previous run. |
 | `flow-atlas export [--config <file>] [--out <file>] [--flow <id>] [--case <id>] [--all]` | Write a self-contained offline HTML walkthrough from `.flow-atlas/evidence/report.json` (or a multi-flow bird's-eye Atlas with `--all`). |
-| `flow-atlas feedback [--config <file>] [--flow <id>] [--json] [--all] [--resolve <pinId>] [--resolution <note>] [--import <url\|token\|file>]` | Print open design feedback pins (Markdown or JSON), import a review link/token/JSON, or mark a pin resolved. |
+| `flow-atlas feedback [--config <file>] [--flow <id>] [--json] [--all] [--resolve <id>] [--resolution <note>] [--import <url\|token\|file>]` | Print open UI feedback (Markdown or JSON), import a review link/token/JSON, or mark feedback resolved. |
 | `flow-atlas mcp [--config <file>] [--print-config]` | Start the local stdio MCP server (`list_feedback`, `resolve_pin`, `import_feedback`, `get_flow_summary`, `capture_flows`, `discover_app`), or print a `.mcp.json` snippet. |
 | `flow-atlas --help` (`-h`) | Print CLI usage and flags. |
 
 Environment variables:
 - `CHROME_PATH` — Chromium/Chrome/Edge executable path if not using Playwright's bundled browser.
+- `FLOW_ATLAS_AGENT` — pre-connect a local CLI agent preset (`codex`, `herdr`, `claude`) or custom command template.
 - `FLOW_ATLAS_CONFIG` — config file path when `--config` is omitted (defaults to `./flow-atlas.config.json`).
 - `FLOW_WATCH=0` — disable automatic recapture when watched source files change.
 - `PORT` — local viewer port (default `4328`, bound to `127.0.0.1`).
 
-### Connect your coding agent (MCP)
+### Connect a local coding agent (direct dispatch or MCP)
 
-Add Flow Atlas to your project's `.mcp.json` (or `.cursor/mcp.json`) so any MCP-capable coding agent can read open pins with screenshots, resolve pins, import review links, discover routes (`discover_app`), and re-capture flows with zero copy-paste:
+In the live local viewer, click **Agent** in the top bar (or launch with `--agent codex` / `--agent herdr` / `--agent claude`) to connect a local CLI agent directly—or click **Skip** and reconnect anytime:
+
+- **One-click dispatch:** Send open feedback directly from the screenshot lightbox (**`Send to <Agent>`** or per-item **`Send`**), the **Feedback** drawer, or the **Agent** popover—or toggle **Auto-send new feedback** (`Save & Send`) to dispatch as soon as you save.
+- **Live progress & auto-resolve:** Runs are queued sequentially on your local machine with live status, **Cancel**, automatic resolution with the agent's summary on exit `0`, and automatic re-capture so screenshots update in place.
+- **Safe offline sharing:** Exported HTML files (`Share → Download HTML`) stay strictly review-only—reviewers can leave local feedback and copy a `#pins=` review link back to you with zero agent triggers exposed.
+
+For editor-driven workflows, you can also add Flow Atlas to your project's `.mcp.json` (or `.cursor/mcp.json`) so any MCP-capable coding agent can read open feedback with screenshots, resolve items, import review links, discover routes (`discover_app`), and re-capture flows with zero copy-paste:
 
 ```json
 {
@@ -119,7 +126,7 @@ Add Flow Atlas to your project's `.mcp.json` (or `.cursor/mcp.json`) so any MCP-
 }
 ```
 
-Flow Atlas also auto-updates `.flow-atlas/FEEDBACK.md` whenever pins change, so you can reference `@.flow-atlas/FEEDBACK.md` directly in any editor or chat.
+Flow Atlas also auto-updates `.flow-atlas/FEEDBACK.md` whenever feedback changes, so you can reference `@.flow-atlas/FEEDBACK.md` directly in any editor or chat.
 
 ## `flow-atlas.config.json` cheat sheet
 
@@ -172,12 +179,12 @@ Flow Atlas also auto-updates `.flow-atlas/FEEDBACK.md` whenever pins change, so 
 
 ## Using the viewer
 
-- **Bird's-eye Atlas & full-screen dot-grid canvas:** Multi-flow projects open on a `100vw × 100dvh` **Atlas** overview showing all flows as health-coded clusters linked by live-reanchoring border-to-border cross-flow connectors and distributed multi-branch cubic curves with de-conflicted trigger pills. A single-row frosted-glass HUD combines a clean breadcrumb switcher (**All flows** / flow dropdown), centered flow & branch summary (`Expand all` / `Happy path` plus a clickable `1 review` jump), and borderless icon actions (**Feedback**, **Inspector**, moon/sun **Theme**).
-- **Progressive disclosure & dismissible Step Inspector:** Large clusters (`collapseBranchesThreshold`) start collapsed to their compact main spine with a `+N branches · ... ▸` expand chip, and multi-branch Flow views include a **Branches (N)** toggle. Drilling into a flow opens a content-hugging glass **Step Inspector** overlay (`Inspector` button or `×` to dismiss and reclaim the full canvas) while automatically reframing the graph cleanly to the left. Switch between **Screens** and **Compact** density, view **All (N)** branches or filter via the searchable path switcher, hover any node/pill/cluster to trace its route, drag cards to rearrange (`Shift+Drag` snaps to the 20px grid), and pan/zoom freely (`300%` max, `100%`, `Fit` down to `6%`, `Ctrl+Scroll`, `+`/`-`/`0`/`1`, `?` for shortcuts).
-- **Pin & Prompt design feedback:** Expand any step screenshot (live or offline) to hover-snap DOM elements, drop numbered pins with comments, and copy Markdown feedback (`Copy for Agent`) or compressed `#pins=` review links. Open pins badge directly on Atlas clusters and step cards, sync to `.flow-atlas/FEEDBACK.md`, and can be read/resolved via `flow-atlas feedback` or the local MCP server.
-- **Status indicators:** Semantic status pills and node markers highlight verified steps (emerald), intermediate progress (blue), alternate branches/alerts (amber), and failed checks (**Needs review**, rose). Failed steps show the mismatched expectation inline in the Step Dock automatically.
+- **Bird's-eye Atlas & full-screen dot-grid canvas:** Multi-flow projects open on a `100vw × 100dvh` pan/zoom-synced dot-grid **Atlas** overview showing all flows as health-coded, draggable clusters (drag cluster headers to rearrange with live border-to-border cross-link re-routing, `Shift+Drag` 20px snap, and one-click **Reset**), unclipped matted thumbnails, and thumbnail-anchored multi-branch cubic curves with de-conflicted trigger pills. A single-row frosted-glass HUD pairs a clean breadcrumb switcher (**All flows** / flow dropdown) with borderless actions (**Feedback**, **Agent**, **Share**, **Settings**, and radial light/dark **Theme** reveal).
+- **Progressive disclosure & dismissible Step Inspector:** Large clusters (`collapseBranchesThreshold`) start collapsed to their compact main spine with a single branch toggle, and multi-branch Flow views include a **Branches (N)** toggle. Drilling into a flow opens a content-hugging glass **Step Inspector** overlay (`Inspector` button or `×` to dismiss and reclaim the full canvas) while automatically reframing the graph cleanly to the left. Switch between **Screens** and **Compact** density, view **All (N)** branches or filter via the searchable path switcher, hover any node/pill/cluster to trace its route, drag cards or clusters to rearrange (`Shift+Drag` snaps to the 20px grid), and pan/zoom freely (`300%` max, `100%`, `Fit` down to `6%`, `Ctrl+Scroll`, `+`/`-`/`0`/`1`, `?` for shortcuts).
+- **Screenshot feedback & direct agent dispatch:** Open any step screenshot (live or offline) to hover-snap DOM elements and leave numbered feedback notes. In the live viewer, send feedback directly to a connected local CLI agent (**Codex**, **Herdr**, **Claude Code**, or custom command) right from the lightbox or **Feedback** drawer, or copy structured Markdown (`Copy for Agent`) and compressed `#pins=` review links. Open feedback badges directly on Atlas clusters and step cards, syncs to `.flow-atlas/FEEDBACK.md`, and can be read/resolved via `flow-atlas feedback` or the local MCP server.
+- **Status indicators:** Semantic status pills and node markers highlight verified steps (emerald), intermediate progress (blue), alternate branches/alerts (amber), and failed checks (**Needs review**, rose). Failed steps show the mismatched expectation inline automatically.
 - **Compare & baselines:** Open **Compare** in the top bar for a clear **`Baseline → Latest`** view and three-step loop: click **Save as baseline** to lock a reference snapshot, edit your app, and click **Recheck now** right inside Compare (or use **Update baseline** / **Clear baseline** anytime). Review changed values above full-width **Side-by-side** screenshots or switch to **Swipe** to drag across pixel differences.
-- **Settings & sharing:** Open **Settings** in the top bar to run **Recheck live app**, launch **Record a walkthrough** (for `publicDir` projects), open the target page, or inspect detected source branches. Choose **Share → Download HTML** to export the full interactive bird's-eye **Atlas** (with drill-down and offline pinning) when in **Atlas** view, or the active flow/comparison otherwise—always as a single offline HTML file with embedded thumbnails and Light/Dark support.
+- **Settings & sharing:** Open **Settings** in the top bar to run **Recheck live app**, launch **Record a walkthrough** (for `publicDir` projects), open the target page, or inspect detected source branches. Choose **Share → Download HTML** to export the full interactive bird's-eye **Atlas** (with drill-down, draggable clusters, floating `Skill | CLI` install pill, and review-only offline feedback) when in **Atlas** view, or the active flow/comparison otherwise—always as a single offline HTML file with embedded thumbnails and Light/Dark support.
 
 For configuration details, auth/database guidance, and demo film scripts, see [How Flow Atlas works](docs/how-it-works.md).
 

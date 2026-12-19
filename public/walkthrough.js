@@ -95,42 +95,108 @@ function stateCue(status, index, length, entersBranch) {
   return index === 0 ? 'start' : 'progress';
 }
 
-function deconflictPills(items, nodeBoxes = [], bounds = null) {
+function pointToSegDist(px, py, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const lenSq = dx * dx + dy * dy;
+  if (!lenSq) return Math.hypot(px - a.x, py - a.y);
+  const t = Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / lenSq));
+  return Math.hypot(px - (a.x + t * dx), py - (a.y + t * dy));
+}
+
+function sampleCurvePolyline(sampleFn, steps = 8) {
+  if (typeof sampleFn !== 'function') return [];
+  const pts = [];
+  for (let i = 0; i <= steps; i++) pts.push(sampleFn(i / steps));
+  return pts;
+}
+
+function deconflictPills(items, nodeBoxes = [], bounds = null, edgeCurves = []) {
   if (!items.length) return items;
   const boxes = nodeBoxes.filter(Boolean);
-  const pillBox = (item, y) => {
+  const pillBox = (item, x, y) => {
     const w = Math.min(148, Math.max(58, (item.text?.length || 8) * 6.5 + 18));
     const h = 24;
-    return { x: item.x, y, width: w, height: h };
+    return { x, y, width: w, height: h };
   };
   const overlapsBox = (a, b, pad = 4) =>
     Math.abs(a.x - b.x) < (a.width + b.width) / 2 + pad &&
     Math.abs(a.y - b.y) < (a.height + b.height) / 2 + pad;
+  const hitsOtherEdge = (box, ownKey) => {
+    let hits = 0;
+    for (const curve of edgeCurves) {
+      if (!curve?.pts?.length || (ownKey !== undefined && curve.key === ownKey)) continue;
+      const pts = curve.pts;
+      for (let i = 1; i < pts.length; i++) {
+        const minX = Math.min(pts[i - 1].x, pts[i].x) - box.width / 2 - 4;
+        const maxX = Math.max(pts[i - 1].x, pts[i].x) + box.width / 2 + 4;
+        const minY = Math.min(pts[i - 1].y, pts[i].y) - box.height / 2 - 4;
+        const maxY = Math.max(pts[i - 1].y, pts[i].y) + box.height / 2 + 4;
+        if (box.x < minX || box.x > maxX || box.y < minY || box.y > maxY) continue;
+        if (pointToSegDist(box.x, box.y, pts[i - 1], pts[i]) < box.height / 2 + 3) {
+          hits++;
+          break;
+        }
+      }
+    }
+    return hits;
+  };
   const placed = [];
-  for (const item of items) {
-    let bestY = item.y;
-    const scoreY = candY => {
-      const box = pillBox(item, candY);
-      let hits = 0;
-      for (const n of boxes) if (overlapsBox(box, n, 4)) hits += 2;
-      for (const p of placed) if (overlapsBox(box, p, 4)) hits += 1;
-      if (bounds && (candY - box.height / 2 < bounds.minY || candY + box.height / 2 > bounds.maxY)) hits += 3;
-      return hits;
-    };
-    let bestScore = scoreY(bestY);
-    for (let pass = 0; pass < 2 && bestScore > 0; pass++) {
-      const step = 26 * (pass + 1);
-      for (const dy of [-step, step]) {
-        const candY = item.y + dy;
-        const s = scoreY(candY);
+  const scoreFor = (item, candX, candY, tPenalty = 0, dyPenalty = 0, ignoreIndex = -1) => {
+    const box = pillBox(item, candX, candY);
+    let hits = 0;
+    for (const n of boxes) if (overlapsBox(box, n, 6)) hits += 4;
+    for (let pi = 0; pi < placed.length; pi++) {
+      if (pi === ignoreIndex) continue;
+      if (overlapsBox(box, placed[pi], 6)) hits += 5;
+    }
+    hits += hitsOtherEdge(box, item.curveKey) * 1.5;
+    if (bounds && (candY - box.height / 2 < bounds.minY || candY + box.height / 2 > bounds.maxY)) hits += 4;
+    return hits + tPenalty + dyPenalty;
+  };
+  const tCandidates = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.82, 0.18];
+  const placeItem = (item, ignoreIndex = -1) => {
+    let bestX = item.x, bestY = item.y;
+    let bestScore = scoreFor(item, bestX, bestY, 0, 0, ignoreIndex);
+    if (bestScore >= 1 && typeof item.sample === 'function') {
+      for (const t of tCandidates) {
+        const pt = item.sample(t);
+        if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) continue;
+        const s = scoreFor(item, pt.x, pt.y, Math.abs(t - 0.5) * 0.2, 0, ignoreIndex);
         if (s < bestScore) {
           bestScore = s;
+          bestX = pt.x;
+          bestY = pt.y;
+          if (bestScore < 0.25) break;
+        }
+      }
+    }
+    const anchorX = bestX, anchorY = bestY;
+    for (let pass = 0; pass < 2 && bestScore >= 1; pass++) {
+      const step = 26 * (pass + 1);
+      for (const dy of [-step, step]) {
+        const candY = anchorY + dy;
+        const s = scoreFor(item, anchorX, candY, 0, Math.abs(dy) * 0.005, ignoreIndex);
+        if (s < bestScore) {
+          bestScore = s;
+          bestX = anchorX;
           bestY = candY;
         }
       }
     }
+    item.x = Math.round(bestX * 10) / 10;
     item.y = Math.round(bestY * 10) / 10;
-    placed.push(pillBox(item, item.y));
+    return bestScore;
+  };
+  for (const item of items) {
+    placeItem(item);
+    placed.push(pillBox(item, item.x, item.y));
+  }
+  // Relaxation pass: let crowded pills slide into open stretches (e.g. long cross-rank curves)
+  for (let i = 0; i < items.length; i++) {
+    if (scoreFor(items[i], items[i].x, items[i].y, 0, 0, i) >= 3) {
+      placeItem(items[i], i);
+      placed[i] = pillBox(items[i], items[i].x, items[i].y);
+    }
   }
   return items;
 }
@@ -199,6 +265,11 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
     return `<svg class="wires wires-${direction}" viewBox="0 0 ${geometry.width} ${geometry.height}" aria-hidden="true" focusable="false"><defs>${heads}</defs>${rendered}</svg>`;
   }
   const widePorts = computeEdgePorts(model.edges, wide.nodes, false);
+  const narrowPorts = computeEdgePorts(model.edges, narrow.nodes, true);
+  const wideEdgeGeoms = model.edges.map((edge, i) =>
+    smoothEdge(wide.edges[i], wide.nodes[edge.from], wide.nodes[edge.to], false, wide.nodes, widePorts[i])
+  );
+  const wideEdgeCurves = wideEdgeGeoms.map((g, i) => ({ key: i, pts: sampleCurvePolyline(g.sample) }));
   const rawPillItems = model.edges.map((edge, i) => {
     const tracks = edgeTracks(edge);
     const targetPoint = model.nodes[edge.to];
@@ -211,12 +282,13 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
     if (!trigger || trigger === normalizeText(targetFrame?.title)) return null;
     const kind = isEdgeActive(edge) ? 'active' : 'other';
     const branchAttr = multi && !edge.main ? ' data-is-branch="true"' : '';
-    const { mid } = smoothEdge(wide.edges[i], wide.nodes[edge.from], wide.nodes[edge.to], false, wide.nodes, widePorts[i]);
-    return { x: mid.x, y: mid.y, text: trigger, edge, kind, branchAttr, tracks, targetFrame, preferredTrack };
+    const geom = wideEdgeGeoms[i];
+    const narrowGeom = smoothEdge(narrow.edges[i], narrow.nodes[edge.from], narrow.nodes[edge.to], true, narrow.nodes, narrowPorts[i]);
+    return { x: geom.mid.x, y: geom.mid.y, nx: narrowGeom.mid.x, ny: narrowGeom.mid.y, text: trigger, edge, kind, branchAttr, tracks, targetFrame, preferredTrack, sample: geom.sample, curveKey: i };
   }).filter(Boolean);
-  deconflictPills(rawPillItems, wide.nodes);
+  deconflictPills(rawPillItems, wide.nodes, null, wideEdgeCurves);
   const edgeLabels = rawPillItems.map(item =>
-    `<button class="edge-pill edge-pill-${item.kind}" type="button" data-from="${item.edge.from}" data-to="${item.edge.to}" data-frame="${escape(item.targetFrame.id)}" data-track="${escape(item.preferredTrack.id)}" data-tracks="${encodeTracks(item.tracks)}"${item.branchAttr} style="left:${item.x}px;top:${item.y}px" title="${escape(item.text)}" aria-label="Jump via ${escape(item.text)} to ${escape(item.targetFrame.title)}">${escape(item.text)}</button>`
+    `<button class="edge-pill edge-pill-${item.kind}" type="button" data-from="${item.edge.from}" data-to="${item.edge.to}" data-frame="${escape(item.targetFrame.id)}" data-track="${escape(item.preferredTrack.id)}" data-tracks="${encodeTracks(item.tracks)}"${item.branchAttr} data-has-narrow style="left:${item.x}px;top:${item.y}px;--nlx:${item.nx}px;--nly:${item.ny}px" title="${escape(item.text)}" aria-label="Jump via ${escape(item.text)} to ${escape(item.targetFrame.title)}">${escape(item.text)}</button>`
   ).join('');
   const position = (node, prefix) => ['x','y','width','height'].map(k => '--' + prefix + k + ':' + node[k] + 'px').join(';');
   const nodes = model.nodes.map((point, i) => {
@@ -234,21 +306,19 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
         ? `<img src="${escape(src)}" alt="" loading="lazy" draggable="false">`
         : '<span class="thumb-placeholder">No screen</span>';
     const thumb = showThumbs ? `<span class="node-thumb${imgRef || src ? '' : ' is-empty'}" aria-hidden="true">${thumbImg}</span>` : '';
-    const branchChip = showThumbs && point.mainIndex === undefined ? '<span class="branch-pill" aria-hidden="true">Branch</span>' : '';
-    const numTag = showThumbs ? `<span class="node-num" aria-hidden="true">${stepNum}</span>` : '';
     const pinCount = options.pinCounts instanceof Map
       ? tracks.reduce((sum, trackId) => sum + (options.pinCounts.get(`${trackId}::${state.id}`) || 0), 0)
       : 0;
-    const pinBadge = `<span class="node-pin-badge" data-pin-badge${pinCount ? '' : ' hidden'} aria-label="${pinCount} open ${pinCount === 1 ? 'pin' : 'pins'}" title="${pinCount} open ${pinCount === 1 ? 'pin' : 'pins'}">${pinCount || ''}</span>`;
+    const pinBadge = `<span class="node-pin-badge" data-pin-badge${pinCount ? '' : ' hidden'} aria-label="${pinCount} open feedback" title="${pinCount} open feedback">${pinCount || ''}</span>`;
     return `<li class="vertex${point.mainIndex === undefined ? ' branch-node' : ''}${onActivePath ? '' : ' is-dim'}" data-node-idx="${i}" data-status="${escape(state.status || 'verified')}" data-tracks="${encodeTracks(tracks)}" style="${position(wide.nodes[i], '')};${position(narrow.nodes[i], 'n-')};${position(compact.nodes[i], 'c-')}">
       <button class="node" type="button" data-frame="${escape(state.id)}" data-track="${escape(track.id)}" data-tracks="${encodeTracks(tracks)}" aria-pressed="${track === path && state.id === frame.id}"
-        title="${title} · ${label}" aria-label="Inspect step ${index + 1}, ${title}, ${label}">${thumb}<span class="node-meta"><span class="state-mark" data-cue="${cue}" aria-hidden="true"></span><span class="node-title"><span class="node-label">${title}</span>${note}</span><span class="node-right">${pinBadge}${branchChip}${numTag}</span></span></button></li>`;
+        title="${title} · ${label}" aria-label="Inspect step ${index + 1}, ${title}, ${label}">${thumb}<span class="node-meta"><span class="state-mark" data-cue="${cue}" aria-hidden="true"></span><span class="node-title"><span class="node-label">${title}</span>${note}</span><span class="node-right">${pinBadge}</span></span></button></li>`;
   }).join('');
   const style = `--wide-width:${wide.width}px;--wide-height:${wide.height}px;--narrow-width:${narrow.width}px;--narrow-height:${narrow.height}px;--compact-width:${compact.width}px;--compact-height:${compact.height}px`;
   const densityToggle = hasThumbs && options.showDensityToggle !== false ? `<div class="density-toggle" role="group" aria-label="Card density"><button type="button" data-map-density="screens" aria-pressed="${showThumbs}">Screens</button><button type="button" data-map-density="compact" aria-pressed="${!showThumbs}">Compact</button></div>` : '';
   const allToggle = alternatives.length > 1 && options.showAllToggle !== false ? `<button type="button" class="fork-choice all-branches-btn" data-map-branches="toggle" aria-pressed="${multi}">All (${flow.scenarios.length})</button>` : '';
   const hasBranchNodes = multi && model.nodes.some(p => p.mainIndex === undefined);
-  const flowBranchToggle = hasBranchNodes ? `<button type="button" class="fork-choice all-branches-btn" data-flow-toggle-branches data-branch-count="${alternatives.length}" aria-pressed="true">Branches (${alternatives.length})</button>` : '';
+  const flowBranchToggle = !allToggle && hasBranchNodes ? `<button type="button" class="fork-choice all-branches-btn" data-flow-toggle-branches data-branch-count="${alternatives.length}" aria-pressed="true">Branches (${alternatives.length})</button>` : '';
   const useCompactSwitcher = alternatives.length > 3 || alternatives.some(item => item.title.length > 36);
   let branchBar = '';
   if (alternatives.length) {
@@ -310,7 +380,7 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
           <span class="path-chevron" aria-hidden="true">▾</span>
         </button>
         <button type="button" class="path-nav-btn" data-case="${escape(nextScenario.id)}" aria-label="Next path: ${escape(nextScenario.title)}" title="Next path: ${escape(nextScenario.title)}">›</button>
-        ${path !== main ? `<button type="button" class="text-button" data-case="${escape(main.id)}">Main path</button>` : ''}
+        <button type="button" class="text-button" data-case="${escape(main.id)}"${path === main ? ' hidden' : ''}>Main path</button>
         <div class="path-menu-pop" data-path-menu-pop hidden>
           <div class="path-search-row">
             <input type="search" class="path-search" data-path-search placeholder="Filter ${scenarios.length} paths…" aria-label="Filter paths" autocomplete="off">
@@ -322,7 +392,7 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
     } else {
       branchBar = `<div class="fork-options">${allToggle}${flowBranchToggle}${alternatives.map(item =>
         `<button class="fork-choice" type="button" data-case="${escape(item.id)}" aria-pressed="${item === path}" title="${escape(item.title)}"><span aria-hidden="true">↳</span> ${escape(item.title)}</button>`).join('')}
-        ${path !== main ? `<button type="button" class="text-button" data-case="${escape(main.id)}">Main path</button>` : ''}</div>`;
+        <button type="button" class="text-button" data-case="${escape(main.id)}"${path === main ? ' hidden' : ''}>Main path</button></div>`;
     }
   }
   return `<section class="map${showThumbs ? ' map-screens' : ' map-compact'}${multi ? ' map-multi' : ''}" id="${mapId}" aria-label="Flow map">
@@ -337,17 +407,8 @@ export function mapView(flow, path, frame, mapId = 'journey-map', options = {}) 
 }
 
 function zoomControlsMarkup() {
-  return `<div class="canvas-float-bl">
-      <div class="map-zoom" role="group" aria-label="Map zoom"><button type="button" data-map-zoom="out" aria-label="Zoom out" title="Zoom out (−)">−</button><button type="button" class="zoom-pct" data-map-zoom="actual" data-zoom-pct title="Reset to 100% (1)">100%</button><button type="button" data-map-zoom="in" aria-label="Zoom in" title="Zoom in (+)">+</button><button type="button" data-map-zoom="fit" aria-label="Fit map to view" title="Fit to view (0)">Fit</button><button type="button" data-map-reset aria-label="Reset node positions" title="Reset moved cards" hidden>Reset</button><button type="button" class="zoom-help-btn" data-zoom-help aria-label="Keyboard shortcuts" aria-expanded="false" title="Pan &amp; zoom shortcuts">?</button></div>
-      <div class="zoom-help-pop" data-zoom-help-pop hidden>
-        <div class="shortcut-row"><span>Move card</span><kbd>Drag card</kbd></div>
-        <div class="shortcut-row"><span>Snap to grid</span><kbd>Shift</kbd>+<kbd>Drag</kbd></div>
-        <div class="shortcut-row"><span>Pan canvas</span><kbd>Drag</kbd> / <kbd>Space+Drag</kbd></div>
-        <div class="shortcut-row"><span>Pan keys</span><kbd>Shift</kbd>+<kbd>Arrows</kbd></div>
-        <div class="shortcut-row"><span>Zoom</span><kbd>+</kbd> <kbd>−</kbd> / <kbd>Ctrl+Scroll</kbd></div>
-        <div class="shortcut-row"><span>Fit / 100%</span><kbd>0</kbd> / <kbd>1</kbd></div>
-        <div class="shortcut-row"><span>Step prev/next</span><kbd>←</kbd> <kbd>→</kbd></div>
-      </div>
+  return `<div class="canvas-float-br">
+      <div class="map-zoom" role="group" aria-label="Map zoom"><button type="button" data-map-zoom="out" aria-label="Zoom out" title="Zoom out (−)">−</button><button type="button" class="zoom-pct" data-map-zoom="actual" data-zoom-pct title="Reset to 100% (1)">100%</button><button type="button" data-map-zoom="in" aria-label="Zoom in" title="Zoom in (+)">+</button><button type="button" data-map-zoom="fit" aria-label="Fit map to view" title="Fit to view (0)">Fit</button><button type="button" data-map-reset aria-label="Reset node positions" title="Reset moved cards" hidden>Reset</button></div>
     </div>`;
 }
 
@@ -469,6 +530,11 @@ export function atlasView(report, selection = {}, mapId = 'atlas-map', options =
     const collapsed = Boolean(clusterBranchMeta.get(c.id)?.startCollapsed);
     const expPorts = computeEdgePorts(c.graph.edges, cGeom.nodes, false);
     const colPorts = cGeom.collapsed ? clusterMainEdgePorts(c, cGeom.collapsed.nodes, false) : null;
+    const expGeoms = c.graph.edges.map((edge, ei) =>
+      smoothEdge(cGeom.edges[ei], cGeom.nodes[edge.from], cGeom.nodes[edge.to], false, cGeom.nodes, expPorts[ei])
+    );
+    const expCurves = expGeoms.map((g, ei) => ({ key: ei, pts: sampleCurvePolyline(g.sample) }));
+    const colCurves = [];
     const expItems = [];
     const colItems = [];
     c.graph.edges.forEach((edge, ei) => {
@@ -481,8 +547,8 @@ export function atlasView(report, selection = {}, mapId = 'atlas-map', options =
       const trigger = normalizeText(targetFrame?.trigger);
       if (!trigger || trigger === normalizeText(targetFrame?.title)) return;
       const kind = edge.main ? 'active' : 'other';
-      const { mid } = smoothEdge(cGeom.edges[ei], cGeom.nodes[edge.from], cGeom.nodes[edge.to], false, cGeom.nodes, expPorts[ei]);
-      const item = { ei, edge, kind, trigger, targetFrame, preferredTrack, x: mid.x, y: mid.y, text: trigger };
+      const geom = expGeoms[ei];
+      const item = { ei, edge, kind, trigger, targetFrame, preferredTrack, x: geom.mid.x, y: geom.mid.y, text: trigger, sample: geom.sample, curveKey: ei };
       expItems.push(item);
       if (edge.main && cGeom.collapsed?.edges[ei] && cGeom.collapsed.nodes[edge.from] && cGeom.collapsed.nodes[edge.to]) {
         const colEdge = smoothEdge(
@@ -493,15 +559,16 @@ export function atlasView(report, selection = {}, mapId = 'atlas-map', options =
           cGeom.collapsed.nodes.filter(Boolean),
           colPorts?.get(edge)
         );
-        colItems.push({ ei, x: colEdge.mid.x, y: colEdge.mid.y, text: trigger });
+        colCurves.push({ key: ei, pts: sampleCurvePolyline(colEdge.sample) });
+        colItems.push({ ei, x: colEdge.mid.x, y: colEdge.mid.y, text: trigger, sample: colEdge.sample, curveKey: ei });
       }
     });
-    deconflictPills(expItems, cGeom.nodes, { minY: cGeom.y + cGeom.headerHeight + 6, maxY: cGeom.y + cGeom.height - 6 });
+    deconflictPills(expItems, cGeom.nodes, { minY: cGeom.y + cGeom.headerHeight + 6, maxY: cGeom.y + cGeom.height - 6 }, expCurves);
     if (cGeom.collapsed) {
       deconflictPills(colItems, cGeom.collapsed.nodes.filter(Boolean), {
         minY: cGeom.collapsed.y + cGeom.collapsed.headerHeight + 6,
         maxY: cGeom.collapsed.y + cGeom.collapsed.height - 6
-      });
+      }, colCurves);
     }
     const colByEdgeIdx = new Map(colItems.map(it => [it.ei, it]));
     return expItems.map(item => {
@@ -517,15 +584,37 @@ export function atlasView(report, selection = {}, mapId = 'atlas-map', options =
     });
   });
 
-  const crossPills = wide.links.map((link, linkIdx) => {
+  const crossObstacles = wide.clusters.map(c => ({
+    x: c.x + c.width / 2,
+    y: c.y + c.height / 2,
+    width: c.width,
+    height: c.height
+  }));
+  const crossCurves = wide.links.map((link, idx) => ({ key: idx, pts: sampleCurvePolyline(link.geom.sample) }));
+  const crossItems = wide.links.map((link, linkIdx) => {
     const targetCluster = clusterById.get(link.toFlow);
-    if (!targetCluster) return '';
+    if (!targetCluster) return null;
     const targetPoint = targetCluster.graph.nodes[link.toNodeIdx];
     const targetInfo = targetPoint ? targetCluster.nodeMeta(targetPoint) : { track: targetCluster.main, state: targetCluster.main.frames[0] };
     const pillText = normalizeText(link.label) || targetCluster.flow.title;
     const mid = link.geom.mid;
-    return `<button class="edge-pill edge-pill-cross" type="button" data-cross-idx="${linkIdx}" data-cross-from="${escape(link.fromFlow)}" data-cross-to="${escape(link.toFlow)}" data-flow="${escape(link.toFlow)}" data-track="${escape(targetInfo.track.id)}" data-frame="${escape(targetInfo.state.id)}" style="left:${mid.x}px;top:${mid.y}px" title="${escape(targetCluster.flow.title)}" aria-label="Follow link to ${escape(targetCluster.flow.title)} · ${escape(targetInfo.state.title)}">→ ${escape(pillText)}</button>`;
+    return {
+      linkIdx,
+      link,
+      targetCluster,
+      targetInfo,
+      pillText,
+      text: '→ ' + pillText,
+      x: mid.x,
+      y: mid.y,
+      sample: link.geom.sample,
+      curveKey: linkIdx
+    };
   }).filter(Boolean);
+  deconflictPills(crossItems, crossObstacles, null, crossCurves);
+  const crossPills = crossItems.map(item =>
+    `<button class="edge-pill edge-pill-cross" type="button" data-cross-idx="${item.linkIdx}" data-cross-from="${escape(item.link.fromFlow)}" data-cross-to="${escape(item.link.toFlow)}" data-flow="${escape(item.link.toFlow)}" data-track="${escape(item.targetInfo.track.id)}" data-frame="${escape(item.targetInfo.state.id)}" style="left:${item.x}px;top:${item.y}px" title="${escape(item.targetCluster.flow.title)}" aria-label="Follow link to ${escape(item.targetCluster.flow.title)} · ${escape(item.targetInfo.state.title)}">→ ${escape(item.pillText)}</button>`
+  );
 
   const edgeLabels = [...intraPills, ...crossPills].join('');
 
@@ -533,28 +622,25 @@ export function atlasView(report, selection = {}, mapId = 'atlas-map', options =
     const wBox = wide.clusters[ci], nBox = narrow.clusters[ci], cBox = compact.clusters[ci];
     const meta = clusterBranchMeta.get(c.id);
     const clusterPins = flowPinTotals.get(c.id) || 0;
-    const pinBadge = `<span class="node-pin-badge atlas-cluster-pin-badge" data-cluster-pin-badge="${escape(c.id)}"${clusterPins ? '' : ' hidden'} aria-label="${clusterPins} open ${clusterPins === 1 ? 'pin' : 'pins'}" title="${clusterPins} open ${clusterPins === 1 ? 'pin' : 'pins'}">${clusterPins || ''}</span>`;
+    const pinBadge = `<span class="node-pin-badge atlas-cluster-pin-badge" data-cluster-pin-badge="${escape(c.id)}"${clusterPins ? '' : ' hidden'} aria-label="${clusterPins} open feedback" title="${clusterPins} open feedback">${clusterPins || ''}</span>`;
     const scenarioCount = c.flow.scenarios.length;
     const stepCount = c.graph.nodes.length;
     const sizeStyle = `${position(wBox, '')};${colPos(wBox.collapsed, '')}--expanded-height:${wBox.height}px;--collapsed-height:${meta.wColH}px;${position(nBox, 'n-')};${colPos(nBox.collapsed, 'n-')}--n-expanded-height:${nBox.height}px;--n-collapsed-height:${meta.nColH}px;${position(cBox, 'c-')};${colPos(cBox.collapsed, 'c-')}--c-expanded-height:${cBox.height}px;--c-collapsed-height:${meta.cColH}px`;
+    const branchNoun = meta.branchCount === 1 ? 'branch' : 'branches';
+    const toggleTitle = `${meta.startCollapsed ? 'Expand' : 'Collapse'} ${meta.branchCount} alternate ${branchNoun}${meta.branchSummary ? `: ${meta.branchSummary}` : ''}`;
     const toggleBtn = meta.hasBranches
-      ? `<button type="button" class="atlas-branch-toggle" data-atlas-toggle-branches="${escape(c.id)}" data-branch-count="${meta.branchCount}" aria-expanded="${!meta.startCollapsed}" title="${meta.startCollapsed ? 'Expand' : 'Collapse'} ${meta.branchCount} alternate ${meta.branchCount === 1 ? 'branch' : 'branches'}">${meta.startCollapsed ? `▸ +${meta.branchCount}` : `▾ ${meta.branchCount}`}</button>`
-      : '';
-    const collapsedChip = meta.hasBranches
-      ? `<button type="button" class="atlas-collapsed-chip" data-atlas-toggle-branches="${escape(c.id)}" data-branch-count="${meta.branchCount}" aria-label="Expand ${meta.branchCount} hidden branches for ${escape(c.flow.title)}">+${meta.branchCount} ${meta.branchCount === 1 ? 'branch' : 'branches'}${meta.branchSummary ? ` · ${escape(meta.branchSummary)}` : ''} ▸</button>`
+      ? `<button type="button" class="atlas-branch-toggle" data-atlas-toggle-branches="${escape(c.id)}" data-branch-count="${meta.branchCount}" data-branch-summary="${escape(meta.branchSummary)}" aria-expanded="${!meta.startCollapsed}" title="${escape(toggleTitle)}">${meta.startCollapsed ? `+${meta.branchCount} ${branchNoun}` : `▾ ${meta.branchCount}`}</button>`
       : '';
     return `<div class="atlas-cluster" data-cluster-flow="${escape(c.id)}" data-status="${c.status}"${meta.startCollapsed ? ' data-branches-collapsed="true"' : ''} style="${sizeStyle}">
       <div class="atlas-cluster-bar">
         <button type="button" class="atlas-cluster-head" data-atlas-flow="${escape(c.id)}" title="Open ${escape(c.flow.title)}">
           <span class="path-status-dot" data-status="${c.status}" aria-hidden="true"></span>
           <span class="atlas-cluster-title">${escape(c.flow.title)}</span>
-          <span class="atlas-cluster-meta">${scenarioCount} ${scenarioCount === 1 ? 'path' : 'paths'} · ${stepCount} ${stepCount === 1 ? 'step' : 'steps'}</span>
+          <span class="atlas-cluster-meta">${stepCount} ${stepCount === 1 ? 'step' : 'steps'}</span>
           ${pinBadge}
-          <span class="atlas-cluster-open" aria-hidden="true">Open →</span>
         </button>
         ${toggleBtn}
       </div>
-      ${collapsedChip}
     </div>`;
   }).join('');
 
@@ -584,12 +670,10 @@ export function atlasView(report, selection = {}, mapId = 'atlas-map', options =
           : '<span class="thumb-placeholder">No screen</span>';
       const thumb = showThumbs ? `<span class="node-thumb${imgRef || src ? '' : ' is-empty'}" aria-hidden="true">${thumbImg}</span>` : '';
       const isBranchNode = point.mainIndex === undefined;
-      const branchChip = showThumbs && isBranchNode ? '<span class="branch-pill" aria-hidden="true">Branch</span>' : '';
-      const numTag = showThumbs ? `<span class="node-num" aria-hidden="true">${stepNum}</span>` : '';
       const pinCount = allPinCounts
         ? tracks.reduce((sum, trackId) => sum + (allPinCounts.get(`${c.id}::${trackId}::${state.id}`) || 0), 0)
         : 0;
-      const pinBadge = `<span class="node-pin-badge" data-pin-badge${pinCount ? '' : ' hidden'} aria-label="${pinCount} open ${pinCount === 1 ? 'pin' : 'pins'}" title="${pinCount} open ${pinCount === 1 ? 'pin' : 'pins'}">${pinCount || ''}</span>`;
+      const pinBadge = `<span class="node-pin-badge" data-pin-badge${pinCount ? '' : ' hidden'} aria-label="${pinCount} open feedback" title="${pinCount} open feedback">${pinCount || ''}</span>`;
       const isSelected = selection?.flowId === c.id && selection?.scenarioId === track.id && selection?.frameId === state.id;
       const namespacedTracks = encodeTracks(tracks.map(t => `${c.id}::${t}`));
       const branchAttrs = isBranchNode ? ` data-is-branch="true"${collapsed ? ' hidden' : ''}` : (collapsed && meta?.hasBranches ? ' data-cluster-collapsed="true"' : '');
@@ -598,22 +682,23 @@ export function atlasView(report, selection = {}, mapId = 'atlas-map', options =
         : '';
       return `<li class="vertex${isBranchNode ? ' branch-node' : ''}" data-node-idx="${globalNodeIdx++}" data-status="${escape(state.status || 'verified')}" data-cluster-owner="${escape(c.id)}"${branchAttrs} data-tracks="${namespacedTracks}" style="${position(wNodes[ni], '')};${position(nNodes[ni], 'n-')};${position(cNodes[ni], 'c-')}${colStyle}">
         <button class="node" type="button" data-flow="${escape(c.id)}" data-frame="${escape(state.id)}" data-track="${escape(track.id)}" data-tracks="${namespacedTracks}" aria-pressed="${isSelected}"
-          title="${escape(c.flow.title)} · ${title} · ${label}" aria-label="${escape(c.flow.title)}, step ${index + 1}, ${title}, ${label}">${thumb}<span class="node-meta"><span class="state-mark" data-cue="${cue}" aria-hidden="true"></span><span class="node-title"><span class="node-label">${title}</span>${note}</span><span class="node-right">${pinBadge}${branchChip}${numTag}</span></span></button></li>`;
+          title="${escape(c.flow.title)} · ${title} · ${label}" aria-label="${escape(c.flow.title)}, step ${index + 1}, ${title}, ${label}">${thumb}<span class="node-meta"><span class="state-mark" data-cue="${cue}" aria-hidden="true"></span><span class="node-title"><span class="node-label">${title}</span>${note}</span><span class="node-right">${pinBadge}</span></span></button></li>`;
     });
   }).join('');
 
-  const totalScenarios = clusterMeta.reduce((sum, c) => sum + c.flow.scenarios.length, 0);
   const mismatchFlows = clusterMeta.filter(c => c.status === 'mismatch').length;
   const anyCollapsible = [...clusterBranchMeta.values()].some(m => m.hasBranches);
   const anyStartCollapsed = [...clusterBranchMeta.values()].some(m => m.startCollapsed);
   const globalBranchBtn = anyCollapsible
     ? `<button type="button" class="fork-choice all-branches-btn" data-atlas-branches-all aria-pressed="${!anyStartCollapsed}" title="Toggle alternate branches across flows">${anyStartCollapsed ? 'Expand all' : 'Happy path'}</button>`
     : '';
-  const summaryBar = `<div class="fork-options atlas-summary-bar">
-    <span class="atlas-summary-pill">${clusterMeta.length} ${clusterMeta.length === 1 ? 'flow' : 'flows'} · ${totalScenarios} ${totalScenarios === 1 ? 'path' : 'paths'}</span>
-    ${globalBranchBtn ? `<span class="hud-sep" aria-hidden="true"></span>${globalBranchBtn}` : ''}
-    ${mismatchFlows ? `<span class="hud-sep" aria-hidden="true"></span><button type="button" class="atlas-summary-alert" data-focus-mismatch title="Focus flow needing review">${mismatchFlows} review</button>` : ''}
-  </div>`;
+  const mismatchBtn = mismatchFlows
+    ? `<button type="button" class="atlas-summary-alert" data-focus-mismatch title="Focus flow needing review">${mismatchFlows} review</button>`
+    : '';
+  const summaryItems = [globalBranchBtn, mismatchBtn].filter(Boolean);
+  const summaryBar = summaryItems.length
+    ? `<div class="fork-options atlas-summary-bar">${summaryItems.join('<span class="hud-sep" aria-hidden="true"></span>')}</div>`
+    : '';
   const densityToggle = hasThumbs && options.showDensityToggle !== false
     ? `<div class="density-toggle" role="group" aria-label="Card density"><button type="button" data-map-density="screens" aria-pressed="${showThumbs}">Screens</button><button type="button" data-map-density="compact" aria-pressed="${!showThumbs}">Compact</button></div>`
     : '';

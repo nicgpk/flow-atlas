@@ -1,6 +1,6 @@
 ---
 name: flow-atlas
-description: Capture interactive user journeys, auto-discover multi-flow web apps, export full-screen offline Atlas maps, and inspect or resolve Pin & Prompt UI feedback via CLI or MCP.
+description: Capture interactive user journeys, auto-discover multi-flow web apps, export full-screen offline Atlas maps, and dispatch or resolve UI feedback via local CLI agents (Codex, Herdr, Claude), CLI, or MCP.
 ---
 
 # Flow Atlas
@@ -36,8 +36,9 @@ npx @ngweepk/flow-atlas record http://localhost:3000/checkout --mobile --path de
 
 ## Verify, baseline, and resolve UI feedback
 
+- Start the viewer pre-connected to a local CLI agent: `npx @ngweepk/flow-atlas --agent codex` (also supports `herdr`, `claude`, or a custom command template)
 - Capture & verify all flows (`exit 1` on mismatch): `npx @ngweepk/flow-atlas capture`
-- Pin a comparison baseline: `npx @ngweepk/flow-atlas capture --save-baseline`
-- Read open Pin & Prompt feedback: `npx @ngweepk/flow-atlas feedback` (or read `.flow-atlas/FEEDBACK.md`)
-- Mark a pin resolved after fixing UI: `npx @ngweepk/flow-atlas feedback --resolve <pinId> --resolution "<summary>"`
+- Save a comparison baseline: `npx @ngweepk/flow-atlas capture --save-baseline`
+- Read open UI feedback: `npx @ngweepk/flow-atlas feedback` (or read `.flow-atlas/FEEDBACK.md`)
+- Mark feedback resolved after fixing UI: `npx @ngweepk/flow-atlas feedback --resolve <id> --resolution "<summary>"`
 - Start local stdio MCP server (`.mcp.json`): `npx @ngweepk/flow-atlas mcp` (exposes `list_feedback`, `resolve_pin`, `import_feedback`, `get_flow_summary`, `capture_flows`, `discover_app`)

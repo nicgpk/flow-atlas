@@ -57,7 +57,10 @@ test('record a static project and map a running app on first launch', {timeout:9
     await page.getByRole('heading',{name:'Finish a task'}).waitFor();
     assert.equal(await page.locator('.workspace').textContent(),'Task tracker');
     await page.getByRole('button',{name:'Inspect step 2, Rename'}).click();
-    assert.match(await page.locator('.change-strip').innerText(),/Initial[\s\S]*Updated/);
+    await page.locator('#lightbox[open]').waitFor({ state: 'visible' });
+    assert.match(await page.locator('#lightbox .change-strip').innerText(),/Initial[\s\S]*Updated/);
+    await page.keyboard.press('Escape');
+    await page.locator('#lightbox[open]').waitFor({ state: 'hidden' });
     assert.equal(await page.locator('.route-note').innerText(),'Branches at Open · Rejoins at Done');
     for (const width of [320,768,1024,1440]) {
       await page.setViewportSize({width,height:820});

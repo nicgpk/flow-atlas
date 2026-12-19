@@ -14,7 +14,7 @@ import { captureScenario, formatExpected, matchCheck, resolveScenarios } from '.
 import { exportWalkthrough, renderAtlasExport, renderWalkthrough } from '../lib/export.mjs';
 import { readFields } from '../public/read-fields.js';
 import { atlasView, mapView } from '../public/walkthrough.js';
-import { atlasGraph, atlasLayouts, flowGraph, flowGraphAll, graphLayouts, smoothEdge } from '../public/flow-graph.js';
+import { atlasGraph, atlasLayouts, computeEdgePorts, flowGraph, flowGraphAll, graphLayouts, smoothEdge } from '../public/flow-graph.js';
 
 const exec = promisify(execFile);
 
@@ -750,4 +750,55 @@ test('atlasGraph, atlasLayouts, atlasView, and renderAtlasExport stitch flows an
     assert.match(exported, /Product Suite/);
     assert.match(exported, /data-atlas-overview/);
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('multi-branch fan-out preserves right-side cubic ports without bottom-exit fallback', () => {
+  const mk = (id, title) => ({ id, title, trigger: 'Go ' + title, status: 'verified', checks: [{ label: 'S', expected: id, passed: true }] });
+  const start = mk('start', 'Card checkout');
+  const main = { id: 'main', title: 'Main', frames: [start, mk('paid', 'Payment confirmed')] };
+  const b1 = { id: 'b1', title: 'Promo', frames: [start, mk('promo', 'SAVE20 discount'), mk('paid', 'Payment confirmed')] };
+  const b2 = { id: 'b2', title: 'Decline', frames: [start, mk('declined', 'Card declined'), mk('otp', '3D Secure OTP'), mk('paid', 'Payment confirmed')] };
+  const b3 = { id: 'b3', title: 'SEPA', frames: [start, mk('sepa', 'SEPA IBAN'), mk('pending', 'SEPA pending')] };
+
+  const model = flowGraphAll(main, [main, b1, b2, b3]);
+  const { wide } = graphLayouts(model, { thumbnails: true });
+  const ports = computeEdgePorts(model.edges, wide.nodes, false);
+  const fanOutEdges = model.edges
+    .map((e, i) => ({ e, i }))
+    .filter(({ e }) => e.from === 0);
+  assert.equal(fanOutEdges.length, 4);
+
+  const fromBox = wide.nodes[0];
+  const rightEdgeX = fromBox.x + fromBox.width / 2;
+  for (const { e, i } of fanOutEdges) {
+    const geom = smoothEdge(wide.edges[i], fromBox, wide.nodes[e.to], false, wide.nodes, ports[i]);
+    assert.ok(Math.abs(geom.start.x - rightEdgeX) <= 1, `fan-out edge ${e.from}->${e.to} should exit right border, got ${geom.start.x} vs ${rightEdgeX}`);
+    assert.match(geom.d, /[CL]/, `fan-out edge ${e.from}->${e.to} should use cubic/line route`);
+  }
+});
+
+test('thumbnail-mode ports and cross-rank detours stay anchored inside thumbnail vertical bounds', () => {
+  const mk = (id, title) => ({ id, title, trigger: 'Go ' + title, status: 'verified', checks: [{ label: 'S', expected: id, passed: true }] });
+  const start = mk('start', 'Card checkout');
+  const main = { id: 'main', title: 'Main', frames: [start, mk('paid', 'Payment confirmed')] };
+  const b1 = { id: 'b1', title: 'Promo', frames: [start, mk('promo', 'SAVE20 discount'), mk('paid', 'Payment confirmed')] };
+  const b2 = { id: 'b2', title: '3DS', frames: [start, mk('otp', '3D Secure OTP'), mk('paid', 'Payment confirmed')] };
+  const b3 = { id: 'b3', title: 'Decline', frames: [start, mk('declined', 'Card declined'), mk('otp', '3D Secure OTP'), mk('paid', 'Payment confirmed')] };
+  const b4 = { id: 'b4', title: 'SEPA', frames: [start, mk('sepa', 'SEPA IBAN'), mk('pending', 'SEPA pending')] };
+
+  const model = flowGraphAll(main, [main, b1, b2, b3, b4]);
+  const { wide } = graphLayouts(model, { thumbnails: true });
+  const ports = computeEdgePorts(model.edges, wide.nodes, false);
+  const fromBox = wide.nodes[0];
+  const thumbTop = fromBox.y - fromBox.height / 2;
+  const thumbBottom = thumbTop + fromBox.thumbHeight;
+  const rightEdgeX = fromBox.x + fromBox.width / 2;
+
+  for (let i = 0; i < model.edges.length; i++) {
+    const e = model.edges[i];
+    if (e.from !== 0) continue;
+    const geom = smoothEdge(wide.edges[i], fromBox, wide.nodes[e.to], false, wide.nodes, ports[i]);
+    assert.ok(Math.abs(geom.start.x - rightEdgeX) <= 1, `edge 0->${e.to} should start on right edge, got ${geom.start.x} vs ${rightEdgeX}`);
+    assert.ok(geom.start.y >= thumbTop && geom.start.y <= thumbBottom, `edge 0->${e.to} start.y (${geom.start.y}) should stay within thumbnail bounds [${thumbTop}, ${thumbBottom}]`);
+  }
 });

@@ -179,15 +179,17 @@ export function createFeedbackRuntime() {
     const hoverTip = dialog.querySelector('#pin-hover-tip');
     const markersEl = dialog.querySelector('#pin-markers');
     const rail = dialog.querySelector('#pin-rail');
-    const railCount = dialog.querySelector('#pin-rail-count');
-    const railContext = dialog.querySelector('#pin-rail-context');
+    const railDetails = dialog.querySelector('#pin-rail-details');
+    const emptyShot = dialog.querySelector('#pin-rail-empty-shot');
     const railStatus = dialog.querySelector('#pin-rail-status');
+    const railFoot = dialog.querySelector('#pin-rail-foot');
     const composer = dialog.querySelector('#pin-composer');
     const composerTarget = dialog.querySelector('#pin-composer-target');
     const composerInput = dialog.querySelector('#pin-note-input');
     const composerSave = dialog.querySelector('#pin-save-btn');
     const composerCancel = dialog.querySelector('#pin-cancel-btn');
     const listEl = dialog.querySelector('#pin-list');
+    const sendFlowBtn = dialog.querySelector('#pin-send-all');
     const copyFlowBtn = dialog.querySelector('#pin-copy-all');
     const pinModeHint = dialog.querySelector('#pin-mode-hint');
 
@@ -253,26 +255,25 @@ export function createFeedbackRuntime() {
       const hasSteps = Boolean(ctx && Number.isInteger(ctx.stepIndex) && ctx.stepTotal > 1);
       stepNav.hidden = !hasSteps;
       if (!hasSteps) return;
-      if (stepPos) stepPos.textContent = `${ctx.stepIndex + 1}/${ctx.stepTotal}`;
+      if (stepPos) stepPos.textContent = `${ctx.stepIndex + 1} / ${ctx.stepTotal}`;
       if (stepPrev) stepPrev.disabled = ctx.stepIndex <= 0;
       if (stepNext) stepNext.disabled = ctx.stepIndex >= ctx.stepTotal - 1;
     }
 
     function updatePinModeUI() {
-      const canPin = Boolean(ctx?.pinnable);
+      const canPin = Boolean(ctx?.pinnable && ctx?.src);
       if (pinToggle) {
         pinToggle.hidden = !canPin;
         pinToggle.setAttribute('aria-pressed', String(pinMode));
-        pinToggle.textContent = pinMode ? 'Pin mode: On' : 'Pin mode: Off';
+        pinToggle.textContent = 'Feedback';
+        pinToggle.title = pinMode ? 'Feedback mode on — click the screen to leave feedback' : 'Feedback mode off — click to leave feedback';
+        pinToggle.setAttribute('aria-label', pinMode ? 'Disable feedback mode' : 'Enable feedback mode');
       }
       if (stage) stage.dataset.pinMode = canPin && pinMode ? 'on' : 'off';
-      if (rail) rail.hidden = !canPin;
+      if (rail) rail.hidden = !ctx?.pinnable;
       if (pinModeHint) {
-        pinModeHint.textContent = canPin
-          ? (pinMode
-            ? (ctx.elements?.length ? 'Click any highlighted element to drop a pin.' : 'Click anywhere on the screenshot to drop a pin.')
-            : 'Enable Pin mode to drop comments on this screen.')
-          : '';
+        pinModeHint.textContent = canPin && !pinMode ? 'Feedback mode is off.' : '';
+        pinModeHint.hidden = !pinModeHint.textContent;
       }
       if (!pinMode || !canPin) {
         setHoverElement(null);
@@ -282,23 +283,33 @@ export function createFeedbackRuntime() {
     function renderPins() {
       const pins = currentPins();
       const openCount = pins.filter(p => p.status !== 'resolved').length;
-      if (railCount) railCount.textContent = openCount ? `${openCount} open` : (pins.length ? `${pins.length} resolved` : '0 pins');
-      if (railContext) {
-        railContext.textContent = ctx?.pathTitle && ctx?.stepTitle
-          ? `${ctx.pathTitle} · ${ctx.stepTitle}`
-          : (ctx?.stepTitle || '');
+      const allOpen = typeof callbacks.getFlowOpenCount === 'function' ? callbacks.getFlowOpenCount(ctx) : openCount;
+      const agent = typeof callbacks.getAgentState === 'function' ? callbacks.getAgentState() : null;
+      const agentConnected = agent?.mode === 'connected';
+      const activePinSet = new Set(agent?.activePinIds || []);
+      if (sendFlowBtn) {
+        sendFlowBtn.hidden = !agentConnected;
+        sendFlowBtn.disabled = allOpen === 0 || Boolean(agent?.running);
+        sendFlowBtn.textContent = agent?.running
+          ? 'Fixing…'
+          : allOpen > 0
+            ? `Send to ${agent?.label || 'Agent'} (${allOpen})`
+            : `Send to ${agent?.label || 'Agent'}`;
       }
       if (copyFlowBtn && !copyFlowBtn.dataset.flashing) {
-        const allOpen = typeof callbacks.getFlowOpenCount === 'function' ? callbacks.getFlowOpenCount(ctx) : openCount;
+        copyFlowBtn.className = agentConnected ? 'text-button' : 'primary-action';
         copyFlowBtn.disabled = allOpen === 0;
-        copyFlowBtn.textContent = allOpen > 0 ? `Copy for Agent (${allOpen})` : 'Copy for Agent';
+        copyFlowBtn.textContent = agentConnected
+          ? 'Copy'
+          : allOpen > 0 ? `Copy for Agent (${allOpen})` : 'Copy for Agent';
       }
+      if (railFoot) railFoot.hidden = allOpen === 0;
 
       if (markersEl) {
         const items = pins.map((pin, idx) => {
           const isSelected = pin.id === selectedPinId;
           const isResolved = pin.status === 'resolved';
-          return `<button type="button" class="pin-dot${isSelected ? ' is-selected' : ''}${isResolved ? ' is-resolved' : ''}" data-pin-marker="${esc(pin.id)}" style="left:${clamp01(pin.x) * 100}%;top:${clamp01(pin.y) * 100}%" aria-label="Pin ${idx + 1}: ${esc(pin.note)}" title="${esc(pin.note)}">${idx + 1}</button>`;
+          return `<button type="button" class="pin-dot${isSelected ? ' is-selected' : ''}${isResolved ? ' is-resolved' : ''}" data-pin-marker="${esc(pin.id)}" style="left:${clamp01(pin.x) * 100}%;top:${clamp01(pin.y) * 100}%" aria-label="Feedback ${idx + 1}: ${esc(pin.note)}" title="${esc(pin.note)}">${idx + 1}</button>`;
         });
         if (draft) {
           items.push(`<span class="pin-dot is-draft" style="left:${clamp01(draft.x) * 100}%;top:${clamp01(draft.y) * 100}%" aria-hidden="true">+</span>`);
@@ -317,17 +328,28 @@ export function createFeedbackRuntime() {
 
       if (listEl) {
         if (!pins.length && !draft) {
-          listEl.innerHTML = '<p class="pin-empty">No pins on this screen yet. Click anywhere on the screenshot to leave design feedback.</p>';
+          listEl.innerHTML = '<p class="pin-empty">Click the screen to leave feedback.</p>';
         } else {
-          listEl.innerHTML = pins.map((pin, idx) => {
+          const pinHeader = pins.length
+            ? `<div class="pin-list-head"><span>Feedback</span><span>${openCount ? `${openCount} open` : `${pins.length} resolved`}</span></div>`
+            : '';
+          listEl.innerHTML = pinHeader + pins.map((pin, idx) => {
             const isSelected = pin.id === selectedPinId;
             const isResolved = pin.status === 'resolved';
             const isEditing = pin.id === editingPinId;
+            const isFixing = activePinSet.has(pin.id);
             const elBrief = pin.element ? formatElementBrief(pin.element) : `(${Math.round(pin.x * 100)}%, ${Math.round(pin.y * 100)}%)`;
+            const sendBtn = agentConnected && !isResolved
+              ? `<button type="button" class="pin-mini-btn" data-pin-send="${esc(pin.id)}"${isFixing ? ' disabled' : ''}>${isFixing ? 'Fixing…' : 'Send'}</button>`
+              : '';
+            const resolutionHtml = isResolved && pin.resolution
+              ? `<p class="drawer-pin-resolution">${esc(pin.resolution)}</p>`
+              : '';
             const body = isEditing
               ? `<div class="pin-edit-box"><textarea class="pin-edit-input" data-pin-edit-input="${esc(pin.id)}" rows="3">${esc(pin.note)}</textarea><div class="pin-card-actions"><button type="button" class="primary-action" data-pin-save-edit="${esc(pin.id)}">Save</button><button type="button" class="text-button" data-pin-cancel-edit>Cancel</button></div></div>`
-              : `<p class="pin-note">${esc(pin.note)}</p>
+              : `<p class="pin-note">${esc(pin.note)}</p>${resolutionHtml}
                  <div class="pin-card-actions">
+                   ${sendBtn}
                    <button type="button" class="pin-mini-btn" data-pin-toggle-status="${esc(pin.id)}">${isResolved ? 'Reopen' : 'Resolve'}</button>
                    <button type="button" class="pin-mini-btn" data-pin-edit="${esc(pin.id)}">Edit</button>
                    <button type="button" class="pin-mini-btn" data-pin-copy="${esc(pin.id)}">Copy</button>
@@ -401,7 +423,7 @@ export function createFeedbackRuntime() {
         if (composerInput) composerInput.value = '';
         if (created?.id) {
           selectedPinId = created.id;
-          flashStatus('Pin saved');
+          flashStatus('Feedback saved');
         }
         renderPins();
       } finally {
@@ -414,6 +436,16 @@ export function createFeedbackRuntime() {
       pinMode = !pinMode;
       if (!pinMode) cancelDraft();
       updatePinModeUI();
+    });
+
+    railDetails?.addEventListener('click', event => {
+      const btn = event.target.closest('[data-lightbox-branch]');
+      if (!btn || !ctx) return;
+      callbacks.onBranchJump?.({
+        scenarioId: btn.dataset.branchCase || '',
+        nextFrameId: btn.dataset.branchStep || '',
+        targetId: btn.dataset.branchTarget || ''
+      }, ctx);
     });
 
     imgWrap?.addEventListener('pointermove', event => {
@@ -516,12 +548,21 @@ export function createFeedbackRuntime() {
         renderPins();
         return;
       }
+      if (btn.dataset.pinSend) {
+        const pin = currentPins().find(p => p.id === btn.dataset.pinSend);
+        if (pin && await callbacks.onSendPin?.(pin)) {
+          const agent = typeof callbacks.getAgentState === 'function' ? callbacks.getAgentState() : null;
+          flashStatus(`Sent to ${agent?.label || 'agent'}`);
+          renderPins();
+        }
+        return;
+      }
       if (btn.dataset.pinCopy) {
         const pin = currentPins().find(p => p.id === btn.dataset.pinCopy);
         if (pin) {
           await callbacks.onCopyPin?.(pin);
           flashButton(btn, 'Copied ✓');
-          flashStatus('Pin copied for Agent');
+          flashStatus('Feedback copied for Agent');
         }
         return;
       }
@@ -530,7 +571,16 @@ export function createFeedbackRuntime() {
         if (selectedPinId === id) selectedPinId = null;
         if (editingPinId === id) editingPinId = null;
         await callbacks.onDeletePin?.(id);
-        flashStatus('Pin deleted');
+        flashStatus('Feedback deleted');
+        renderPins();
+      }
+    });
+
+    sendFlowBtn?.addEventListener('click', async () => {
+      if (!ctx) return;
+      if (await callbacks.onSendFlow?.(ctx)) {
+        const agent = typeof callbacks.getAgentState === 'function' ? callbacks.getAgentState() : null;
+        flashStatus(`Sent open feedback to ${agent?.label || 'agent'}`);
         renderPins();
       }
     });
@@ -539,7 +589,7 @@ export function createFeedbackRuntime() {
       if (!ctx) return;
       await callbacks.onCopyFlow?.(ctx);
       flashButton(copyFlowBtn, 'Copied ✓');
-      flashStatus('Open pins copied for Agent');
+      flashStatus('Open feedback copied for Agent');
     });
 
     stepPrev?.addEventListener('click', () => {
@@ -577,11 +627,57 @@ export function createFeedbackRuntime() {
         draft = null;
         editingPinId = null;
         selectedPinId = nextCtx.focusPinId || null;
-        if (typeof nextCtx.pinMode === 'boolean') pinMode = nextCtx.pinMode;
-        else pinMode = Boolean(nextCtx.pinnable);
+        const hasImg = Boolean(nextCtx.src);
+        if (typeof nextCtx.pinMode === 'boolean') pinMode = nextCtx.pinMode && hasImg;
+        else pinMode = Boolean(nextCtx.pinnable && hasImg);
+        if (imgWrap) imgWrap.hidden = !hasImg;
+        if (emptyShot) emptyShot.hidden = hasImg;
         if (img) {
-          img.src = nextCtx.src;
-          img.alt = nextCtx.title || 'Captured screen';
+          if (hasImg) {
+            const prevSrc = img.getAttribute('src');
+            img.src = nextCtx.src;
+            img.alt = nextCtx.title || 'Captured screen';
+            if (dialog.open && prevSrc && prevSrc !== nextCtx.src) {
+              img.classList.remove('is-swapping');
+              void img.offsetWidth;
+              img.classList.add('is-swapping');
+            }
+          } else {
+            img.removeAttribute('src');
+            img.alt = '';
+          }
+        }
+        const checks = Array.isArray(nextCtx.checks) ? nextCtx.checks : [];
+        const failedChecks = checks.filter(c => !c.passed);
+        if (railDetails) {
+          const detailsParts = [];
+          const statusVal = nextCtx.status === 'mismatch' ? 'mismatch' : nextCtx.status === 'unverified' ? 'unverified' : '';
+          const statusLabel = statusVal === 'mismatch' ? 'Needs review' : statusVal === 'unverified' ? 'Unverified' : '';
+          if (statusVal) {
+            detailsParts.push(`<div class="pin-rail-meta-row"><span class="inspector-status" data-status="${esc(statusVal)}">${esc(statusLabel)}</span></div>`);
+          }
+          const changes = Array.isArray(nextCtx.changes) ? nextCtx.changes.filter(Boolean) : [];
+          if (changes.length) {
+            const changeInner = changes.slice(0, 2).map(ch =>
+              `<div class="change-item"><small>${esc(ch.name)}</small><div><s>${esc(ch.from)}</s><span aria-hidden="true">→</span><strong>${esc(ch.to)}</strong></div></div>`
+            ).join('');
+            detailsParts.push(`<div class="change-strip">${changeInner}</div>`);
+          }
+          if (nextCtx.status === 'mismatch' || nextCtx.reason || failedChecks.length) {
+            const failList = failedChecks.length
+              ? `<ul class="checks">${failedChecks.map(c => `<li class="is-fail"><strong>! ${esc(c.label)}</strong> · Expected ${esc(c.expected)} · Observed ${esc(c.actual || 'empty')}</li>`).join('')}</ul>`
+              : '';
+            detailsParts.push(`<div class="failure-card" role="alert"><div class="failure-card-head"><span>Needs review</span><span>${checks.length ? `${checks.filter(c => c.passed).length} of ${checks.length} checks` : ''}</span></div>${nextCtx.reason ? `<p class="reason">${esc(nextCtx.reason)}</p>` : ''}${failList}</div>`);
+          }
+          const branches = Array.isArray(nextCtx.branches) ? nextCtx.branches : [];
+          if (branches.length) {
+            const branchBtns = branches.map(b =>
+              `<button type="button" class="inspector-branch-btn" data-lightbox-branch data-branch-case="${esc(b.scenarioId || '')}" data-branch-step="${esc(b.nextFrameId || '')}" data-branch-target="${esc(b.targetId || '')}" title="${esc(b.scenarioTitle || b.label)}"><span aria-hidden="true">↳</span><span>${esc(b.label)}</span></button>`
+            ).join('');
+            detailsParts.push(`<div class="pin-rail-branches"><span class="pin-rail-sublabel">Branches</span><div class="pin-rail-branch-list">${branchBtns}</div></div>`);
+          }
+          railDetails.innerHTML = detailsParts.join('');
+          railDetails.hidden = !detailsParts.length;
         }
         if (titleEl) titleEl.textContent = nextCtx.title || 'State capture';
         if (pathEl) {
@@ -762,21 +858,24 @@ export const offlinePinStyles = `
 .dialog-title-group{display:flex;align-items:baseline;gap:8px;min-width:0}
 .dialog-path{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dialog-head-actions{display:inline-flex;align-items:center;gap:8px;flex:none}
-.lightbox-step-nav{display:inline-flex;align-items:center;gap:4px;padding:2px 4px;border-radius:8px;background:var(--raised);border:1px solid var(--line)}
-.lightbox-step-nav button{min-width:24px;min-height:24px;padding:0!important;border-radius:6px;border:0!important;background:transparent!important;color:var(--ink)!important;font-size:14px!important;line-height:1}
-.lightbox-step-nav button:hover:not(:disabled){background:var(--hover)!important}
-.lightbox-step-nav button:disabled{opacity:.35;cursor:not-allowed}
-.lightbox-step-nav span{font-family:var(--font-mono);font-size:11px;color:var(--muted);padding:0 4px}
+.lightbox-step-nav{display:inline-flex;align-items:center;gap:16px;margin-top:4px}
+.lightbox-step-nav button{padding:4px 8px!important;border-radius:7px!important;border:0!important;background:transparent!important;color:var(--muted)!important;font-size:12.5px!important;font-weight:500!important;line-height:1.2}
+.lightbox-step-nav button:hover:not(:disabled){color:var(--ink)!important;background:var(--hover)!important}
+.lightbox-step-nav button:disabled{opacity:.32;cursor:not-allowed}
+.lightbox-step-nav span{font-family:var(--font-mono);font-size:11px;color:var(--subtle)}
 .pin-rail-status{margin:0 14px 8px;padding:6px 10px;border-radius:8px;background:var(--ok-bg);border:1px solid var(--ok-border);color:var(--ok-ink);font-size:11.5px;font-weight:550;text-align:center}
-.pin-toggle-btn{min-height:30px;padding:0 10px!important;font-size:12px!important;font-weight:550;background:var(--panel);color:var(--ink);border:1px solid var(--line-strong)}
-.pin-toggle-btn[aria-pressed="true"]{background:var(--warn-bg);border-color:var(--warn-border);color:var(--warn-ink)}
+.pin-toggle-btn{min-height:28px;padding:0 9px!important;font-size:12px!important;font-weight:500;background:transparent;color:var(--muted);border:1px solid var(--line)}
+.pin-toggle-btn:hover{color:var(--ink);border-color:var(--line-strong)}
+.pin-toggle-btn[aria-pressed="true"]{background:var(--raised);border-color:var(--line-strong);color:var(--ink);font-weight:550}
 #lightbox.has-pin-rail{width:min(1220px,95vw)}
 .lightbox-body{display:grid;grid-template-columns:minmax(0,1fr);max-height:calc(92dvh - 57px)}
-#lightbox.has-pin-rail .lightbox-body{grid-template-columns:minmax(0,1fr) 320px}
-.lightbox-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;background:var(--thumb-bg);min-width:0;min-height:0;overflow:auto}
+#lightbox.has-pin-rail .lightbox-body{grid-template-columns:minmax(0,1fr) 296px}
+.lightbox-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px;background:var(--raised);min-width:0;min-height:0;overflow:auto}
+:root[data-theme="dark"] .lightbox-stage{background:#0c0c0d}
 .lightbox-img-wrap{position:relative;display:inline-block;line-height:0;max-width:100%;user-select:none}
 .lightbox-stage[data-pin-mode="on"] .lightbox-img-wrap{cursor:crosshair}
-.lightbox-img-wrap img{display:block;max-height:74dvh;max-width:100%;width:auto;height:auto;border-radius:6px}
+.lightbox-img-wrap img{display:block;max-height:68dvh;max-width:100%;width:auto;height:auto;border-radius:8px;border:1px solid var(--line-strong);box-shadow:0 4px 20px rgba(0,0,0,.07)}
+.pin-empty-shot{margin:24px 0;font-size:13px;color:var(--muted)}
 .pin-hover-box{position:absolute;pointer-events:none;z-index:2;border:2px solid var(--info-dot);background:rgba(59,130,246,.14);border-radius:4px}
 .pin-hover-tip{position:absolute;pointer-events:none;z-index:4;transform:translateY(-100%);padding:3px 8px;border-radius:6px;background:#111;color:#fff;border:1px solid rgba(255,255,255,.16);font-family:var(--font-mono);font-size:11px;line-height:1.3;white-space:nowrap;max-width:300px;overflow:hidden;text-overflow:ellipsis}
 .pin-hover-tip[data-below="true"]{transform:translateY(0)}
@@ -785,9 +884,31 @@ export const offlinePinStyles = `
 .pin-dot.is-selected{background:var(--info-dot);color:#fff;box-shadow:0 0 0 4px rgba(59,130,246,.35),0 4px 12px rgba(0,0,0,.45)}
 .pin-dot.is-resolved{background:var(--ok-dot);color:#052e16;opacity:.82}
 .pin-dot.is-draft{background:var(--info-dot);color:#fff}
-.pin-mode-hint{margin:0;font-size:11.5px;color:#a1a1aa;text-align:center}
+.pin-mode-hint{margin:0;font-size:11.5px;color:var(--muted);text-align:center}
 .pin-rail{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);background:var(--panel)}
-.pin-rail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 14px;border-bottom:1px solid var(--line)}
+.pin-rail-details{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);max-height:34dvh;overflow-y:auto}
+.pin-rail-meta-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.pin-rail-details .change-strip{display:flex;flex-direction:column;gap:6px;padding:7px 9px;border-radius:8px;background:var(--raised);border:1px solid var(--line)}
+.pin-rail-details .change-item{display:flex;flex-direction:column;gap:3px}
+.pin-rail-details .change-item small{font:10px/1.2 var(--font-mono);text-transform:uppercase;letter-spacing:.04em;color:var(--subtle)}
+.pin-rail-details .change-item>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:11px}
+.pin-rail-details .change-strip s{font-family:var(--font-mono);font-size:10.5px;color:var(--muted);padding:1px 5px;border-radius:4px;background:var(--panel);border:1px solid var(--line)}
+.pin-rail-details .change-strip strong{font-family:var(--font-mono);font-size:10.5px;font-weight:600;color:var(--inv-ink);background:var(--inv-bg);padding:1px 6px;border-radius:4px}
+.pin-rail-details .failure-card{margin:0;padding:8px 10px;border-radius:8px;background:var(--err-bg);border:1px solid var(--err-border);color:var(--err-ink);font-size:11.5px}
+.pin-rail-details .failure-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:650;margin-bottom:3px}
+.pin-rail-details .failure-card .reason{margin:0 0 4px;color:var(--err-ink);font-size:11.5px}
+.pin-rail-details .failure-card .checks{list-style:none;padding:0;margin:4px 0 0;display:flex;flex-direction:column;gap:4px;font-size:11px}
+.pin-rail-branches{display:flex;flex-direction:column;gap:6px}
+.pin-rail-sublabel{font:11px/1.3 var(--font-sans);text-transform:none;letter-spacing:0;color:var(--subtle);font-weight:500}
+.pin-rail-branch-list{display:flex;flex-wrap:wrap;gap:5px}
+.pin-rail-details .inspector-branch-btn{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:3px 8px;border-radius:7px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:11.5px;font-weight:500;cursor:pointer}
+.pin-rail-details .inspector-branch-btn:hover{border-color:var(--line-strong);background:var(--hover);color:var(--ink)}
+#lightbox[open]{animation:lightbox-in .18s cubic-bezier(.16,1,.3,1)}
+#lightbox[open]::backdrop{animation:backdrop-in .18s ease}
+#large-image.is-swapping{animation:img-swap .16s ease}
+@keyframes lightbox-in{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+@keyframes backdrop-in{from{opacity:0}to{opacity:1}}
+@keyframes img-swap{from{opacity:.35;transform:translateX(6px)}to{opacity:1;transform:none}}
 .pin-rail-context{font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pin-rail-count{font-family:var(--font-mono);font-size:11px;color:var(--muted);flex:none}
 .pin-composer{padding:12px 14px;border-bottom:1px solid var(--line);background:var(--raised);display:flex;flex-direction:column;gap:8px}
@@ -797,7 +918,8 @@ export const offlinePinStyles = `
 .pin-composer-actions{display:flex;align-items:center;gap:6px;justify-content:flex-end}
 .pin-shortcut-hint{font-size:10.5px;color:var(--subtle);margin-right:auto}
 .pin-list{flex:1;min-height:0;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:9px}
-.pin-empty{font-size:12px;color:var(--muted);line-height:1.5;margin:4px 0}
+.pin-list-head{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--subtle);margin-bottom:2px}
+.pin-empty{font-size:12px;color:var(--subtle);line-height:1.5;margin:2px 0}
 .pin-card{border:1px solid var(--line);border-radius:10px;padding:10px 11px;background:var(--raised);display:flex;flex-direction:column;gap:7px;cursor:pointer}
 .pin-card.is-selected{border-color:var(--ink);background:var(--panel)}
 .pin-card.is-resolved{opacity:.72}
@@ -835,22 +957,22 @@ export const offlinePinStyles = `
 @media(max-width:860px){#lightbox.has-pin-rail .lightbox-body{grid-template-columns:minmax(0,1fr)}.pin-rail{border-left:0;border-top:1px solid var(--line);max-height:44dvh}.lightbox-img-wrap img{max-height:44dvh}}
 `;
 
-export const offlinePinOverlaysMarkup = `<aside id="feedback-drawer" class="feedback-drawer" aria-label="Design feedback pins" hidden>
+export const offlinePinOverlaysMarkup = `<aside id="feedback-drawer" class="feedback-drawer" aria-label="Design feedback" hidden>
   <div class="feedback-drawer-head"><div><h2>Feedback</h2><p id="feedback-drawer-sub" class="minor"></p></div><button id="feedback-drawer-close" type="button" aria-label="Close feedback drawer">×</button></div>
-  <div class="feedback-tabs" role="tablist" aria-label="Filter pins"><button type="button" id="feedback-tab-open" data-feedback-filter="open" aria-pressed="true">Open (0)</button><button type="button" id="feedback-tab-resolved" data-feedback-filter="resolved" aria-pressed="false">Resolved (0)</button></div>
+  <div class="feedback-tabs" role="tablist" aria-label="Filter feedback"><button type="button" id="feedback-tab-open" data-feedback-filter="open" aria-pressed="true">Open (0)</button><button type="button" id="feedback-tab-resolved" data-feedback-filter="resolved" aria-pressed="false">Resolved (0)</button></div>
   <div id="feedback-drawer-list" class="feedback-drawer-list"></div>
   <div class="feedback-drawer-foot"><button id="feedback-copy-all" type="button" class="primary-action" disabled>Copy for Agent</button><button id="feedback-copy-link" type="button" class="text-button" disabled>Copy review link</button><button id="feedback-download-json" type="button" class="text-button" disabled>Download JSON</button></div>
 </aside>
 <dialog id="lightbox" aria-labelledby="dialog-title">
-  <div class="dialog-head"><div class="dialog-title-group"><h2 id="dialog-title">State capture</h2><span id="dialog-path" class="dialog-path" hidden></span></div><div class="dialog-head-actions"><div id="lightbox-step-nav" class="lightbox-step-nav" hidden><button id="lightbox-step-prev" type="button" aria-label="Previous step">‹</button><span id="lightbox-step-pos">1/1</span><button id="lightbox-step-next" type="button" aria-label="Next step">›</button></div><button id="lightbox-pin-toggle" type="button" class="pin-toggle-btn" aria-pressed="true" hidden>Pin mode: On</button><button id="close-dialog" type="button" aria-label="Close screenshot">×</button></div></div>
+  <div class="dialog-head"><div class="dialog-title-group"><h2 id="dialog-title">State capture</h2><span id="dialog-path" class="dialog-path" hidden></span></div><div class="dialog-head-actions"><button id="lightbox-pin-toggle" type="button" class="pin-toggle-btn" aria-pressed="true" hidden>Feedback</button><button id="close-dialog" type="button" aria-label="Close screenshot">×</button></div></div>
   <div class="lightbox-body">
-    <div id="lightbox-stage" class="lightbox-stage" data-pin-mode="off"><div id="lightbox-img-wrap" class="lightbox-img-wrap"><img id="large-image" alt=""><div id="pin-hover-box" class="pin-hover-box" hidden aria-hidden="true"></div><div id="pin-hover-tip" class="pin-hover-tip" hidden aria-hidden="true"></div><div id="pin-markers" class="pin-markers"></div></div><p id="pin-mode-hint" class="pin-mode-hint"></p></div>
-    <aside id="pin-rail" class="pin-rail" hidden aria-label="Screen pins">
-      <div class="pin-rail-head"><span id="pin-rail-context" class="pin-rail-context"></span><span id="pin-rail-count" class="pin-rail-count">0 pins</span></div>
-      <div id="pin-composer" class="pin-composer" hidden><div class="pin-composer-target-row"><span class="pin-composer-label">Pinned</span><span id="pin-composer-target" class="pin-el-pill"></span></div><textarea id="pin-note-input" rows="3" placeholder="Describe what to change for your coding agent or engineer…"></textarea><div class="pin-composer-actions"><span class="pin-shortcut-hint">Ctrl+Enter to save</span><button id="pin-cancel-btn" type="button" class="text-button">Cancel</button><button id="pin-save-btn" type="button" class="primary-action">Save pin</button></div></div>
+    <div id="lightbox-stage" class="lightbox-stage" data-pin-mode="off"><div id="lightbox-img-wrap" class="lightbox-img-wrap"><img id="large-image" alt=""><div id="pin-hover-box" class="pin-hover-box" hidden aria-hidden="true"></div><div id="pin-hover-tip" class="pin-hover-tip" hidden aria-hidden="true"></div><div id="pin-markers" class="pin-markers"></div></div><p id="pin-rail-empty-shot" class="pin-empty-shot" hidden>No captured screenshot for this step.</p><div id="lightbox-step-nav" class="lightbox-step-nav" hidden><button id="lightbox-step-prev" type="button" aria-label="Previous step">← Prev</button><span id="lightbox-step-pos">1 / 1</span><button id="lightbox-step-next" type="button" aria-label="Next step">Next →</button></div><p id="pin-mode-hint" class="pin-mode-hint"></p></div>
+    <aside id="pin-rail" class="pin-rail" hidden aria-label="Screen feedback">
+      <div id="pin-rail-details" class="pin-rail-details" hidden></div>
+      <div id="pin-composer" class="pin-composer" hidden><div class="pin-composer-target-row"><span class="pin-composer-label">Target</span><span id="pin-composer-target" class="pin-el-pill"></span></div><textarea id="pin-note-input" rows="3" placeholder="Describe what to change for your coding agent or engineer…"></textarea><div class="pin-composer-actions"><span class="pin-shortcut-hint">Ctrl+Enter to save</span><button id="pin-cancel-btn" type="button" class="text-button">Cancel</button><button id="pin-save-btn" type="button" class="primary-action">Save</button></div></div>
       <div id="pin-list" class="pin-list"></div>
       <p id="pin-rail-status" class="pin-rail-status" role="status" hidden></p>
-      <div class="pin-rail-foot"><button id="pin-copy-all" type="button" class="primary-action" disabled>Copy for Agent</button></div>
+      <div id="pin-rail-foot" class="pin-rail-foot" hidden><button id="pin-copy-all" type="button" class="primary-action" disabled>Copy for Agent</button></div>
     </aside>
   </div>
 </dialog>

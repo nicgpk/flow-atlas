@@ -149,9 +149,9 @@ const compact = { ...narrow, ranksep: 32, nodesep: 20, edgesep: 28, marginx: 8, 
   minWidth: 90, maxWidth: 128, minHeight: 38, inset: 34, thumbHeight: 0, maxLines: 2 };
 
 const wideThumb = { rankdir: 'LR', ranksep: 118, nodesep: 56, edgesep: 52, marginx: 32, marginy: 32,
-  minWidth: 232, maxWidth: 264, minHeight: 176, charWidth: 7.5, inset: 74, branchInset: 48, lineHeight: 17, padding: 26, thumbHeight: 124, maxLines: 2 };
+  minWidth: 232, maxWidth: 264, minHeight: 150, charWidth: 7.5, inset: 74, branchInset: 48, lineHeight: 17, padding: 10, thumbHeight: 124, maxLines: 2 };
 const narrowThumb = { rankdir: 'TB', ranksep: 48, nodesep: 28, edgesep: 34, marginx: 16, marginy: 20,
-  minWidth: 192, maxWidth: 228, minHeight: 138, charWidth: 7.4, inset: 66, branchInset: 44, lineHeight: 16, padding: 22, thumbHeight: 96, maxLines: 2 };
+  minWidth: 192, maxWidth: 228, minHeight: 122, charWidth: 7.4, inset: 66, branchInset: 44, lineHeight: 16, padding: 10, thumbHeight: 96, maxLines: 2 };
 
 function wrappedLines(title, columns) {
   let rows = 1, used = 0;
@@ -184,7 +184,8 @@ function arrange(model, view) {
   model.nodes.forEach((node, i) => graph.setNode(String(i), nodeBox(node, view)));
   for (const edge of model.edges) graph.setEdge(String(edge.from), String(edge.to), {weight: edge.main ? 2 : 1});
   layout(graph);
-  const nodes = model.nodes.map((_, i) => graph.node(String(i)));
+  const thumbHeight = view.thumbHeight || 0;
+  const nodes = model.nodes.map((_, i) => ({ ...graph.node(String(i)), thumbHeight }));
   const edges = model.edges.map(e => graph.edge(String(e.from), String(e.to)).points);
   const vertical = rankdir === 'TB', axis = vertical ? 'x' : 'y', extent = vertical ? 'width' : 'height';
   const margin = vertical ? marginx : marginy;
@@ -244,6 +245,13 @@ function dagreRoutedDetour(points, from, to) {
   return false;
 }
 
+function portAnchorY(box) {
+  if (box && box.thumbHeight > 0 && box.height > box.thumbHeight) {
+    return box.y - box.height / 2 + box.thumbHeight / 2;
+  }
+  return box.y;
+}
+
 export function computeEdgePorts(edges = [], nodes = [], vertical = false) {
   const out = edges.map(() => ({ outOffset: 0, inOffset: 0, fanOut: 1, fanIn: 1 }));
   const outGroups = new Map();
@@ -262,12 +270,16 @@ export function computeEdgePorts(edges = [], nodes = [], vertical = false) {
       list.sort((a, b) => {
         const oppA = nodes[isOut ? edges[a].to : edges[a].from];
         const oppB = nodes[isOut ? edges[b].to : edges[b].from];
-        const coordA = vertical ? oppA.x : oppA.y;
-        const coordB = vertical ? oppB.x : oppB.y;
+        const coordA = vertical ? oppA.x : portAnchorY(oppA);
+        const coordB = vertical ? oppB.x : portAnchorY(oppB);
         return coordA - coordB || a - b;
       });
       const count = list.length;
-      const maxHalf = vertical ? Math.min(44, (box.width * 0.44) / 2) : Math.min(36, (box.height * 0.42) / 2);
+      const maxHalf = vertical
+        ? Math.min(44, (box.width * 0.44) / 2)
+        : box.thumbHeight > 0
+          ? Math.min(36, (box.thumbHeight * 0.62) / 2)
+          : Math.min(36, (box.height * 0.42) / 2);
       const totalSpan = count > 1 ? Math.min(maxHalf * 2, (count - 1) * 18) : 0;
       const half = totalSpan / 2;
       list.forEach((edgeIdx, k) => {
@@ -295,19 +307,47 @@ export function smoothEdge(points, from, to, vertical = false, obstacles = null,
   const outOffset = portOpts?.outOffset || 0;
   const inOffset = portOpts?.inOffset || 0;
   const fanOut = portOpts?.fanOut || 1;
-  const fallbackRoute = () => ({
-    d: routeLine(points),
-    mid: routeMidpoint(points),
-    start: points[0],
-    end: points.at(-1)
-  });
-  const finish = (geom, sampleFn) => {
-    if (points?.length >= 3 && (hitsObstacle(sampleFn, from, to, obstacles) || dagreRoutedDetour(points, from, to))) {
-      return fallbackRoute();
+  const fallbackRoute = (anchorStart = null, anchorEnd = null) => {
+    let pts = points;
+    if (!vertical && anchorStart && anchorEnd && anchorEnd.x > anchorStart.x + 8 && points?.length >= 3) {
+      const interior = points.slice(1, -1).filter(p =>
+        !(p.x > from.x - from.width / 2 - 2 && p.x < from.x + from.width / 2 + 2 && p.y > from.y - from.height / 2 - 2 && p.y < from.y + from.height / 2 + 2) &&
+        !(p.x > to.x - to.width / 2 - 2 && p.x < to.x + to.width / 2 + 2 && p.y > to.y - to.height / 2 - 2 && p.y < to.y + to.height / 2 + 2)
+      );
+      if (interior.length) {
+        const direct = [anchorStart, ...interior, anchorEnd].map(p => ({ x: r(p.x), y: r(p.y) }));
+        if (!hitsObstacle(t => sampleRouteLine(direct, t), from, to, obstacles)) {
+          pts = direct;
+        } else {
+          const outGap = Math.min(32, Math.max(16, (interior[0].x - anchorStart.x) * 0.45));
+          const inGap = Math.min(32, Math.max(16, (anchorEnd.x - interior.at(-1).x) * 0.45));
+          const shouldered = [
+            anchorStart,
+            { x: anchorStart.x + outGap, y: interior[0].y },
+            ...interior,
+            { x: anchorEnd.x - inGap, y: interior.at(-1).y },
+            anchorEnd
+          ].map(p => ({ x: r(p.x), y: r(p.y) }));
+          pts = !hitsObstacle(t => sampleRouteLine(shouldered, t), from, to, obstacles) ? shouldered : direct;
+        }
+      }
     }
+    return {
+      d: routeLine(pts),
+      mid: routeMidpoint(pts),
+      start: pts[0],
+      end: pts.at(-1),
+      sample: t => sampleRouteLine(pts, t)
+    };
+  };
+  const finish = (geom, sampleFn, checkDetour = false, anchorStart = null, anchorEnd = null) => {
+    if (points?.length >= 3 && (hitsObstacle(sampleFn, from, to, obstacles) || (checkDetour && dagreRoutedDetour(points, from, to)))) {
+      return fallbackRoute(anchorStart, anchorEnd);
+    }
+    geom.sample = sampleFn;
     return geom;
   };
-  const cubic = (p0, p1, p2, p3, customMid = null) => finish({
+  const cubic = (p0, p1, p2, p3, customMid = null, checkDetour = false) => finish({
     d: `M${r(p0.x)},${r(p0.y)} C${r(p1.x)},${r(p1.y)} ${r(p2.x)},${r(p2.y)} ${r(p3.x)},${r(p3.y)}`,
     mid: customMid || {
       x: r(0.125 * p0.x + 0.375 * p1.x + 0.375 * p2.x + 0.125 * p3.x),
@@ -315,17 +355,17 @@ export function smoothEdge(points, from, to, vertical = false, obstacles = null,
     },
     start: { x: r(p0.x), y: r(p0.y) },
     end: { x: r(p3.x), y: r(p3.y) }
-  }, t => cubicPoint(p0, p1, p2, p3, t));
+  }, t => cubicPoint(p0, p1, p2, p3, t), checkDetour, p0, p3);
 
   if (vertical) {
     const p0 = { x: from.x + outOffset, y: from.y + from.height / 2 };
     const p3 = { x: to.x + inOffset, y: to.y - to.height / 2 };
     const midY = (p0.y + p3.y) / 2;
-    return cubic(p0, { x: p0.x, y: midY }, { x: p3.x, y: midY }, p3);
+    return cubic(p0, { x: p0.x, y: midY }, { x: p3.x, y: midY }, p3, null, Math.abs(p3.x - p0.x) < 10);
   }
 
-  const p0 = { x: from.x + from.width / 2, y: from.y + outOffset };
-  const p3 = { x: to.x - to.width / 2, y: to.y + inOffset };
+  const p0 = { x: from.x + from.width / 2, y: portAnchorY(from) + outOffset };
+  const p3 = { x: to.x - to.width / 2, y: portAnchorY(to) + inOffset };
   const dy = p3.y - p0.y;
   const dx = p3.x - p0.x;
 
@@ -336,7 +376,7 @@ export function smoothEdge(points, from, to, vertical = false, obstacles = null,
       mid: { x: r((p0.x + p3.x) / 2), y: r((p0.y + p3.y) / 2) - 14 },
       start: { x: r(p0.x), y: r(p0.y) },
       end: { x: r(p3.x), y: r(p3.y) }
-    }, t => ({ x: p0.x + (p3.x - p0.x) * t, y: p0.y + (p3.y - p0.y) * t }));
+    }, t => ({ x: p0.x + (p3.x - p0.x) * t, y: p0.y + (p3.y - p0.y) * t }), true, p0, p3);
   }
 
   // Forward multi-branch LR flow: smooth horizontal-tangent cubic bezier (React Flow / FigJam style)
@@ -344,8 +384,8 @@ export function smoothEdge(points, from, to, vertical = false, obstacles = null,
     const cx = Math.max(36, Math.min(dx * 0.48, 148));
     const p1 = { x: p0.x + cx, y: p0.y };
     const p2 = { x: p3.x - cx, y: p3.y };
-    const rawMid = cubicPoint(p0, p1, p2, p3, fanOut > 2 ? 0.64 : 0.5);
-    return cubic(p0, p1, p2, p3, { x: r(rawMid.x), y: r(rawMid.y) });
+    const rawMid = cubicPoint(p0, p1, p2, p3, fanOut > 2 ? 0.62 : 0.5);
+    return cubic(p0, p1, p2, p3, { x: r(rawMid.x), y: r(rawMid.y) }, false);
   }
 
   // Same-column / backward vertical transition: exit bottom/top cleanly into top/bottom
@@ -353,12 +393,12 @@ export function smoothEdge(points, from, to, vertical = false, obstacles = null,
     const s = { x: from.x + outOffset, y: from.y + from.height / 2 };
     const e = { x: to.x + inOffset, y: to.y - to.height / 2 };
     const midY = (s.y + e.y) / 2;
-    return cubic(s, { x: s.x, y: midY }, { x: e.x, y: midY }, e);
+    return cubic(s, { x: s.x, y: midY }, { x: e.x, y: midY }, e, null, true);
   }
   const s = { x: from.x + outOffset, y: from.y - from.height / 2 };
   const e = { x: to.x + inOffset, y: to.y + to.height / 2 };
   const midY = (s.y + e.y) / 2;
-  return cubic(s, { x: s.x, y: midY }, { x: e.x, y: midY }, e);
+  return cubic(s, { x: s.x, y: midY }, { x: e.x, y: midY }, e, null, true);
 }
 
 export function routeLine(points) {
@@ -719,7 +759,8 @@ function crossEdge(item, allClusters, routedClusterEdges) {
       mid: directMid,
       start: { x: r(p0.x), y: r(p0.y) },
       end: { x: r(p3.x), y: r(p3.y) },
-      points: [p0, p1, p2, p3]
+      points: [p0, p1, p2, p3],
+      sample: t => cubicPoint(p0, p1, p2, p3, t)
     };
   }
 
@@ -730,7 +771,7 @@ function crossEdge(item, allClusters, routedClusterEdges) {
       const pts = [p0, ...interior, p3].map(p => ({ x: r(p.x), y: r(p.y) }));
       const mid = routeMidpoint(pts);
       if (isClear(t => sampleRouteLine(pts, t), mid, 12)) {
-        return { d: routeLine(pts), mid, start: pts[0], end: pts.at(-1), points: pts };
+        return { d: routeLine(pts), mid, start: pts[0], end: pts.at(-1), points: pts, sample: t => sampleRouteLine(pts, t) };
       }
     }
   }
@@ -786,7 +827,7 @@ function crossEdge(item, allClusters, routedClusterEdges) {
     evaluated.find(c => isClear(t => sampleRouteLine(c.pts, t), c.mid, 12)) ||
     evaluated.find(c => isClear(t => sampleRouteLine(c.pts, t), c.mid, -1)) ||
     evaluated.at(-1);
-  return { d: routeLine(chosen.pts), mid: chosen.mid, start: chosen.pts[0], end: chosen.pts.at(-1), points: chosen.pts };
+  return { d: routeLine(chosen.pts), mid: chosen.mid, start: chosen.pts[0], end: chosen.pts.at(-1), points: chosen.pts, sample: t => sampleRouteLine(chosen.pts, t) };
 }
 
 function buildCrossLinks(links, clusters, clusterById, vertical, routedClusterEdges) {
@@ -829,7 +870,7 @@ function arrangeAtlas(atlas, view) {
       if (mainNodes.length) {
         const compactInner = arrange({ nodes: mainNodes, edges: mainEdges }, view);
         const collapsedWidth = Math.min(width, Math.max(compactInner.width + padX * 2, vertical ? 228 : 340));
-        const collapsedHeight = Math.min(height, headerHeight + padTop + compactInner.height + (vertical ? 44 : 48));
+        const collapsedHeight = Math.min(height, headerHeight + padTop + compactInner.height + padBottom);
         compactMeta = { mainMap, edgeToCompact, compactInner, collapsedWidth, collapsedHeight };
       }
     }
@@ -846,9 +887,10 @@ function arrangeAtlas(atlas, view) {
   const positioned = new Map();
   const routedClusterEdges = new Map();
   if (atlas.links.length > 0) {
+    const hasLabeledLinks = atlas.links.some(l => l.label);
     const cg = new Graph().setGraph({
       rankdir: vertical ? 'TB' : 'LR',
-      ranksep: vertical ? 64 : 124,
+      ranksep: vertical ? 64 : (hasLabeledLinks ? 148 : 124),
       nodesep: vertical ? 32 : 48,
       edgesep: vertical ? 20 : 32,
       marginx: margin,
@@ -932,7 +974,8 @@ function arrangeAtlas(atlas, view) {
         x: Math.round((n.x + innerX) * 10) / 10,
         y: Math.round((n.y + innerY) * 10) / 10,
         width: n.width,
-        height: n.height
+        height: n.height,
+        thumbHeight: n.thumbHeight || 0
       })),
       edges: item.inner.edges.map(pts => pts.map(p => ({
         x: Math.round((p.x + innerX) * 10) / 10,
@@ -998,7 +1041,7 @@ function arrangeAtlas(atlas, view) {
       nodes: c.nodes.map((_, ni) => {
         if (!mainMap.has(ni)) return null;
         const n = compactInner.nodes[mainMap.get(ni)];
-        return { x: r10(n.x + colInnerX), y: r10(n.y + colInnerY), width: n.width, height: n.height };
+        return { x: r10(n.x + colInnerX), y: r10(n.y + colInnerY), width: n.width, height: n.height, thumbHeight: n.thumbHeight || 0 };
       }),
       edges: c.edges.map((_, ei) => {
         if (!edgeToCompact.has(ei)) return null;

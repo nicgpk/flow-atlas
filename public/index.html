@@ -36,12 +36,23 @@
           <span id="play-label">Play</span>
         </button>
         <button id="feedback-btn" class="ghost-btn feedback-btn" type="button" aria-expanded="false" aria-controls="feedback-drawer" disabled>Feedback</button>
+        <div class="agent-menu" id="agent-menu" hidden>
+          <button id="agent-btn" class="ghost-btn agent-btn" type="button" aria-expanded="false" aria-controls="agent-popover" aria-haspopup="true">Agent</button>
+          <div id="agent-popover" class="agent-popover" role="region" aria-label="Local agent connection" hidden></div>
+        </div>
         <button id="share" class="copy-link" type="button" aria-label="Share walkthrough" disabled>Share</button>
         <span class="bar-sep" aria-hidden="true"></span>
         <details class="settings-menu" id="tools">
           <summary aria-label="More settings" title="Settings"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></summary>
           <div class="settings-popover">
             <div class="settings-project"><span class="workspace"></span></div>
+            <div class="settings-density">
+              <span class="settings-density-label">Canvas cards</span>
+              <div class="density-toggle" role="group" aria-label="Card density">
+                <button type="button" data-map-density="screens" aria-pressed="true">Screens</button>
+                <button type="button" data-map-density="compact" aria-pressed="false">Compact</button>
+              </div>
+            </div>
             <div class="tool-actions">
               <button id="capture" type="button" disabled>Recheck live app</button>
               <button data-record type="button" hidden>Record a walkthrough</button>
@@ -78,7 +89,7 @@
       <button id="copy" class="text-button" type="button">Copy local link</button><small>Opens on this machine.</small>
     </div>
   </dialog>
-  <aside id="feedback-drawer" class="feedback-drawer" aria-label="Design feedback pins" hidden>
+  <aside id="feedback-drawer" class="feedback-drawer" aria-label="Design feedback" hidden>
     <div class="feedback-drawer-head">
       <div>
         <h2>Feedback</h2>
@@ -86,7 +97,7 @@
       </div>
       <button id="feedback-drawer-close" type="button" aria-label="Close feedback drawer">×</button>
     </div>
-    <div class="feedback-tabs" role="tablist" aria-label="Filter pins">
+    <div class="feedback-tabs" role="tablist" aria-label="Filter feedback">
       <button type="button" id="feedback-tab-open" data-feedback-filter="open" aria-pressed="true">Open (0)</button>
       <button type="button" id="feedback-tab-resolved" data-feedback-filter="resolved" aria-pressed="false">Resolved (0)</button>
     </div>
@@ -99,7 +110,9 @@
       </div>
     </div>
     <div class="feedback-drawer-foot">
+      <button id="feedback-send-all" type="button" class="primary-action" hidden disabled>Send to Agent</button>
       <button id="feedback-copy-all" type="button" class="primary-action" disabled>Copy for Agent</button>
+      <button id="feedback-agent-reconnect" type="button" class="text-button" hidden>Connect agent</button>
       <button id="feedback-import-btn" type="button" class="text-button">Import link</button>
       <button id="feedback-download-json" type="button" class="text-button" disabled>Download JSON</button>
     </div>
@@ -111,12 +124,7 @@
         <span id="dialog-path" class="dialog-path" hidden></span>
       </div>
       <div class="dialog-head-actions">
-        <div id="lightbox-step-nav" class="lightbox-step-nav" hidden>
-          <button id="lightbox-step-prev" type="button" aria-label="Previous step">‹</button>
-          <span id="lightbox-step-pos">1/1</span>
-          <button id="lightbox-step-next" type="button" aria-label="Next step">›</button>
-        </div>
-        <button id="lightbox-pin-toggle" type="button" class="pin-toggle-btn" aria-pressed="true" hidden>Pin mode: On</button>
+        <button id="lightbox-pin-toggle" type="button" class="pin-toggle-btn" aria-pressed="true" hidden>Feedback</button>
         <button id="close-dialog" type="button" aria-label="Close screenshot">×</button>
       </div>
     </div>
@@ -128,25 +136,29 @@
           <div id="pin-hover-tip" class="pin-hover-tip" hidden aria-hidden="true"></div>
           <div id="pin-markers" class="pin-markers"></div>
         </div>
+        <p id="pin-rail-empty-shot" class="pin-empty-shot" hidden>No captured screenshot for this step.</p>
+        <div id="lightbox-step-nav" class="lightbox-step-nav" hidden>
+          <button id="lightbox-step-prev" type="button" aria-label="Previous step">← Prev</button>
+          <span id="lightbox-step-pos">1 / 1</span>
+          <button id="lightbox-step-next" type="button" aria-label="Next step">Next →</button>
+        </div>
         <p id="pin-mode-hint" class="pin-mode-hint"></p>
       </div>
-      <aside id="pin-rail" class="pin-rail" hidden aria-label="Screen pins">
-        <div class="pin-rail-head">
-          <span id="pin-rail-context" class="pin-rail-context"></span>
-          <span id="pin-rail-count" class="pin-rail-count">0 pins</span>
-        </div>
+      <aside id="pin-rail" class="pin-rail" hidden aria-label="Screen feedback">
+        <div id="pin-rail-details" class="pin-rail-details" hidden></div>
         <div id="pin-composer" class="pin-composer" hidden>
-          <div class="pin-composer-target-row"><span class="pin-composer-label">Pinned</span><span id="pin-composer-target" class="pin-el-pill"></span></div>
+          <div class="pin-composer-target-row"><span class="pin-composer-label">Target</span><span id="pin-composer-target" class="pin-el-pill"></span></div>
           <textarea id="pin-note-input" rows="3" placeholder="Describe what to change for your coding agent or engineer…"></textarea>
           <div class="pin-composer-actions">
             <span class="pin-shortcut-hint">Ctrl+Enter to save</span>
             <button id="pin-cancel-btn" type="button" class="text-button">Cancel</button>
-            <button id="pin-save-btn" type="button" class="primary-action">Save pin</button>
+            <button id="pin-save-btn" type="button" class="primary-action">Save</button>
           </div>
         </div>
         <div id="pin-list" class="pin-list"></div>
         <p id="pin-rail-status" class="pin-rail-status" role="status" hidden></p>
-        <div class="pin-rail-foot">
+        <div id="pin-rail-foot" class="pin-rail-foot" hidden>
+          <button id="pin-send-all" type="button" class="primary-action" hidden disabled>Send to Agent</button>
           <button id="pin-copy-all" type="button" class="primary-action" disabled>Copy for Agent</button>
         </div>
       </aside>
