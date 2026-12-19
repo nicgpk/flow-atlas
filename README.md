@@ -9,11 +9,11 @@ npx skills add nicgpk/flow-atlas --skill flow-atlas
 npx @ngweepk/flow-atlas discover http://localhost:3000 --capture
 ```
 
-[![Flow Atlas full-screen multi-flow Atlas overview showing five cross-linked PayFlow billing flows, collapsible branches, and single-row frosted-glass HUD.](https://raw.githubusercontent.com/nicgpk/flow-atlas/main/demo/atlas-overview.png)](https://nicgpk.github.io/flow-atlas/)
+[![Flow Atlas full-screen multi-flow Atlas overview showing five cross-linked PayFlow billing flows, draggable clusters, dot-grid canvas, and floating install pill.](https://raw.githubusercontent.com/nicgpk/flow-atlas/main/demo/atlas-overview.png)](https://nicgpk.github.io/flow-atlas/)
 
-| Multi-branch flow & Step Inspector | Expanded 5-flow Atlas (Dark Mode) |
+| Multi-branch Checkout flow | 5-flow Atlas (Dark Mode) |
 | --- | --- |
-| [![Multi-branch Checkout flow map with distributed port routing and slide-over Step Inspector.](https://raw.githubusercontent.com/nicgpk/flow-atlas/main/demo/flow-inspector.png)](https://nicgpk.github.io/flow-atlas/#flow-1-step-0-0) | [![Expanded 5-flow PayFlow Billing Suite Atlas in Dark Mode with live cross-flow links.](https://raw.githubusercontent.com/nicgpk/flow-atlas/main/demo/atlas-dark.png)](https://nicgpk.github.io/flow-atlas/) |
+| [![Multi-branch Checkout flow map with distributed port routing, matted thumbnails, and de-conflicted pills.](https://raw.githubusercontent.com/nicgpk/flow-atlas/main/demo/flow-inspector.png)](https://nicgpk.github.io/flow-atlas/#flow-1-step-0-0) | [![5-flow PayFlow Billing Suite Atlas in Dark Mode with live cross-flow links and radial theme reveal.](https://raw.githubusercontent.com/nicgpk/flow-atlas/main/demo/atlas-dark.png)](https://nicgpk.github.io/flow-atlas/) |
 
 ## Try the map
 
@@ -108,6 +108,8 @@ Environment variables:
 ### Connect a local coding agent (direct dispatch or MCP)
 
 In the live local viewer, click **Agent** in the top bar (or launch with `--agent codex` / `--agent herdr` / `--agent claude`) to connect a local CLI agent directly—or click **Skip** and reconnect anytime:
+
+[![Screenshot feedback lightbox showing DOM element targeting and one-click Send to Codex dispatch.](https://raw.githubusercontent.com/nicgpk/flow-atlas/main/demo/agent-feedback.png)](https://nicgpk.github.io/flow-atlas/)
 
 - **One-click dispatch:** Send open feedback directly from the screenshot lightbox (**`Send to <Agent>`** or per-item **`Send`**), the **Feedback** drawer, or the **Agent** popover—or toggle **Auto-send new feedback** (`Save & Send`) to dispatch as soon as you save.
 - **Live progress & auto-resolve:** Runs are queued sequentially on your local machine with live status, **Cancel**, automatic resolution with the agent's summary on exit `0`, and automatic re-capture so screenshots update in place.
